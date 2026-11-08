@@ -1,6 +1,9 @@
 {
 	# Certificados emitidos por una CA local de Caddy (no se usa Let's Encrypt).
 	local_certs
+	# Al conectarse por IP (https://192.168.x.x) los clientes no envían SNI; sin esto el
+	# handshake TLS falla. Se usa el certificado de la IP local por defecto.
+	default_sni {$LAN_IP:127.0.0.1}
 }
 
 # Accesible como https://localhost en este PC y como https://<LAN_IP> desde celulares y tablets.
