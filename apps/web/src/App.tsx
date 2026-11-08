@@ -1,4 +1,10 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AdminLayout } from './pages/admin/AdminLayout';
+import { AdminMenuPage } from './pages/admin/AdminMenuPage';
+import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
+import { AdminStationsPage } from './pages/admin/AdminStationsPage';
+import { AdminTablesPage } from './pages/admin/AdminTablesPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AuthProvider } from './auth/AuthProvider';
 import { HomeRedirect, RequireAuth } from './auth/RequireAuth';
 import { ConnectionBanner } from './components/ConnectionBanner';
@@ -34,6 +40,21 @@ export function App() {
               </RequireAuth>
             }
           />
+          <Route
+            path="/admin"
+            element={
+              <RequireAuth roles={['DUENO']}>
+                <AdminLayout />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<Navigate to="menu" replace />} />
+            <Route path="menu" element={<AdminMenuPage />} />
+            <Route path="estaciones" element={<AdminStationsPage />} />
+            <Route path="mesas" element={<AdminTablesPage />} />
+            <Route path="usuarios" element={<AdminUsersPage />} />
+            <Route path="ajustes" element={<AdminSettingsPage />} />
+          </Route>
           <Route
             path="/mesero"
             element={

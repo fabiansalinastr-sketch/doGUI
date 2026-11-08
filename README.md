@@ -3,7 +3,7 @@
 Sistema de gestión para restaurantes en Ecuador: pedidos desde el celular del mesero, pantallas de
 cocina por estación en tiempo real, caja y panel del dueño.
 
-> Estado: **Etapa 3 — autenticación y roles**. Las etapas siguientes se documentan aquí a medida
+> Estado: **Etapa 4 — menú, estaciones y mesas**. Las etapas siguientes se documentan aquí a medida
 > que se completan.
 
 ## Requisitos
@@ -122,6 +122,32 @@ restaurante nunca ve datos de otro (ver tests en `apps/api/test/tenancy.e2e-spec
 | `GET /api/auth/me`          | autenticado | Usuario y configuración del restaurante           |
 | `GET/DELETE /api/devices`   | dueño       | Lista / desvincula dispositivos                   |
 | `GET/POST/PATCH /api/users` | dueño       | Gestión de usuarios (se desactivan, no se borran) |
+
+## Menú, estaciones y mesas (etapa 4)
+
+- **Dueño → Panel → «Administrar menú, mesas y usuarios»** (`/admin`): categorías y platos
+  (crear, editar, ordenar con ▲▼, disponible/agotado, archivar y restaurar), estaciones, mesas,
+  usuarios (PIN, rol, activar/desactivar) y ajustes (IVA, precios con/sin IVA, servicio, alerta
+  de cocina, límite de consumidor final, datos del RUC).
+- **Mesero** (`/mesero`): menú en vivo con buscador (ignora tildes) y filtro por categoría.
+- **Cocina** (`/cocina`): marcar platos **agotados** o disponibles, por estación.
+
+**Prueba del tiempo real:** abre la vista de mesero en un dispositivo (o ventana de incógnito) y
+la de cocina en otro. Al marcar un plato como «Agotado» en cocina, desaparece al instante del menú
+del mesero; al volver a «Disponible», reaparece.
+
+| Método y ruta                                           | Quién          |
+| ------------------------------------------------------- | -------------- |
+| `GET /api/menu`                                         | autenticado    |
+| `GET /api/stations`, `GET /api/tables`                  | autenticado    |
+| `POST/PATCH /api/stations…`, `/categories…`             | dueño          |
+| `GET/POST/PATCH/DELETE /api/dishes…`                    | dueño          |
+| `PATCH /api/dishes/:id/availability`                    | dueño y cocina |
+| `POST /api/{stations,categories,dishes,tables}/reorder` | dueño          |
+| `POST/PATCH /api/tables…`                               | dueño          |
+| `GET/PATCH /api/restaurant/settings`                    | dueño          |
+
+Eventos de socket (servidor → cliente): `menu.changed`, `tables.changed`, `settings.changed`.
 
 ## Modelo de datos
 

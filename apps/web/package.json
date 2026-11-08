@@ -14,7 +14,8 @@
     "@dogui/shared": "workspace:*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.2"
+    "react-router-dom": "^6.28.2",
+    "socket.io-client": "^4.8"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",

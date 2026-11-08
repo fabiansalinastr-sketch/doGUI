@@ -1,0 +1,248 @@
+import { formatCents, parseToCents, type RestaurantSettingsDto } from '@dogui/shared';
+import { type FormEvent, useEffect, useState } from 'react';
+import { ErrorText, Field, TextInput, Toggle } from '@/components/ui';
+import { useAction, useApiGet } from '@/hooks/useApi';
+import { apiFetch } from '@/lib/api';
+
+/** "15" → 1500, "12,5" → 1250 (puntos básicos). */
+function percentToBp(s: string): number | null {
+  const cents = parseToCents(s);
+  return cents === null ? null : cents;
+}
+
+const bpToPercent = (bp: number) => (bp / 100).toString().replace('.', ',');
+
+interface Form {
+  name: string;
+  legalName: string;
+  ruc: string;
+  address: string;
+  phone: string;
+  iva: string;
+  pricesIncludeIva: boolean;
+  serviceEnabled: boolean;
+  service: string;
+  kitchenAlertMinutes: string;
+  consumidorFinalLimit: string;
+}
+
+const toForm = (s: RestaurantSettingsDto): Form => ({
+  name: s.name,
+  legalName: s.legalName ?? '',
+  ruc: s.ruc ?? '',
+  address: s.address ?? '',
+  phone: s.phone ?? '',
+  iva: bpToPercent(s.ivaRateBp),
+  pricesIncludeIva: s.pricesIncludeIva,
+  serviceEnabled: s.serviceEnabled,
+  service: bpToPercent(s.serviceRateBp),
+  kitchenAlertMinutes: String(s.kitchenAlertMinutes),
+  consumidorFinalLimit: (s.consumidorFinalLimitCents / 100).toFixed(2).replace('.', ','),
+});
+
+export function AdminSettingsPage() {
+  const settings = useApiGet<RestaurantSettingsDto>('/restaurant/settings');
+  const action = useAction();
+  const [form, setForm] = useState<Form | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (settings.data) setForm(toForm(settings.data));
+  }, [settings.data]);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!form) return;
+    setSaved(false);
+    const ivaRateBp = percentToBp(form.iva);
+    const serviceRateBp = percentToBp(form.service);
+    const limit = parseToCents(form.consumidorFinalLimit);
+    if (ivaRateBp === null || serviceRateBp === null || limit === null) {
+      action.setError('Revisa los porcentajes y el límite: usa números como 15 o 12,5.');
+      return;
+    }
+    const r = await action.run(() =>
+      apiFetch<RestaurantSettingsDto>('/restaurant/settings', {
+        method: 'PATCH',
+        body: {
+          name: form.name,
+          legalName: form.legalName,
+          ruc: form.ruc,
+          address: form.address,
+          phone: form.phone,
+          ivaRateBp,
+          pricesIncludeIva: form.pricesIncludeIva,
+          serviceEnabled: form.serviceEnabled,
+          serviceRateBp,
+          kitchenAlertMinutes: Number(form.kitchenAlertMinutes),
+          consumidorFinalLimitCents: limit,
+        },
+      }),
+    );
+    if (r) {
+      settings.setData(r);
+      setSaved(true);
+    }
+  }
+
+  if (!form) return <p className="text-slate-400">{settings.error ?? 'Cargando…'}</p>;
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
+    setSaved(false);
+    setForm({ ...form, [k]: v });
+  };
+
+  return (
+    <form onSubmit={save} className="flex flex-col gap-6">
+      <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
+        <h2 className="text-xl font-bold">Datos del restaurante</h2>
+        <Field label="Nombre comercial">
+          {(id) => (
+            <TextInput
+              id={id}
+              required
+              value={form.name}
+              onChange={(e) => set('name', e.target.value)}
+            />
+          )}
+        </Field>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Razón social">
+            {(id) => (
+              <TextInput
+                id={id}
+                value={form.legalName}
+                onChange={(e) => set('legalName', e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="RUC">
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="numeric"
+                maxLength={13}
+                value={form.ruc}
+                onChange={(e) => set('ruc', e.target.value.replace(/\D/g, ''))}
+              />
+            )}
+          </Field>
+          <Field label="Dirección">
+            {(id) => (
+              <TextInput
+                id={id}
+                value={form.address}
+                onChange={(e) => set('address', e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="Teléfono">
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="tel"
+                value={form.phone}
+                onChange={(e) => set('phone', e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
+        <h2 className="text-xl font-bold">Impuestos y cargos</h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="IVA (%)">
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="decimal"
+                required
+                value={form.iva}
+                onChange={(e) => set('iva', e.target.value)}
+              />
+            )}
+          </Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="font-semibold">¿Los precios del menú incluyen IVA?</span>
+            <Toggle
+              checked={form.pricesIncludeIva}
+              onChange={(v) => set('pricesIncludeIva', v)}
+              label="Los precios incluyen IVA"
+              onLabel="Sí, incluyen IVA"
+              offLabel="No, se suma al cobrar"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="font-semibold">Cargo por servicio</span>
+            <Toggle
+              checked={form.serviceEnabled}
+              onChange={(v) => set('serviceEnabled', v)}
+              label="Cobrar cargo por servicio"
+              onLabel="Activado"
+              offLabel="Desactivado"
+            />
+          </div>
+          <Field label="Servicio (%)" hint="Se calcula sobre la base sin IVA.">
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="decimal"
+                disabled={!form.serviceEnabled}
+                value={form.service}
+                onChange={(e) => set('service', e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
+        <h2 className="text-xl font-bold">Operación</h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field
+            label="Alerta en cocina (minutos)"
+            hint="La tarjeta cambia de color al superarlos."
+          >
+            {(id) => (
+              <TextInput
+                id={id}
+                type="number"
+                min={1}
+                max={180}
+                required
+                value={form.kitchenAlertMinutes}
+                onChange={(e) => set('kitchenAlertMinutes', e.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            label="Límite para «Consumidor final» (USD)"
+            hint={`Sobre este monto hay que identificar al cliente. Actual: ${formatCents(settings.data!.consumidorFinalLimitCents)}`}
+          >
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="decimal"
+                required
+                value={form.consumidorFinalLimit}
+                onChange={(e) => set('consumidorFinalLimit', e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+      </section>
+
+      <ErrorText>{action.error}</ErrorText>
+      <div className="flex items-center gap-4">
+        <button type="submit" className="btn-primary" disabled={action.busy}>
+          {action.busy ? 'Guardando…' : 'Guardar cambios'}
+        </button>
+        {saved && (
+          <p role="status" className="font-semibold text-emerald-400">
+            ✓ Guardado
+          </p>
+        )}
+      </div>
+    </form>
+  );
+}

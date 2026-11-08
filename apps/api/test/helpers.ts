@@ -30,6 +30,7 @@ export interface TestRestaurant {
   owner: TestUser;
   waiter: TestUser;
   cashier: TestUser;
+  cook: TestUser;
 }
 
 const PASSWORD = 'Prueba-2026!';
@@ -38,7 +39,7 @@ const PASSWORD = 'Prueba-2026!';
 export async function createTestRestaurant(
   prisma: PrismaClient,
   label: string,
-  pins: { owner?: string; waiter?: string; cashier?: string } = {},
+  pins: { owner?: string; waiter?: string; cashier?: string; cook?: string } = {},
 ): Promise<TestRestaurant> {
   const pepper = process.env.AUTH_PIN_PEPPER!;
   const tag = randomUUID().slice(0, 8);
@@ -65,6 +66,7 @@ export async function createTestRestaurant(
     owner: await make('DUENO', `Dueño ${label}`, pins.owner ?? '9000', `dueno-${tag}@test.local`),
     waiter: await make('MESERO', `Mesero ${label}`, pins.waiter ?? '1000'),
     cashier: await make('CAJERO', `Cajero ${label}`, pins.cashier ?? '5000'),
+    cook: await make('COCINA', `Cocina ${label}`, pins.cook ?? '3000'),
   };
 }
 
@@ -117,4 +119,19 @@ export async function linkDevice(app: INestApplication, ownerToken: string, name
 
 export function loginPin(app: INestApplication, deviceToken: string, pin: string) {
   return request(app.getHttpServer()).post('/api/auth/pin').send({ deviceToken, pin });
+}
+
+/** Tokens de acceso de todos los roles de un restaurante (vincula un dispositivo de prueba). */
+export async function sessionsFor(app: INestApplication, r: TestRestaurant) {
+  const owner = (await loginOwner(app, r)).accessToken;
+  const { deviceToken } = await linkDevice(app, owner, `Dispositivo ${r.name}`);
+  const pin = async (u: TestUser) =>
+    ((await loginPin(app, deviceToken, u.pin).expect(200)).body as { accessToken: string })
+      .accessToken;
+  return {
+    owner,
+    waiter: await pin(r.waiter),
+    cashier: await pin(r.cashier),
+    cook: await pin(r.cook),
+  };
 }

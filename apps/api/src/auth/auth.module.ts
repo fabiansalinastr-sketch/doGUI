@@ -40,6 +40,6 @@ import { TokensService } from './tokens.service';
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
   ],
-  exports: [TokensService],
+  exports: [TokensService, JwtModule],
 })
 export class AuthModule {}

@@ -5,6 +5,7 @@ import { AppShell, ComingSoon } from '@/components/AppShell';
 import { apiFetch, ApiError } from '@/lib/api';
 
 const VIEWS = [
+  { to: '/admin/menu', label: 'Administrar menú, mesas y usuarios' },
   { to: '/mesero', label: 'Vista mesero' },
   { to: '/cocina', label: 'Vista cocina' },
   { to: '/caja', label: 'Vista caja' },
@@ -93,7 +94,10 @@ export function PanelPage() {
   return (
     <AppShell title="Panel del dueño">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6">
-        <nav className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Vistas por rol">
+        <nav
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          aria-label="Vistas por rol"
+        >
           {VIEWS.map((v) => (
             <Link key={v.to} to={v.to} className="btn-secondary h-16">
               {v.label}

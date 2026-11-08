@@ -1,6 +1,8 @@
 import { type LinkDeviceResponse, type LoginResponse, type MeResponse } from '@dogui/shared';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { SocketEvents } from '@dogui/shared';
 import { apiFetch } from '@/lib/api';
+import { connectSocket, disconnectSocket } from '@/lib/socket';
 import { AuthContext, type AuthState, type AuthStatus as Status } from './authContext';
 import {
   clearSession,
@@ -48,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Si en algún momento la sesión no se puede renovar, se vuelve a PIN/login.
   useEffect(() => {
     const onExpired = () => {
+      disconnectSocket();
       setMe(null);
       setDeviceState(getDevice());
       setStatus('anonimo');
@@ -55,6 +58,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionEvents.addEventListener('expired', onExpired);
     return () => sessionEvents.removeEventListener('expired', onExpired);
   }, []);
+
+  // Con sesión: conexión en tiempo real y configuración del restaurante siempre al día.
+  useEffect(() => {
+    if (status !== 'autenticado') return;
+    const s = connectSocket();
+    const onSettings = () => void loadMe().catch(() => undefined);
+    s.on(SocketEvents.SETTINGS_CHANGED, onSettings);
+    return () => {
+      s.off(SocketEvents.SETTINGS_CHANGED, onSettings);
+    };
+  }, [status, loadMe]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -102,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }).catch(() => undefined);
     }
     clearSession();
+    disconnectSocket();
     setMe(null);
     setStatus('anonimo');
   }, []);

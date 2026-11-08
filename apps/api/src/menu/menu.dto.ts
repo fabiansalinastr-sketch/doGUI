@@ -1,0 +1,173 @@
+import { MAX_PRICE_CENTS } from '@dogui/shared';
+import { Transform } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUrl,
+  IsUUID,
+  Length,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+import { trim } from '../common/dto';
+
+const BOOL_MSG = { message: 'Debe ser verdadero o falso.' };
+
+export class CreateStationDto {
+  @Transform(trim)
+  @IsString({ message: 'El nombre es obligatorio.' })
+  @Length(2, 40, { message: 'El nombre debe tener entre 2 y 40 caracteres.' })
+  name: string;
+}
+
+export class UpdateStationDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(2, 40, { message: 'El nombre debe tener entre 2 y 40 caracteres.' })
+  name?: string;
+
+  @IsOptional()
+  @IsBoolean(BOOL_MSG)
+  active?: boolean;
+}
+
+export class CreateCategoryDto extends CreateStationDto {}
+export class UpdateCategoryDto extends UpdateStationDto {}
+
+const cleanIngredients = ({ value }: { value: unknown }) =>
+  Array.isArray(value)
+    ? value.map((v) => (typeof v === 'string' ? v.trim() : v)).filter((v) => v !== '')
+    : value;
+
+export class CreateDishDto {
+  @IsUUID('4', { message: 'Elige una categoría.' })
+  categoryId: string;
+
+  @IsUUID('4', { message: 'Elige la estación que prepara el plato.' })
+  stationId: string;
+
+  @Transform(trim)
+  @IsString({ message: 'El nombre es obligatorio.' })
+  @Length(2, 80, { message: 'El nombre debe tener entre 2 y 80 caracteres.' })
+  name: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500, { message: 'La descripción admite hasta 500 caracteres.' })
+  description?: string;
+
+  @IsOptional()
+  @Transform(cleanIngredients)
+  @ArrayMaxSize(30, { message: 'Hasta 30 ingredientes.' })
+  @IsString({ each: true })
+  @Length(1, 60, { each: true, message: 'Cada ingrediente debe tener hasta 60 caracteres.' })
+  ingredients?: string[];
+
+  @IsInt({ message: 'El precio debe estar en centavos (número entero).' })
+  @Min(0, { message: 'El precio no puede ser negativo.' })
+  @Max(MAX_PRICE_CENTS, { message: 'El precio es demasiado alto.' })
+  priceCents: number;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUrl(
+    { protocols: ['http', 'https'], require_protocol: true },
+    { message: 'La foto debe ser una URL que empiece con http:// o https://.' },
+  )
+  @MaxLength(500)
+  photoUrl?: string | null;
+
+  @IsOptional()
+  @IsBoolean(BOOL_MSG)
+  available?: boolean;
+}
+
+export class UpdateDishDto {
+  @IsOptional()
+  @IsUUID('4', { message: 'Elige una categoría.' })
+  categoryId?: string;
+
+  @IsOptional()
+  @IsUUID('4', { message: 'Elige la estación que prepara el plato.' })
+  stationId?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(2, 80, { message: 'El nombre debe tener entre 2 y 80 caracteres.' })
+  name?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500, { message: 'La descripción admite hasta 500 caracteres.' })
+  description?: string;
+
+  @IsOptional()
+  @Transform(cleanIngredients)
+  @ArrayMaxSize(30, { message: 'Hasta 30 ingredientes.' })
+  @IsString({ each: true })
+  @Length(1, 60, { each: true, message: 'Cada ingrediente debe tener hasta 60 caracteres.' })
+  ingredients?: string[];
+
+  @IsOptional()
+  @IsInt({ message: 'El precio debe estar en centavos (número entero).' })
+  @Min(0, { message: 'El precio no puede ser negativo.' })
+  @Max(MAX_PRICE_CENTS, { message: 'El precio es demasiado alto.' })
+  priceCents?: number;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUrl(
+    { protocols: ['http', 'https'], require_protocol: true },
+    { message: 'La foto debe ser una URL que empiece con http:// o https://.' },
+  )
+  @MaxLength(500)
+  photoUrl?: string | null;
+
+  @IsOptional()
+  @IsBoolean(BOOL_MSG)
+  available?: boolean;
+}
+
+export class AvailabilityDto {
+  @IsBoolean(BOOL_MSG)
+  available: boolean;
+}
+
+export class CreateTableDto {
+  @Transform(trim)
+  @IsString({ message: 'El nombre es obligatorio.' })
+  @Length(1, 30, { message: 'El nombre debe tener entre 1 y 30 caracteres.' })
+  name: string;
+
+  @IsInt({ message: 'La capacidad debe ser un número entero.' })
+  @Min(1, { message: 'La capacidad mínima es 1.' })
+  @Max(50, { message: 'La capacidad máxima es 50.' })
+  capacity: number;
+}
+
+export class UpdateTableDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 30, { message: 'El nombre debe tener entre 1 y 30 caracteres.' })
+  name?: string;
+
+  @IsOptional()
+  @IsInt({ message: 'La capacidad debe ser un número entero.' })
+  @Min(1, { message: 'La capacidad mínima es 1.' })
+  @Max(50, { message: 'La capacidad máxima es 50.' })
+  capacity?: number;
+
+  @IsOptional()
+  @IsBoolean(BOOL_MSG)
+  active?: boolean;
+}

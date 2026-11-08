@@ -19,6 +19,13 @@ export interface DeviceInfo {
 let accessToken: string | null = null;
 let accessExpiresAt = 0;
 let refreshing: Promise<boolean> | null = null;
+/** Usuario de ESTA pestaña. El refresh es compartido entre pestañas del mismo navegador. */
+let tabUserId: string | null = null;
+/**
+ * true cuando otra persona tomó la sesión desde otra pestaña: esta pestaña no renueva nada
+ * hasta que alguien inicie sesión en ella (o se recargue la página).
+ */
+let displaced = false;
 
 /** Se emite 'expired' cuando la sesión no se puede renovar (la app vuelve a PIN o login). */
 export const sessionEvents = new EventTarget();
@@ -67,12 +74,15 @@ export function setSession(r: LoginResponse): void {
   accessToken = r.accessToken;
   // Renueva 30 s antes de que venza.
   accessExpiresAt = Date.now() + Math.max(r.expiresIn - 30, 10) * 1000;
+  tabUserId = r.user.id;
+  displaced = false;
   write(K_REFRESH, r.refreshToken);
 }
 
 export function clearSession(): void {
   accessToken = null;
   accessExpiresAt = 0;
+  tabUserId = null;
   write(K_REFRESH, null);
 }
 
@@ -86,7 +96,20 @@ async function doRefresh(): Promise<boolean> {
       body: JSON.stringify({ refreshToken: token }),
     });
     if (res.ok) {
-      setSession((await res.json()) as LoginResponse);
+      const r = (await res.json()) as LoginResponse;
+      if (tabUserId && r.user.id !== tabUserId) {
+        // Otra persona inició sesión en otra pestaña de este navegador: la sesión guardada ya
+        // es suya. Se guarda su refresh rotado (para su pestaña) y ESTA pestaña vuelve al PIN,
+        // en vez de convertirse en esa persona sin que nadie lo note.
+        write(K_REFRESH, r.refreshToken);
+        accessToken = null;
+        accessExpiresAt = 0;
+        tabUserId = null;
+        displaced = true;
+        sessionEvents.dispatchEvent(new Event('expired'));
+        return false;
+      }
+      setSession(r);
       return true;
     }
     if (res.status === 401) {
@@ -109,6 +132,7 @@ async function doRefresh(): Promise<boolean> {
  * Web Locks (si existe), porque el refresh es de un solo uso.
  */
 export function refreshAccess(): Promise<boolean> {
+  if (displaced) return Promise.resolve(false);
   refreshing ??= (async () => {
     try {
       if (typeof navigator !== 'undefined' && navigator.locks) {
@@ -124,7 +148,7 @@ export function refreshAccess(): Promise<boolean> {
 
 export async function getAccessToken(): Promise<string | null> {
   if (accessToken && Date.now() < accessExpiresAt) return accessToken;
-  if (!read(K_REFRESH)) return null;
+  if (displaced || !read(K_REFRESH)) return null;
   await refreshAccess();
   return accessToken;
 }

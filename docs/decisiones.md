@@ -102,3 +102,33 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **2026-11-07 · Migraciones nuevas en este entorno** se generan con `prisma migrate diff`
   (el `migrate dev` interactivo no corre en terminales no interactivas) y la carpeta se nombra con
   la hora **UTC**, igual que las que crea Prisma, para que el orden sea correcto.
+
+## Etapa 4 — Menú, estaciones, mesas y tiempo real
+
+- **2026-11-07 · Socket.IO autenticado con el mismo JWT** (en `auth.token` del handshake). Al
+  conectar, el socket entra a `restaurant:{id}` y, según el rol, a `restaurant:{id}:dueno`,
+  `restaurant:{id}:caja` y `waiter:{userId}`. `RealtimeService` toma el restaurante del contexto,
+  así un módulo no puede avisar a otro restaurante por error (hay test e2e). Las acciones van
+  siempre por REST; el socket solo avisa cambios.
+- **2026-11-07 · `menu.changed` lleva el plato cuando cambia su disponibilidad.** La app del
+  mesero lo oculta al instante con ese dato y luego recarga el menú completo (agrupando varios
+  cambios en 400 ms). El menú se guarda en `localStorage` por restaurante, base del modo sin
+  conexión de la etapa 7.
+- **2026-11-07 · `GET /menu` incluye platos no disponibles** (con `available: false`): la app del
+  mesero los oculta y la pantalla de cocina los usa para volver a habilitarlos.
+- **2026-11-07 · Nada del menú se borra.** Platos: se archivan (los pedidos históricos los
+  referencian) y se pueden restaurar. Estaciones, categorías y mesas: se desactivan. No se puede
+  desactivar una estación con platos ni una mesa con pedido abierto.
+- **2026-11-07 · Orden de aparición** con endpoints `POST /…/reorder` que reciben la lista
+  completa de ids; si alguno no es del restaurante, falla sin cambiar nada.
+- **2026-11-07 · COCINA puede marcar platos agotados/disponibles** (pantalla de cocina), además
+  del dueño. Cada cambio queda en `DomainEvent` (`menu.disponibilidad`) con quién lo hizo.
+- **2026-11-07 · Porcentajes en la interfaz, puntos básicos en la API**: el dueño escribe "15" o
+  "12,5" y se guarda 1500 / 1250.
+- **2026-11-07 · Lista de disponibilidad en cocina con orden estable (alfabético).** Si un plato
+  saltara de lugar al agotarlo, el siguiente toque en la tablet caería sobre otro plato.
+- **2026-11-07 · Una pestaña nunca adopta la sesión de otra persona.** El refresh vive en
+  `localStorage` y lo comparten las pestañas del navegador: si en otra pestaña entra otra persona,
+  al renovar esta pestaña detecta el cambio de usuario y vuelve al PIN (tests en
+  `apps/web/src/auth/session.test.ts`). Para usar varios roles a la vez en un mismo equipo, usar
+  ventanas de incógnito o perfiles distintos.

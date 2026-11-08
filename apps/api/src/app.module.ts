@@ -2,8 +2,12 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { validateEnv } from './config/env';
+import { DomainEventsModule } from './events/domain-events.service';
 import { HealthModule } from './health/health.module';
+import { MenuModule } from './menu/menu.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { RealtimeModule } from './realtime/realtime.module';
+import { RestaurantModule } from './restaurant/restaurant.module';
 import { TenancyModule } from './tenancy/tenancy.module';
 import { UsersModule } from './users/users.module';
 
@@ -17,9 +21,13 @@ import { UsersModule } from './users/users.module';
     }),
     PrismaModule,
     TenancyModule,
+    DomainEventsModule,
     AuthModule,
+    RealtimeModule,
     HealthModule,
     UsersModule,
+    MenuModule,
+    RestaurantModule,
   ],
 })
 export class AppModule {}

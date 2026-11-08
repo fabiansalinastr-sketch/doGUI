@@ -1,0 +1,476 @@
+import {
+  type CategoryDto,
+  type DishDto,
+  formatCents,
+  parseToCents,
+  type StationDto,
+} from '@dogui/shared';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import {
+  ErrorText,
+  Field,
+  Modal,
+  MoveButtons,
+  Select,
+  TextArea,
+  TextInput,
+  Toggle,
+} from '@/components/ui';
+import { useAction, useApiGet } from '@/hooks/useApi';
+import { moveItem } from '@/lib/text';
+import { apiFetch } from '@/lib/api';
+
+interface DishForm {
+  name: string;
+  description: string;
+  ingredients: string;
+  price: string;
+  categoryId: string;
+  stationId: string;
+  photoUrl: string;
+  available: boolean;
+}
+
+const emptyForm = (categoryId: string, stationId: string): DishForm => ({
+  name: '',
+  description: '',
+  ingredients: '',
+  price: '',
+  categoryId,
+  stationId,
+  photoUrl: '',
+  available: true,
+});
+
+const toForm = (d: DishDto): DishForm => ({
+  name: d.name,
+  description: d.description,
+  ingredients: d.ingredients.join(', '),
+  price: (d.priceCents / 100).toFixed(2).replace('.', ','),
+  categoryId: d.categoryId,
+  stationId: d.stationId,
+  photoUrl: d.photoUrl ?? '',
+  available: d.available,
+});
+
+export function AdminMenuPage() {
+  const cats = useApiGet<CategoryDto[]>('/categories');
+  const stations = useApiGet<StationDto[]>('/stations');
+  const dishes = useApiGet<DishDto[]>('/dishes?archivados=true');
+  const action = useAction();
+
+  const [selected, setSelected] = useState<string | null>(null);
+  const [newCategory, setNewCategory] = useState('');
+  const [renaming, setRenaming] = useState<CategoryDto | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [editing, setEditing] = useState<DishDto | 'nuevo' | null>(null);
+  const [form, setForm] = useState<DishForm | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selected && cats.data?.[0]) setSelected(cats.data[0].id);
+  }, [cats.data, selected]);
+
+  const activeStations = (stations.data ?? []).filter((s) => s.active);
+  const stationName = (id: string) => stations.data?.find((s) => s.id === id)?.name ?? '—';
+
+  const inCategory = useMemo(
+    () =>
+      (dishes.data ?? [])
+        .filter((d) => d.categoryId === selected && !d.archivedAt)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
+    [dishes.data, selected],
+  );
+  const archived = useMemo(
+    () => (dishes.data ?? []).filter((d) => d.categoryId === selected && d.archivedAt),
+    [dishes.data, selected],
+  );
+
+  const reloadAll = () => Promise.all([cats.reload(), dishes.reload()]);
+
+  // ── Categorías ──
+  async function addCategory(e: FormEvent) {
+    e.preventDefault();
+    const c = await action.run(() =>
+      apiFetch<CategoryDto>('/categories', { method: 'POST', body: { name: newCategory } }),
+    );
+    if (c) {
+      setNewCategory('');
+      await cats.reload();
+      setSelected(c.id);
+    }
+  }
+
+  async function moveCategory(from: number, to: number) {
+    const ids = moveItem(cats.data ?? [], from, to).map((c) => c.id);
+    const r = await action.run(() =>
+      apiFetch<CategoryDto[]>('/categories/reorder', { method: 'POST', body: { ids } }),
+    );
+    if (r) cats.setData(r);
+  }
+
+  async function patchCategory(c: CategoryDto, body: object) {
+    if (await action.run(() => apiFetch(`/categories/${c.id}`, { method: 'PATCH', body }))) {
+      setRenaming(null);
+      await cats.reload();
+    }
+  }
+
+  // ── Platos ──
+  function openDish(d: DishDto | 'nuevo') {
+    setEditing(d);
+    setFormError(null);
+    setForm(d === 'nuevo' ? emptyForm(selected ?? '', activeStations[0]?.id ?? '') : toForm(d));
+  }
+
+  async function saveDish(e: FormEvent) {
+    e.preventDefault();
+    if (!form) return;
+    const priceCents = parseToCents(form.price);
+    if (priceCents === null || priceCents < 0) {
+      setFormError('Escribe el precio, por ejemplo 7,50.');
+      return;
+    }
+    const body = {
+      name: form.name,
+      description: form.description,
+      ingredients: form.ingredients
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      priceCents,
+      categoryId: form.categoryId,
+      stationId: form.stationId,
+      photoUrl: form.photoUrl.trim() || null,
+      available: form.available,
+    };
+    const path = editing === 'nuevo' ? '/dishes' : `/dishes/${(editing as DishDto).id}`;
+    const ok = await action.run(() =>
+      apiFetch(path, { method: editing === 'nuevo' ? 'POST' : 'PATCH', body }),
+    );
+    if (ok) {
+      setEditing(null);
+      await reloadAll();
+    } else {
+      setFormError(null);
+    }
+  }
+
+  async function moveDish(from: number, to: number) {
+    const ids = moveItem(inCategory, from, to).map((d) => d.id);
+    if (await action.run(() => apiFetch('/dishes/reorder', { method: 'POST', body: { ids } }))) {
+      await dishes.reload();
+    }
+  }
+
+  async function setAvailable(d: DishDto, available: boolean) {
+    if (
+      await action.run(() =>
+        apiFetch(`/dishes/${d.id}/availability`, { method: 'PATCH', body: { available } }),
+      )
+    ) {
+      await dishes.reload();
+    }
+  }
+
+  async function archive(d: DishDto) {
+    if (!window.confirm(`¿Archivar «${d.name}»? Dejará de aparecer en el menú.`)) return;
+    if (await action.run(() => apiFetch(`/dishes/${d.id}`, { method: 'DELETE' }))) {
+      await reloadAll();
+    }
+  }
+
+  async function restore(d: DishDto) {
+    if (await action.run(() => apiFetch(`/dishes/${d.id}/restore`, { method: 'POST' }))) {
+      await reloadAll();
+    }
+  }
+
+  const loadError = cats.error ?? stations.error ?? dishes.error;
+  if (!cats.data || !dishes.data || !stations.data) {
+    return <p className="text-slate-400">{loadError ?? 'Cargando…'}</p>;
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-[280px_1fr]">
+      {/* Categorías */}
+      <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-4">
+        <h2 className="text-lg font-bold">Categorías</h2>
+        <ul className="flex flex-col gap-2">
+          {cats.data.map((c, i) => (
+            <li key={c.id} className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelected(c.id)}
+                className={`flex min-h-touch flex-1 items-center justify-between rounded-xl px-3 text-left font-semibold ${
+                  selected === c.id ? 'bg-brand-600 text-white' : 'bg-slate-800'
+                } ${c.active ? '' : 'opacity-50'}`}
+              >
+                <span className="truncate">{c.name}</span>
+                <span className="text-sm opacity-80">{c.dishCount}</span>
+              </button>
+              <MoveButtons
+                index={i}
+                total={cats.data!.length}
+                onMove={moveCategory}
+                disabled={action.busy}
+              />
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={addCategory} className="flex gap-2">
+          <TextInput
+            value={newCategory}
+            onChange={(e) => setNewCategory(e.target.value)}
+            placeholder="Nueva categoría"
+            aria-label="Nombre de la nueva categoría"
+          />
+          <button type="submit" className="btn-primary" disabled={newCategory.trim().length < 2}>
+            +
+          </button>
+        </form>
+      </section>
+
+      {/* Platos de la categoría */}
+      <section className="flex flex-col gap-3">
+        <ErrorText>{action.error}</ErrorText>
+        {selected && (
+          <div className="flex flex-wrap items-center gap-2">
+            {(() => {
+              const c = cats.data.find((x) => x.id === selected)!;
+              return (
+                <>
+                  <h2 className="mr-auto text-2xl font-bold">{c.name}</h2>
+                  <button
+                    type="button"
+                    className="btn-secondary text-base"
+                    onClick={() => {
+                      setRenaming(c);
+                      setRenameValue(c.name);
+                    }}
+                  >
+                    Renombrar
+                  </button>
+                  <Toggle
+                    checked={c.active}
+                    onChange={(v) => void patchCategory(c, { active: v })}
+                    label="Categoría visible en el menú"
+                    onLabel="Visible"
+                    offLabel="Oculta"
+                    disabled={action.busy}
+                  />
+                  <button
+                    type="button"
+                    className="btn-primary text-base"
+                    onClick={() => openDish('nuevo')}
+                  >
+                    + Nuevo plato
+                  </button>
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+        {inCategory.length === 0 && (
+          <p className="rounded-2xl bg-slate-900 p-6 text-center text-slate-400">
+            Esta categoría no tiene platos.
+          </p>
+        )}
+        <ul className="flex flex-col gap-2">
+          {inCategory.map((d, i) => (
+            <li
+              key={d.id}
+              className="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-900 p-3"
+            >
+              <MoveButtons
+                index={i}
+                total={inCategory.length}
+                onMove={moveDish}
+                disabled={action.busy}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-lg font-bold">{d.name}</p>
+                <p className="text-sm text-slate-400">
+                  {formatCents(d.priceCents)} · {stationName(d.stationId)}
+                </p>
+              </div>
+              <Toggle
+                checked={d.available}
+                onChange={(v) => void setAvailable(d, v)}
+                label={`Disponibilidad de ${d.name}`}
+                onLabel="Disponible"
+                offLabel="Agotado"
+                disabled={action.busy}
+              />
+              <button type="button" className="btn-secondary text-base" onClick={() => openDish(d)}>
+                Editar
+              </button>
+              <button
+                type="button"
+                className="btn-secondary text-base"
+                onClick={() => void archive(d)}
+              >
+                Archivar
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        {archived.length > 0 && (
+          <details className="rounded-2xl bg-slate-900/60 p-4">
+            <summary className="cursor-pointer font-semibold text-slate-300">
+              Archivados ({archived.length})
+            </summary>
+            <ul className="mt-3 flex flex-col gap-2">
+              {archived.map((d) => (
+                <li key={d.id} className="flex items-center gap-3">
+                  <span className="flex-1 text-slate-400">{d.name}</span>
+                  <button
+                    type="button"
+                    className="btn-secondary text-base"
+                    onClick={() => void restore(d)}
+                  >
+                    Restaurar
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
+      {/* Renombrar categoría */}
+      <Modal open={renaming !== null} title="Renombrar categoría" onClose={() => setRenaming(null)}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (renaming) void patchCategory(renaming, { name: renameValue });
+          }}
+          className="flex flex-col gap-4"
+        >
+          <Field label="Nombre">
+            {(id) => (
+              <TextInput
+                id={id}
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+              />
+            )}
+          </Field>
+          <ErrorText>{action.error}</ErrorText>
+          <button type="submit" className="btn-primary" disabled={action.busy}>
+            Guardar
+          </button>
+        </form>
+      </Modal>
+
+      {/* Crear / editar plato */}
+      <Modal
+        open={editing !== null && form !== null}
+        title={editing === 'nuevo' ? 'Nuevo plato' : 'Editar plato'}
+        onClose={() => setEditing(null)}
+      >
+        {form && (
+          <form onSubmit={saveDish} className="flex flex-col gap-4">
+            <Field label="Nombre">
+              {(id) => (
+                <TextInput
+                  id={id}
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
+              )}
+            </Field>
+            <Field label="Descripción">
+              {(id) => (
+                <TextArea
+                  id={id}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                />
+              )}
+            </Field>
+            <Field label="Ingredientes" hint="Sepáralos con comas.">
+              {(id) => (
+                <TextInput
+                  id={id}
+                  value={form.ingredients}
+                  onChange={(e) => setForm({ ...form, ingredients: e.target.value })}
+                />
+              )}
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Precio (USD)" hint="Ej.: 7,50">
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    inputMode="decimal"
+                    required
+                    value={form.price}
+                    onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  />
+                )}
+              </Field>
+              <Field label="Estación que lo prepara">
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={form.stationId}
+                    onChange={(e) => setForm({ ...form, stationId: e.target.value })}
+                  >
+                    {activeStations.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+            <Field label="Categoría">
+              {(id) => (
+                <Select
+                  id={id}
+                  value={form.categoryId}
+                  onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+                >
+                  {cats.data!.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Foto (URL)" hint="Opcional. Debe empezar con https://">
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="url"
+                  value={form.photoUrl}
+                  onChange={(e) => setForm({ ...form, photoUrl: e.target.value })}
+                />
+              )}
+            </Field>
+            <div className="flex items-center justify-between">
+              <span className="font-semibold">Disponible</span>
+              <Toggle
+                checked={form.available}
+                onChange={(v) => setForm({ ...form, available: v })}
+                label="Disponible"
+                onLabel="Disponible"
+                offLabel="Agotado"
+              />
+            </div>
+            <ErrorText>{formError ?? action.error}</ErrorText>
+            <button type="submit" className="btn-primary" disabled={action.busy}>
+              {action.busy ? 'Guardando…' : 'Guardar plato'}
+            </button>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+}
