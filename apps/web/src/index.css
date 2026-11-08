@@ -32,6 +32,19 @@
   }
 }
 
+/* ───── Gráficos del panel (paleta validada contra la tarjeta #0f172a) ───── */
+:root {
+  --viz-series-1: #3987e5;
+  --viz-series-2: #d95926;
+  --viz-series-3: #199e70;
+  --viz-grid: #1e293b;
+  --viz-axis: #334155;
+  --viz-muted: #94a3b8;
+  --viz-good: #0ca30c;
+  --viz-warning: #fab219;
+  --viz-critical: #e66767;
+}
+
 /* ───── Impresión del comprobante (impresora térmica de 80 mm) ───── */
 @media print {
   @page {

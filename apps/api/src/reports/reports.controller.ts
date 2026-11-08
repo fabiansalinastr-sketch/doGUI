@@ -1,0 +1,37 @@
+import { Controller, Get, Module, Query } from '@nestjs/common';
+import { type LiveReportDto, type PeriodReportDto } from '@dogui/shared';
+import { IsString, Matches } from 'class-validator';
+import { Roles } from '../auth/decorators';
+import { ReportsService } from './reports.service';
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+class PeriodQuery {
+  @IsString()
+  @Matches(DATE, { message: 'La fecha inicial debe tener el formato AAAA-MM-DD.' })
+  from: string;
+
+  @IsString()
+  @Matches(DATE, { message: 'La fecha final debe tener el formato AAAA-MM-DD.' })
+  to: string;
+}
+
+/** Panel del dueño: solo DUENO (no caja ni meseros). */
+@Roles('DUENO')
+@Controller('reports')
+export class ReportsController {
+  constructor(private readonly reports: ReportsService) {}
+
+  @Get('live')
+  live(): Promise<LiveReportDto> {
+    return this.reports.live();
+  }
+
+  @Get('period')
+  period(@Query() q: PeriodQuery): Promise<PeriodReportDto> {
+    return this.reports.period({ from: q.from, to: q.to });
+  }
+}
+
+@Module({ controllers: [ReportsController], providers: [ReportsService] })
+export class ReportsModule {}

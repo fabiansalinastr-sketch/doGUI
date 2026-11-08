@@ -123,6 +123,7 @@ describe('Flujo completo de un pedido (e2e)', () => {
 
     // Sockets: cada estación en su pantalla y el mesero.
     const waiterSocket = await socketFor(waiterToken);
+    const ownerPanel = await socketFor(owner.accessToken);
     const cocinaScreen = await socketFor(cookToken);
     const parrillaScreen = await socketFor(cookToken);
     expect(
@@ -222,6 +223,8 @@ describe('Flujo completo de un pedido (e2e)', () => {
     ).body as BillingOverviewDto;
     const bill = billing.bills[0]!;
     expect(bill.totalCents).toBe(2228);
+    // El panel del dueño se entera del cobro en vivo.
+    const panelAviso = waitFor<{ totalCents: number }>(ownerPanel, SocketEvents.BILL_PAID);
     const paid = (
       await http()
         .post(`/api/bills/${bill.id}/pay`)
@@ -236,6 +239,12 @@ describe('Flujo completo de un pedido (e2e)', () => {
         .expect(200)
     ).body as PayBillResponse;
     expect(paid).toMatchObject({ orderClosed: true, changeCents: 772 });
+    expect(await panelAviso).toMatchObject({ totalCents: 2228 });
+    const live = (await http().get('/api/reports/live').set(asOwner).expect(200)).body as {
+      salesCents: number;
+      orders: number;
+    };
+    expect(live).toMatchObject({ salesCents: 2228, orders: 1 });
     tables = (await http().get('/api/tables/overview').set(bearer(cashierToken)))
       .body as TableOverviewDto[];
     expect(tables[0]!.status).toBe('LIBRE');

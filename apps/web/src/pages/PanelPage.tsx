@@ -1,14 +1,17 @@
 import { type DeviceDto } from '@dogui/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AppShell, ComingSoon } from '@/components/AppShell';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CashHistory } from './panel/CashHistory';
+import { LiveSection } from './panel/LiveSection';
+import { PeriodSection } from './panel/PeriodSection';
+import { AppShell } from '@/components/AppShell';
 import { apiFetch, ApiError } from '@/lib/api';
 
 const VIEWS = [
-  { to: '/admin/menu', label: 'Administrar menú, mesas y usuarios' },
-  { to: '/mesero', label: 'Vista mesero' },
-  { to: '/cocina', label: 'Vista cocina' },
-  { to: '/caja', label: 'Vista caja' },
+  { to: '/admin/menu', label: 'Administrar' },
+  { to: '/mesero', label: 'Mesero' },
+  { to: '/cocina', label: 'Cocina' },
+  { to: '/caja', label: 'Caja' },
 ];
 
 function formatWhen(iso: string | null): string {
@@ -90,24 +93,56 @@ function DevicesSection() {
   );
 }
 
+const TABS = [
+  { id: 'ventas', label: 'Ventas' },
+  { id: 'caja', label: 'Cierres de caja' },
+  { id: 'dispositivos', label: 'Dispositivos' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+
 export function PanelPage() {
+  const [params, setParams] = useSearchParams();
+  const tab: TabId = TABS.find((t) => t.id === params.get('vista'))?.id ?? 'ventas';
   return (
     <AppShell title="Panel del dueño">
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6">
-        <nav
-          className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          aria-label="Vistas por rol"
-        >
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5">
+        <nav className="flex flex-wrap gap-2" aria-label="Vistas por rol">
           {VIEWS.map((v) => (
-            <Link key={v.to} to={v.to} className="btn-secondary h-16">
+            <Link key={v.to} to={v.to} className="btn-secondary px-4 text-base">
               {v.label}
             </Link>
           ))}
         </nav>
-        <DevicesSection />
-        <section className="rounded-2xl bg-slate-900">
-          <ComingSoon what="Ventas en tiempo real" stage={9} />
-        </section>
+        <div
+          role="tablist"
+          aria-label="Secciones del panel"
+          className="flex gap-1 border-b border-slate-800"
+        >
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={t.id === tab}
+              onClick={() => setParams(t.id === 'ventas' ? {} : { vista: t.id }, { replace: true })}
+              className={`-mb-px min-h-touch whitespace-nowrap border-b-2 px-3 text-base font-semibold transition-colors sm:px-4 ${
+                t.id === tab
+                  ? 'border-brand-500 text-slate-100'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {tab === 'ventas' && (
+          <>
+            <LiveSection />
+            <PeriodSection />
+          </>
+        )}
+        {tab === 'caja' && <CashHistory />}
+        {tab === 'dispositivos' && <DevicesSection />}
       </div>
     </AppShell>
   );

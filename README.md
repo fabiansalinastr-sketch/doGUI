@@ -3,8 +3,7 @@
 Sistema de gestión para restaurantes en Ecuador: pedidos desde el celular del mesero, pantallas de
 cocina por estación en tiempo real, caja y panel del dueño.
 
-> Estado: **Etapa 8 — caja**. Las etapas siguientes se documentan aquí a medida
-> que se completan.
+> Estado: **Fase 1 completa (etapa 9 — panel del dueño)**.
 
 ## Requisitos
 
@@ -98,13 +97,13 @@ queda **abierta** con las ventas del día hasta el momento del seed.
 
 1. Abre la app (http://localhost:5173 en desarrollo o `https://<LAN_IP>` en Docker) e inicia
    sesión como **dueño** con `dueno@dogui.test` / `Dogui2026!`. Llegas al panel.
-2. En el panel pulsa **Vincular este dispositivo**, ponle un nombre (p. ej. «Tablet Cocina») y
+2. En el panel, pestaña **Dispositivos**, pulsa **Vincular este dispositivo**, ponle un nombre (p. ej. «Tablet Cocina») y
    confirma. La sesión del dueño se cierra y el equipo queda en la pantalla de **PIN**.
 3. Ingresa un PIN de la tabla: `1111` → vista de mesero, `3333` → cocina, `5555` → caja.
    «Cambiar usuario» vuelve al PIN.
 4. Para varios roles a la vez, vincula cada dispositivo (o cada navegador/perfil distinto: el
    vínculo se guarda por navegador). Una ventana de incógnito sirve como dispositivo aparte.
-5. Desde el panel del dueño puedes **desvincular** un dispositivo: sus sesiones se cierran al
+5. Desde el panel del dueño (pestaña **Dispositivos**) puedes **desvincular** un dispositivo: sus sesiones se cierran al
    instante.
 
 Seguridad: 5 PIN incorrectos seguidos bloquean ese dispositivo 2 minutos. Un usuario de un
@@ -269,6 +268,35 @@ Entra con el PIN de caja (`5555`) o como dueño y abre **Caja** (`/caja`):
 Todas son para cajero y dueño. Eventos nuevos: `cash.sessionUpdated` y `bill.paid` (a caja y
 dueño). La facturación es **simulada** (`FacturacionService`): la integración con el SRI será
 otra implementación.
+
+## Panel del dueño (etapa 9)
+
+Entra como dueño (`dueno@dogui.test` / `Dogui2026!`, o PIN `9999`) y abre `/panel`:
+
+- **Ventas → hoy, en vivo:** ventas del día (comparadas con el mismo día de la semana pasada hasta
+  la misma hora), pedidos cobrados, comensales, ticket promedio, mesas ocupadas y por cobrar,
+  consumo de las mesas abiertas, cobros por forma de pago y, por estación, platos en cola,
+  preparando y listos, los atrasados (más del tiempo de alerta de cocina) y el tiempo promedio de
+  preparación de hoy. Se actualiza solo con cada cobro o cambio de pedido, y cada minuto.
+- **Ventas → periodo** (hoy, 7, 30 o 90 días): ventas, pedidos y ticket promedio contra el
+  periodo anterior; ventas por día, por hora y por día de la semana (promedio, para no favorecer
+  al día que aparece 5 veces); platos más vendidos; formas de pago; tiempo de preparación por
+  estación; clientes recurrentes; platos anulados y descuentos con quién, cuándo y por qué.
+  Pasa el mouse (o toca) una columna para ver el valor; «Ver como tabla» muestra los números.
+- **Cierres de caja:** cada caja con ventas por método, efectivo esperado, contado y la
+  diferencia (cuadrada, faltante o sobrante), y un resumen de los últimos cierres.
+- **Dispositivos:** vincular y desvincular equipos.
+
+Para verlo moverse: con el panel abierto, cobra una mesa desde otra ventana (PIN `5555`) o marca
+platos en cocina (PIN `3333`).
+
+| Método y ruta                                  | Para qué                           |
+| ---------------------------------------------- | ---------------------------------- |
+| `GET /api/reports/live`                        | Lo de hoy, en vivo                 |
+| `GET /api/reports/period?from=AAAA-MM-DD&to=…` | Reporte de un periodo (≤ 366 días) |
+
+Solo para el dueño. Todas las fechas y horas son de Ecuador (`America/Guayaquil`): un cobro a
+las 23:30 cuenta en ese día, no en el siguiente (lo comprueba `apps/api/test/reports.e2e-spec.ts`).
 
 ## Modelo de datos
 

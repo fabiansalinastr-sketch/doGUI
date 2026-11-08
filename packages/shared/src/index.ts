@@ -12,3 +12,4 @@ export * from './socket';
 export * from './orders';
 export * from './kds';
 export * from './cash';
+export * from './reports';

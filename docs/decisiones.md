@@ -283,3 +283,40 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   con la caja ya existen todas las piezas.
 - **2026-11-08 · Seed coherente con el SRI:** los clientes solo con teléfono reciben comprobante
   a consumidor final, y sobre el límite se elige siempre un cliente con cédula o RUC.
+
+## Etapa 9 — Panel del dueño
+
+- **2026-11-08 · Ventas = total cobrado de las cuentas pagadas, por fecha de cobro.** Incluye
+  IVA, servicio y descuentos (lo que entra a caja). «Pedidos» cuenta pedidos distintos con alguna
+  cuenta cobrada: un pedido dividido en 3 partes es 1 pedido. Ticket promedio = ventas ÷ pedidos.
+- **2026-11-08 · Reportes en SQL con `AT TIME ZONE America/Guayaquil`.** Los límites del
+  periodo se calculan en Postgres (medianoche de Ecuador → instante UTC) y las agrupaciones por día
+  y hora también; así un cobro a las 23:30 de Ecuador (04:30 UTC del día siguiente) cae en su día.
+  Test e2e con ese caso.
+- **2026-11-08 · SQL crudo con aislamiento explícito.** Prisma no filtra `$queryRaw`, así que
+  hay un único punto de entrada, `TenantPrismaService.raw(rid => sql)`, que falla sin usuario en
+  contexto y entrega el restaurantId; cada tabla del FROM/JOIN filtra por él. Un test con dos
+  restaurantes verifica que ningún reporte mezcla datos.
+- **2026-11-08 · Periodos rápidos (hoy, 7, 30, 90 días) que terminan hoy**, comparados con el
+  mismo número de días justo antes. «Hoy en vivo» se compara con el mismo día de la semana pasada
+  hasta la misma hora (comparar con el día completo haría parecer malo cualquier mediodía).
+- **2026-11-08 · Día de la semana como promedio**, dividiendo por las veces que ese día aparece
+  en el periodo (en 30 días hay 5 sábados y 4 lunes).
+- **2026-11-08 · Platos más vendidos** de pedidos cobrados, por unidades, con su venta a precio
+  de carta (antes de descuentos, que se aplican a la cuenta y no a cada plato).
+- **2026-11-08 · Tiempo de preparación** = desde que el plato llega a cocina (envío de la ronda)
+  hasta «listo». «Atrasado» = sin terminar después del tiempo de alerta configurado.
+- **2026-11-08 · Clientes recurrentes** = clientes identificados (cédula, RUC o teléfono) con 2
+  visitas o más en el periodo. La identificación se muestra enmascarada (`171•••4065`).
+- **2026-11-08 · Descuentos:** se listan los de cuentas cobradas y los de cuentas aún abiertas
+  (marcados), pero el total suma solo los cobrados, porque uno sin cobrar aún puede cambiar.
+- **2026-11-08 · En vivo por socket, sin consultas periódicas pesadas.** El panel recarga con
+  `bill.paid`, `order.updated`, `cash.sessionUpdated` y `tables.changed` (agrupando ráfagas),
+  y cada minuto solo la parte «hoy» para que avancen los minutos de espera de cocina.
+- **2026-11-08 · Gráficos en SVG propio, sin librería.** Son pocos (columnas, barras, barra de
+  partes) y así la app no suma peso. Una sola serie por gráfico, sin doble eje; colores validados
+  contra la superficie oscura (incluido daltonismo); tooltip al pasar el mouse o tocar y la misma
+  información en «Ver como tabla». Estados (atrasado, faltante) llevan ícono y texto, no solo
+  color.
+- **2026-11-08 · Historial de cierres** reutiliza `GET /cash-sessions` (caja y dueño); no se
+  creó un endpoint aparte.
