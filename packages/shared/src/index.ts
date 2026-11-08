@@ -9,3 +9,4 @@ export * from './events';
 export * from './auth';
 export * from './menu';
 export * from './socket';
+export * from './orders';

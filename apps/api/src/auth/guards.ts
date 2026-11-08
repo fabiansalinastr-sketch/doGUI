@@ -45,7 +45,10 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-/** Guard global: aplica @Roles(...). */
+/**
+ * Guard global: aplica @Roles(...). El dueño pasa siempre ("ve todo"): puede operar como
+ * mesero, cocina o caja para supervisar o cubrir un puesto.
+ */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
@@ -58,7 +61,7 @@ export class RolesGuard implements CanActivate {
     ]);
     if (!roles || roles.length === 0) return true;
     const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;
-    if (!user || !roles.includes(user.role)) {
+    if (!user || (user.role !== 'DUENO' && !roles.includes(user.role))) {
       throw new ForbiddenException('Tu rol no tiene permiso para realizar esta acción.');
     }
     return true;

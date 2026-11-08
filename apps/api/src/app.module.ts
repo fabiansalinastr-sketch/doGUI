@@ -5,6 +5,7 @@ import { validateEnv } from './config/env';
 import { DomainEventsModule } from './events/domain-events.service';
 import { HealthModule } from './health/health.module';
 import { MenuModule } from './menu/menu.module';
+import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { RestaurantModule } from './restaurant/restaurant.module';
@@ -28,6 +29,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     MenuModule,
     RestaurantModule,
+    OrdersModule,
   ],
 })
 export class AppModule {}

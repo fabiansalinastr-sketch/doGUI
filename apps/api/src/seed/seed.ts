@@ -11,6 +11,7 @@ import { PrismaClient } from '@prisma/client';
 import { hashSecret, pinLookup } from '../auth/crypto';
 import { CATEGORIES, DEMO_RESTAURANT, DEMO_USERS, DISHES, STATIONS, TABLES } from './data';
 import { generateHistory, type HistoryContext } from './history';
+import { createOpenOrders } from './open-orders';
 import { Rng } from './random';
 
 const HISTORY_DAYS = 30;
@@ -175,9 +176,19 @@ async function main(): Promise<void> {
       prisma.domainEvent.createMany({ data: c }),
     );
 
+    const orderSeq = await createOpenOrders(prisma, rng, {
+      restaurantId,
+      users,
+      dishes,
+      tableIds: tables.map((t) => t.id),
+      startNumber: history.orderSeq,
+      now,
+    });
+    console.log(`  · pedidos abiertos ahora: ${orderSeq - history.orderSeq}`);
+
     await prisma.restaurant.update({
       where: { id: restaurantId },
-      data: { orderSeq: history.orderSeq, invoiceSeq: history.invoiceSeq },
+      data: { orderSeq, invoiceSeq: history.invoiceSeq },
     });
 
     await verify(prisma, restaurantId);
@@ -235,7 +246,12 @@ async function verify(prisma: PrismaClient, restaurantId: string): Promise<void>
   }
 
   const orphanItems = await prisma.orderItem.count({
-    where: { restaurantId, status: { not: 'CANCELADO' }, billId: null },
+    where: {
+      restaurantId,
+      status: { not: 'CANCELADO' },
+      billId: null,
+      order: { status: 'CERRADO' },
+    },
   });
   if (orphanItems > 0) throw new Error(`Verificación: ${orphanItems} ítems cobrables sin cuenta.`);
   console.log('  ✓ verificación de consistencia');

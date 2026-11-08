@@ -3,7 +3,7 @@
 Sistema de gestión para restaurantes en Ecuador: pedidos desde el celular del mesero, pantallas de
 cocina por estación en tiempo real, caja y panel del dueño.
 
-> Estado: **Etapa 4 — menú, estaciones y mesas**. Las etapas siguientes se documentan aquí a medida
+> Estado: **Etapa 5 — pedidos y división por estación**. Las etapas siguientes se documentan aquí a medida
 > que se completan.
 
 ## Requisitos
@@ -148,6 +148,36 @@ del mesero; al volver a «Disponible», reaparece.
 | `GET/PATCH /api/restaurant/settings`                    | dueño          |
 
 Eventos de socket (servidor → cliente): `menu.changed`, `tables.changed`, `settings.changed`.
+
+## Pedidos (etapa 5)
+
+Entra con un PIN de mesero (`1111` o `2222`) o como dueño y abre **Mesas** (`/mesero`):
+
+1. Las mesas se ven por color: **gris = libre**, **azul = ocupada**, **ámbar = por cobrar**, con
+   número de pedido, mesero, tiempo y consumo. «Mis mesas» filtra las tuyas. El seed deja las
+   mesas 2, 5, 7 y 9 con pedidos abiertos.
+2. Toca una mesa libre → (opcional) número de personas → **Tomar pedido**.
+3. Busca o filtra platos y toca **+**. En **Ver pedido** ajusta cantidades, agrega notas
+   («Sin cebolla», «Término medio»… o texto libre) y pulsa **Enviar a cocina**. El pedido se
+   divide solo: cada estación recibe únicamente sus platos.
+4. En la mesa: **+ Agregar platos** (cada envío es una ronda nueva), **Pedir cuenta**, **Mover
+   mesa** (solo a mesas libres) y **Cancelar** un plato. El mesero solo cancela platos pendientes;
+   ya en preparación, solo el dueño o el cajero, con motivo.
+
+| Método y ruta                       | Quién                       |
+| ----------------------------------- | --------------------------- |
+| `GET /api/tables/overview`          | mesero, cajero              |
+| `GET /api/tables/:id/order`         | mesero, cajero              |
+| `GET /api/orders/:id`               | mesero, cajero              |
+| `POST /api/orders`                  | mesero (idempotente)        |
+| `POST /api/orders/:id/rounds`       | mesero (idempotente)        |
+| `POST /api/order-items/:id/cancel`  | mesero (pendientes), cajero |
+| `POST /api/orders/:id/move`         | mesero, cajero              |
+| `POST /api/orders/:id/request-bill` | mesero                      |
+| `POST /api/orders/:id/close-empty`  | mesero, cajero              |
+
+El dueño puede usar todas las rutas. Eventos nuevos: `order.updated` (a todo el restaurante),
+`kds.ticketNew` y `kds.itemCancelled` (solo a la estación). Comando del cliente: `station.join`.
 
 ## Modelo de datos
 

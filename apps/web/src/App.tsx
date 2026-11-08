@@ -12,7 +12,10 @@ import { LoginPage } from './pages/LoginPage';
 import { NoEncontradoPage } from './pages/NoEncontradoPage';
 import { PanelPage } from './pages/PanelPage';
 import { PinPage } from './pages/PinPage';
-import { CajaPage, CocinaPage, MeseroPage } from './pages/RolePages';
+import { OrderComposerPage } from './pages/mesero/OrderComposerPage';
+import { TablePage } from './pages/mesero/TablePage';
+import { TablesPage } from './pages/mesero/TablesPage';
+import { CajaPage, CocinaPage, MenuPage } from './pages/RolePages';
 import { VincularPage } from './pages/VincularPage';
 
 export function App() {
@@ -59,7 +62,31 @@ export function App() {
             path="/mesero"
             element={
               <RequireAuth roles={['MESERO']}>
-                <MeseroPage />
+                <TablesPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/mesero/menu"
+            element={
+              <RequireAuth roles={['MESERO']}>
+                <MenuPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/mesero/mesa/:tableId"
+            element={
+              <RequireAuth roles={['MESERO']}>
+                <TablePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/mesero/mesa/:tableId/agregar"
+            element={
+              <RequireAuth roles={['MESERO']}>
+                <OrderComposerPage />
               </RequireAuth>
             }
           />

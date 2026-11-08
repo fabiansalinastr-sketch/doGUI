@@ -7,9 +7,26 @@ export const SocketEvents = {
   MENU_CHANGED: 'menu.changed',
   TABLES_CHANGED: 'tables.changed',
   SETTINGS_CHANGED: 'settings.changed',
+  /** Un pedido cambió (creado, ronda nueva, cancelación, movido, cuenta pedida, cerrado). */
+  ORDER_UPDATED: 'order.updated',
+  /** A una estación: llegó una parte de ronda para preparar. */
+  KDS_TICKET_NEW: 'kds.ticketNew',
+  /** A una estación: se canceló un ítem que tenía en pantalla. */
+  KDS_ITEM_CANCELLED: 'kds.itemCancelled',
   /** El servidor rechazó la conexión (token inválido o vencido). */
   AUTH_ERROR: 'auth.error',
 } as const;
+
+/** Mensajes cliente → servidor (con acuse de recibo). */
+export const SocketCommands = {
+  /** La pantalla de cocina se suscribe a una estación: { stationId } → { ok, message? }. */
+  STATION_JOIN: 'station.join',
+} as const;
+
+export interface SocketAck {
+  ok: boolean;
+  message?: string;
+}
 export type SocketEvent = (typeof SocketEvents)[keyof typeof SocketEvents];
 
 export interface MenuChangedPayload {

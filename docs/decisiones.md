@@ -132,3 +132,34 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   al renovar esta pestaña detecta el cambio de usuario y vuelve al PIN (tests en
   `apps/web/src/auth/session.test.ts`). Para usar varios roles a la vez en un mismo equipo, usar
   ventanas de incógnito o perfiles distintos.
+
+## Etapa 5 — Pedidos y división por estación
+
+- **2026-11-08 · El dueño pasa cualquier `@Roles(...)` en la API.** "Ve todo" ya valía en la web;
+  la API lo excluía y el dueño no podía, por ejemplo, cancelar un plato. Se resolvió en el guard.
+- **2026-11-08 · La división por estación no se guarda: se deriva.** Cada ítem lleva su
+  `stationId` (copiado del plato al pedir). Al enviar una ronda, `splitByStation` agrupa los ítems
+  y cada estación recibe por socket (`kds.ticketNew`, sala `station:{id}`) SOLO su parte. Una
+  tarjeta del KDS = ronda × estación. La pantalla de cocina se suscribe con `station.join` (con
+  acuse; se valida que la estación sea de su restaurante).
+- **2026-11-08 · Idempotencia por `clientId` en pedido, ronda e ítems.** Los ids los genera el
+  dispositivo al pulsar "Enviar" y el carrito los conserva: si el envío falla y se reintenta, el
+  servidor devuelve lo ya creado (HTTP 200 en vez de 201) sin duplicar. Es la base del modo sin
+  conexión (etapa 7). `crypto.randomUUID` no existe al abrir la app por http://IP (no es contexto
+  seguro), así que hay un generador con `getRandomValues`.
+- **2026-11-08 · Numeración del pedido** con `Restaurant.orderSeq`, incrementado en la misma
+  transacción que crea el pedido.
+- **2026-11-08 · Reglas de cancelación.** PENDIENTE: el mesero cancela libremente (motivo
+  opcional). EN_PREPARACION, LISTO o ENTREGADO: solo dueño o cajero, con motivo obligatorio. La
+  cancelación se condiciona al estado leído, para no pisar un cambio simultáneo de cocina. La
+  estación recibe `kds.itemCancelled`.
+- **2026-11-08 · Pedir algo más después de pedir la cuenta reabre la mesa** (POR_COBRAR → ABIERTO).
+- **2026-11-08 · «Liberar mesa»** (`close-empty`) solo si no queda nada por cobrar. Con platos
+  por cobrar, el pedido se cierra en caja (etapa 8).
+- **2026-11-08 · Mover pedido solo a una mesa libre**; el índice único parcial lo garantiza
+  incluso con dos movimientos simultáneos.
+- **2026-11-08 · Carrito del mesero en `sessionStorage`, por mesa** (no se pierde al navegar). Un
+  mismo plato sin notas suma cantidad; con notas va en línea aparte, y «Separar uno» permite
+  indicar algo distinto para una sola unidad.
+- **2026-11-08 · El seed crea 4 pedidos abiertos "ahora"** (mesas 2, 5, 7 y 9), con platos en
+  todos los estados, para que mesero, cocina y caja tengan datos al entrar.
