@@ -229,20 +229,24 @@ export class KdsService {
 
   /** El mesero llevó los platos a la mesa: LISTO → ENTREGADO. */
   async deliver(itemIds: string[], actor: AuthUser): Promise<number> {
-    const items = await this.loadItems(itemIds);
-    const notReady = items.filter((i) => i.status !== 'LISTO');
+    const all = await this.loadItems(itemIds);
+    // Idempotente: lo que ya estaba entregado (otro dispositivo, o un reenvío sin conexión) se
+    // ignora. Solo es error intentar entregar algo que todavía no está listo.
+    const notReady = all.filter((i) => i.status !== 'LISTO' && i.status !== 'ENTREGADO');
     if (notReady.length > 0) {
       throw new ConflictException(
         `Solo se entregan platos listos: ${notReady.map((i) => i.dishName).join(', ')}.`,
       );
     }
+    const items = all.filter((i) => i.status === 'LISTO');
+    if (items.length === 0) return 0;
     const now = new Date();
     await this.tp.db.$transaction(async (tx) => {
       const { count } = await tx.orderItem.updateMany({
-        where: { id: { in: itemIds }, status: 'LISTO' },
+        where: { id: { in: items.map((i) => i.id) }, status: 'LISTO' },
         data: { status: 'ENTREGADO', deliveredAt: now, deliveredById: actor.id },
       });
-      if (count !== itemIds.length)
+      if (count !== items.length)
         throw new ConflictException('Algún plato cambió de estado. Actualiza.');
       for (const i of items) {
         await this.events.record(

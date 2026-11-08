@@ -1,4 +1,4 @@
-import { type LoginResponse } from '@dogui/shared';
+import { type LoginResponse, type MeResponse } from '@dogui/shared';
 
 /**
  * Estado de sesión fuera de React (lo usa también el cliente HTTP).
@@ -60,6 +60,28 @@ export function getDevice(): DeviceInfo | null {
 
 export function setDevice(device: DeviceInfo | null): void {
   write(K_DEVICE, device ? JSON.stringify(device) : null);
+}
+
+const K_ME = 'dogui.me';
+
+/** Última sesión confirmada por el servidor: permite abrir la app sin conexión. */
+export function readCachedMe(): MeResponse | null {
+  const raw = read(K_ME);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as MeResponse;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedMe(me: MeResponse | null): void {
+  write(K_ME, me ? JSON.stringify(me) : null);
+}
+
+/** Usuario de esta pestaña cuando la sesión se retoma sin conexión (sin pasar por setSession). */
+export function setTabUser(userId: string): void {
+  tabUserId = userId;
 }
 
 export function hasRefreshToken(): boolean {

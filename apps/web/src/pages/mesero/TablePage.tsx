@@ -3,7 +3,6 @@ import {
   type OrderDto,
   type OrderItemDto,
   SocketEvents,
-  type TableDto,
   type TableOverviewDto,
 } from '@dogui/shared';
 import { useCallback, useEffect, useState } from 'react';
@@ -13,10 +12,15 @@ import { AppShell } from '@/components/AppShell';
 import { ItemStatusBadge } from '@/components/orderUi';
 import { ErrorText, Field, Modal, TextInput } from '@/components/ui';
 import { errorMessage, useAction } from '@/hooks/useApi';
+import { useCachedGet } from '@/hooks/useCachedGet';
+import { useTableInfo } from '@/hooks/useTableInfo';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { formatElapsed, useNow } from '@/hooks/useNow';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, isNetworkError } from '@/lib/api';
+import { isOnline, useOnline } from '@/lib/network';
 import { formatTime } from '@/lib/orderLabels';
+import { enqueue, useOutbox } from '@/offline/outbox';
+import { type OutboxEntry } from '@/offline/outboxTypes';
 
 const LIVE = [SocketEvents.ORDER_UPDATED, SocketEvents.TABLES_CHANGED] as const;
 
@@ -28,9 +32,18 @@ export function TablePage() {
   const now = useNow();
   const action = useAction();
 
-  const [table, setTable] = useState<TableDto | null>(null);
-  const [order, setOrder] = useState<OrderDto | null | undefined>(undefined);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const online = useOnline();
+  const { entries } = useOutbox();
+  // Con copia local: sin conexión se sigue viendo el último estado conocido de la mesa.
+  const tablesQ = useTableInfo(tableId);
+  const orderQ = useCachedGet<OrderDto | undefined>(`/tables/${tableId}/order`, `order.${tableId}`);
+  const table = tablesQ.table;
+  const order = orderQ.loaded ? (orderQ.data ?? null) : undefined;
+  const setOrder = orderQ.setData;
+  const loadError = orderQ.error ?? tablesQ.error;
+  const queued = entries.filter((e) => e.tableId === tableId);
+  const queuedRounds = queued.filter((e) => e.kind !== 'deliver');
+  const pendingDelivery = new Set(queued.flatMap((e) => (e.kind === 'deliver' ? e.itemIds : [])));
   const [guests, setGuests] = useState<number | null>(null);
   const [cancelling, setCancelling] = useState<OrderItemDto | null>(null);
   const [reason, setReason] = useState('');
@@ -40,23 +53,12 @@ export function TablePage() {
     (location.state as { sent?: string } | null)?.sent ?? null,
   );
 
-  const reload = useCallback(async () => {
-    try {
-      const [tables, current] = await Promise.all([
-        apiFetch<TableDto[]>('/tables'),
-        apiFetch<OrderDto | undefined>(`/tables/${tableId}/order`),
-      ]);
-      setTable(tables.find((t) => t.id === tableId) ?? null);
-      setOrder(current ?? null);
-      setLoadError(null);
-    } catch (e) {
-      setLoadError(errorMessage(e));
-    }
-  }, [tableId]);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const { reload: reloadTables } = tablesQ;
+  const { reload: reloadOrder } = orderQ;
+  const reload = useCallback(
+    () => Promise.all([reloadTables(), reloadOrder()]),
+    [reloadTables, reloadOrder],
+  );
   useLiveReload(LIVE, reload);
 
   useEffect(() => {
@@ -86,12 +88,35 @@ export function TablePage() {
     }
   }
 
+  /** Entregar funciona también sin conexión: queda guardado y se envía al volver. */
   async function deliver(itemIds: string[]) {
-    if (itemIds.length === 0) return;
-    const ok = await action.run(() =>
-      apiFetch('/order-items/deliver', { method: 'POST', body: { itemIds } }),
-    );
-    if (ok) await reload();
+    const ids = itemIds.filter((id) => !pendingDelivery.has(id));
+    if (ids.length === 0 || !me || !order) return;
+    const queueIt = () =>
+      enqueue({
+        kind: 'deliver',
+        restaurantId: me.restaurant.id,
+        userId: me.user.id,
+        userName: me.user.name,
+        tableId,
+        tableName: table?.name ?? 'Mesa',
+        itemIds: ids,
+        lines: order.items
+          .filter((i) => ids.includes(i.id))
+          .map((i) => ({ name: i.dishName, quantity: i.quantity, notes: i.notes })),
+      });
+    action.setError(null);
+    if (!isOnline()) {
+      await queueIt();
+      return;
+    }
+    try {
+      await apiFetch('/order-items/deliver', { method: 'POST', body: { itemIds: ids } });
+      await reload();
+    } catch (e) {
+      if (isNetworkError(e)) await queueIt();
+      else action.setError(errorMessage(e));
+    }
   }
 
   async function requestBill() {
@@ -152,6 +177,33 @@ export function TablePage() {
     );
   }
 
+  // ───── Mesa abierta sin conexión: el pedido solo existe en este dispositivo ─────
+  if (order === null && queuedRounds.length > 0) {
+    return (
+      <AppShell title={title}>
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pb-32 pt-4">
+          <BackLink />
+          {notice && <Notice text={notice} />}
+          <div className="rounded-2xl bg-slate-900 p-4">
+            <p className="text-3xl font-black">{table.name}</p>
+            <p className="text-lg text-sky-300">Pedido guardado en este dispositivo</p>
+          </div>
+          <QueuedRounds entries={queuedRounds} />
+        </div>
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 p-3 backdrop-blur">
+          <div className="mx-auto max-w-2xl">
+            <Link
+              to={`/mesero/mesa/${table.id}/agregar`}
+              className="btn-primary h-14 w-full text-xl"
+            >
+              + Agregar platos
+            </Link>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+
   // ───── Mesa libre ─────
   if (order === null) {
     return (
@@ -191,6 +243,7 @@ export function TablePage() {
 
   // ───── Mesa con pedido ─────
   const active = order.items.filter((i) => i.status !== 'CANCELADO');
+  const needsConnection = !online ? 'Necesita conexión' : null;
   const readyCount = active.filter((i) => i.status === 'LISTO').length;
 
   return (
@@ -199,6 +252,7 @@ export function TablePage() {
         <BackLink />
         {notice && <Notice text={notice} />}
         <ErrorText>{action.error ?? loadError}</ErrorText>
+        <OfflineNote fromCache={orderQ.fromCache} savedAt={orderQ.savedAt} />
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-slate-900 p-4">
           <p className="text-xl font-bold">
@@ -262,7 +316,12 @@ export function TablePage() {
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <ItemStatusBadge status={i.status} />
-                      {i.status === 'LISTO' && (
+                      {i.status === 'LISTO' && pendingDelivery.has(i.id) && (
+                        <span className="text-sm font-bold text-sky-300">
+                          ✓ Entregado · ⏳ por enviar
+                        </span>
+                      )}
+                      {i.status === 'LISTO' && !pendingDelivery.has(i.id) && (
                         <button
                           type="button"
                           disabled={action.busy}
@@ -272,7 +331,7 @@ export function TablePage() {
                           Entregado
                         </button>
                       )}
-                      {canCancel(i) && (
+                      {canCancel(i) && online && (
                         <button
                           type="button"
                           onClick={() => {
@@ -293,10 +352,18 @@ export function TablePage() {
           );
         })}
 
+        <QueuedRounds entries={queuedRounds} />
+
         <div className="flex items-center justify-between rounded-2xl bg-slate-900 p-4 text-lg">
           <span className="text-slate-300">Consumo (sin servicio)</span>
           <span className="font-black">{formatCents(order.totals.grossCents)}</span>
         </div>
+        {needsConnection && (
+          <p className="text-center text-slate-400">
+            Sin conexión puedes agregar platos y marcar entregas. Pedir cuenta, mover mesa y
+            cancelar necesitan conexión.
+          </p>
+        )}
       </div>
 
       {/* Acciones fijas abajo, al alcance del pulgar */}
@@ -311,7 +378,7 @@ export function TablePage() {
                 type="button"
                 className="btn-secondary"
                 onClick={closeEmpty}
-                disabled={action.busy}
+                disabled={action.busy || !online}
               >
                 Liberar mesa
               </button>
@@ -320,7 +387,7 @@ export function TablePage() {
                 type="button"
                 className="btn-secondary"
                 onClick={requestBill}
-                disabled={action.busy || order.status === 'POR_COBRAR'}
+                disabled={action.busy || !online || order.status === 'POR_COBRAR'}
               >
                 {order.status === 'POR_COBRAR' ? 'Cuenta pedida' : 'Pedir cuenta'}
               </button>
@@ -329,7 +396,7 @@ export function TablePage() {
               type="button"
               className="btn-secondary"
               onClick={openMove}
-              disabled={action.busy}
+              disabled={action.busy || !online}
             >
               Mover mesa
             </button>
@@ -421,6 +488,57 @@ export function TablePage() {
         <ErrorText>{action.error}</ErrorText>
       </Modal>
     </AppShell>
+  );
+}
+
+/** Rondas guardadas en este dispositivo que aún no llegan a cocina. */
+function QueuedRounds({ entries }: { entries: OutboxEntry[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      {entries.map((e) => {
+        const failed = e.status === 'error';
+        return (
+          <div
+            key={e.id}
+            className={`flex flex-col gap-2 rounded-2xl border-2 border-dashed p-3 ${failed ? 'border-red-500 bg-red-950/40' : 'border-sky-500 bg-sky-950/30'}`}
+          >
+            <h2
+              className={`text-sm font-black uppercase tracking-wide ${failed ? 'text-red-300' : 'text-sky-300'}`}
+            >
+              {failed ? 'No se pudo enviar' : '⏳ Pendiente de enviar a cocina'} ·{' '}
+              {formatTime(e.createdAt)}
+            </h2>
+            <ul className="flex flex-col gap-1 text-lg">
+              {e.lines.map((l, i) => (
+                <li key={i}>
+                  <span className="font-black">{l.quantity}×</span> {l.name}
+                  {l.notes && <span className="font-semibold text-amber-300"> “{l.notes}”</span>}
+                </li>
+              ))}
+            </ul>
+            {failed && (
+              <p className="text-red-300">
+                {e.error}{' '}
+                <Link to="/mesero/pendientes" className="underline underline-offset-4">
+                  Revisar
+                </Link>
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function OfflineNote({ fromCache, savedAt }: { fromCache: boolean; savedAt: string | null }) {
+  if (!fromCache) return null;
+  return (
+    <p className="rounded-xl bg-amber-500/15 px-4 py-2 font-semibold text-amber-200">
+      Sin conexión: mostrando lo guardado{savedAt ? ` a las ${formatTime(savedAt)}` : ''}. Los
+      estados de cocina pueden haber cambiado.
+    </p>
   );
 }
 

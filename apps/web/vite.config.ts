@@ -19,7 +19,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Dogui — Restaurante',
         short_name: 'Dogui',
@@ -30,12 +30,23 @@ export default defineConfig({
         orientation: 'any',
         background_color: '#0f172a',
         theme_color: '#ea580c',
+        // PNG para instalar en Android; SVG como respaldo nítido en el resto.
         icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          {
+            src: '/icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
           { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-          { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
         ],
       },
       workbox: {
+        // La app abre sin conexión: el "cascarón" (HTML, JS, CSS, íconos) queda precacheado y
+        // cualquier ruta de la PWA cae en index.html. Los datos los maneja la app (IndexedDB y
+        // copias locales), por eso /api no pasa por el service worker.
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp3}'],

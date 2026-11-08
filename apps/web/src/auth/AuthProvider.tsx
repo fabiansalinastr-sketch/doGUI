@@ -2,17 +2,23 @@ import { type LinkDeviceResponse, type LoginResponse, type MeResponse } from '@d
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { SocketEvents } from '@dogui/shared';
 import { apiFetch } from '@/lib/api';
+import { isOnline, onConnectivityChange } from '@/lib/network';
 import { connectSocket, disconnectSocket } from '@/lib/socket';
+import { startOutbox } from '@/offline/outbox';
+import { warmWaiterCaches } from '@/offline/prefetch';
 import { AuthContext, type AuthState, type AuthStatus as Status } from './authContext';
 import {
   clearSession,
   getDevice,
   getRefreshToken,
   hasRefreshToken,
+  readCachedMe,
   refreshAccess,
   sessionEvents,
   setDevice,
   setSession,
+  setTabUser,
+  writeCachedMe,
   type DeviceInfo,
 } from './session';
 
@@ -24,20 +30,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadMe = useCallback(async () => {
     const data = await apiFetch<MeResponse>('/auth/me');
     setMe(data);
+    writeCachedMe(data);
     setStatus('autenticado');
     return data;
   }, []);
 
-  // Al abrir la app: si hay una sesión guardada, se renueva.
+  // Al abrir la app: si hay una sesión guardada, se renueva. Sin conexión, se sigue con la
+  // última sesión conocida (el refresh sigue guardado) para poder tomar pedidos igual.
   useEffect(() => {
     let alive = true;
     (async () => {
-      if (hasRefreshToken() && (await refreshAccess())) {
-        try {
-          await loadMe();
+      if (hasRefreshToken()) {
+        if (await refreshAccess()) {
+          try {
+            await loadMe();
+            return;
+          } catch {
+            // cae a la sesión guardada o a anónimo
+          }
+        }
+        const cached = readCachedMe();
+        // Si el servidor rechazó la sesión, el refresh ya no existe: entonces no hay modo offline.
+        if (alive && cached && hasRefreshToken()) {
+          setTabUser(cached.user.id);
+          setMe(cached);
+          setStatus('autenticado');
           return;
-        } catch {
-          // cae a anónimo
         }
       }
       if (alive) setStatus('anonimo');
@@ -47,10 +65,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [loadMe]);
 
+  // Al volver la conexión tras abrir sin red, se confirma la sesión con el servidor.
+  useEffect(() => {
+    if (status !== 'autenticado') return;
+    return onConnectivityChange(() => {
+      if (isOnline()) void loadMe().catch(() => undefined);
+    });
+  }, [status, loadMe]);
+
+  // Cola sin conexión: se sincroniza con la sesión de quien la usa (meseros y dueño). Además se
+  // precarga lo necesario para seguir trabajando si se cae la conexión.
+  const waiterId =
+    me && (me.user.role === 'MESERO' || me.user.role === 'DUENO') ? me.user.id : null;
+  const restaurantId = me?.user.restaurantId ?? null;
+  useEffect(() => {
+    startOutbox(waiterId && restaurantId ? { userId: waiterId, restaurantId } : null);
+    if (!waiterId || !restaurantId) return;
+    const warm = () => {
+      if (isOnline()) void warmWaiterCaches(restaurantId);
+    };
+    warm();
+    const timer = window.setInterval(warm, 5 * 60_000);
+    const off = onConnectivityChange(warm);
+    return () => {
+      window.clearInterval(timer);
+      off();
+    };
+  }, [waiterId, restaurantId]);
+
   // Si en algún momento la sesión no se puede renovar, se vuelve a PIN/login.
   useEffect(() => {
     const onExpired = () => {
       disconnectSocket();
+      writeCachedMe(null);
       setMe(null);
       setDeviceState(getDevice());
       setStatus('anonimo');
@@ -116,6 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }).catch(() => undefined);
     }
     clearSession();
+    writeCachedMe(null);
     disconnectSocket();
     setMe(null);
     setStatus('anonimo');

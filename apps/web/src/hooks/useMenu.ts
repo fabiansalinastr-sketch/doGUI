@@ -1,7 +1,7 @@
 import { type MenuChangedPayload, type MenuResponse, SocketEvents } from '@dogui/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/auth/useAuth';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, isNetworkError } from '@/lib/api';
 import { useSocketEvent } from '@/lib/socket';
 import { errorMessage } from './useApi';
 
@@ -17,7 +17,8 @@ function readCache(restaurantId: string): MenuResponse | null {
   }
 }
 
-function writeCache(restaurantId: string, menu: MenuResponse): void {
+/** También la usa la precarga para trabajar sin conexión (`offline/prefetch.ts`). */
+export function writeMenuCache(restaurantId: string, menu: MenuResponse): void {
   try {
     localStorage.setItem(cacheKey(restaurantId), JSON.stringify(menu));
   } catch {
@@ -53,10 +54,12 @@ export function useMenu() {
     try {
       const m = await apiFetch<MenuResponse>('/menu');
       setMenu(m);
-      writeCache(restaurantId, m);
+      writeMenuCache(restaurantId, m);
       setError(null);
     } catch (e) {
-      setError(errorMessage(e, 'No se pudo cargar el menú.'));
+      // Sin conexión pero con copia guardada: se sigue con el menú guardado, sin alarmar.
+      if (isNetworkError(e) && readCache(restaurantId)) setError(null);
+      else setError(errorMessage(e, 'No se pudo cargar el menú.'));
     }
   }, [restaurantId]);
 
@@ -71,7 +74,7 @@ export function useMenu() {
       setMenu((m) => {
         if (!m) return m;
         const next = applyDishChange(m, change);
-        writeCache(restaurantId, next);
+        writeMenuCache(restaurantId, next);
         return next;
       });
     }

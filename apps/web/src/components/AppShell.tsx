@@ -2,14 +2,36 @@ import { ROLE_LABELS } from '@dogui/shared';
 import { type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
+import { useOnline } from '@/lib/network';
+import { useOutbox } from '@/offline/outbox';
 
 /** Encabezado común: restaurante, usuario y "Cambiar usuario" (vuelve al PIN). */
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
   const { me, device, logout } = useAuth();
   const navigate = useNavigate();
+  const { entries } = useOutbox();
+  const online = useOnline();
   if (!me) return null;
 
   async function onExit() {
+    const mine = entries.filter((e) => e.userId === me!.user.id).length;
+    const warnings: string[] = [];
+    if (!online) {
+      warnings.push(
+        'No hay conexión: nadie podrá volver a entrar con su PIN en este dispositivo hasta que vuelva la conexión.',
+      );
+    }
+    if (mine > 0) {
+      warnings.push(
+        `Tienes ${mine} envío(s) sin registrar. Quedarán guardados y se enviarán cuando vuelvas a entrar con tu PIN.`,
+      );
+    }
+    if (
+      warnings.length > 0 &&
+      !window.confirm(`${warnings.join('\n\n')}\n\n¿Salir de todos modos?`)
+    ) {
+      return;
+    }
     await logout();
     navigate(device ? '/pin' : '/login', { replace: true });
   }

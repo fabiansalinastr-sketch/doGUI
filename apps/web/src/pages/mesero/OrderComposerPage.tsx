@@ -4,16 +4,20 @@ import {
   type OrderDto,
   QUICK_NOTES,
   splitByStation,
-  type TableDto,
 } from '@dogui/shared';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { MenuBrowser } from '@/components/MenuBrowser';
 import { ErrorText, Modal, TextInput } from '@/components/ui';
 import { errorMessage, useAction } from '@/hooks/useApi';
+import { useCachedGet } from '@/hooks/useCachedGet';
+import { useTableInfo } from '@/hooks/useTableInfo';
 import { useMenu } from '@/hooks/useMenu';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, isNetworkError } from '@/lib/api';
+import { isOnline } from '@/lib/network';
+import { enqueue, useOutbox } from '@/offline/outbox';
 import {
   addDish,
   type Cart,
@@ -72,9 +76,14 @@ export function OrderComposerPage() {
   const action = useAction();
   const { setError } = action;
 
+  const { me } = useAuth();
+  const { entries } = useOutbox();
   const [cart, setCartState] = useState<Cart>(() => loadCart(tableId));
-  const [table, setTable] = useState<TableDto | null>(null);
-  const [order, setOrder] = useState<OrderDto | null | undefined>(undefined);
+  // Con copia local: sin conexión se sigue sabiendo qué mesa es y si ya tenía pedido.
+  const tablesQ = useTableInfo(tableId);
+  const orderQ = useCachedGet<OrderDto | undefined>(`/tables/${tableId}/order`, `order.${tableId}`);
+  const table = tablesQ.table;
+  const order = orderQ.loaded ? (orderQ.data ?? null) : undefined;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingNotes, setEditingNotes] = useState<string | null>(null);
 
@@ -86,20 +95,11 @@ export function OrderComposerPage() {
     [tableId],
   );
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const [tables, current] = await Promise.all([
-          apiFetch<TableDto[]>('/tables'),
-          apiFetch<OrderDto | undefined>(`/tables/${tableId}/order`),
-        ]);
-        setTable(tables.find((t) => t.id === tableId) ?? null);
-        setOrder(current ?? null);
-      } catch (e) {
-        setError(errorMessage(e));
-      }
-    })();
-  }, [tableId, setError]);
+  // Envíos de esta mesa que siguen en la cola del dispositivo (se respetará su orden).
+  const queuedHere = entries.filter((e) => e.tableId === tableId && e.status === 'pendiente');
+  const queuedCreate = entries.find(
+    (e) => e.kind === 'createOrder' && e.tableId === tableId && e.status !== 'error',
+  );
 
   const dishes = useMemo(
     () => new Map((menu?.categories ?? []).flatMap((c) => c.dishes).map((d) => [d.id, d])),
@@ -113,33 +113,80 @@ export function OrderComposerPage() {
   }, [cart]);
   const totals = cartTotals(cart);
 
+  const [sending, setSending] = useState(false);
+
   async function send() {
+    if (!me) return;
     const ready = prepareSend(cart);
     setCart(ready); // los ids quedan guardados: un reintento no duplica el pedido
     const summary = sentSummary(menu, ready);
-    const result = await action.run(() =>
-      order
-        ? apiFetch<OrderDto>(`/orders/${order.id}/rounds`, {
+    const items = toItems(ready);
+    const createBody = {
+      clientId: ready.orderClientId!,
+      roundClientId: ready.roundClientId!,
+      tableId,
+      guests: Number(params.get('personas')) || null,
+      items,
+    };
+
+    /** Sin conexión: se guarda en el dispositivo y se envía solo al volver la conexión. */
+    const queue = async () => {
+      const base = {
+        id: ready.roundClientId!,
+        restaurantId: me.restaurant.id,
+        userId: me.user.id,
+        userName: me.user.name,
+        tableId,
+        tableName: table?.name ?? 'Mesa',
+        lines: ready.lines.map((l) => ({
+          name: l.name,
+          quantity: l.quantity,
+          notes: l.notes.trim() || null,
+        })),
+      };
+      const round = { clientId: ready.roundClientId!, items };
+      if (order) await enqueue({ ...base, kind: 'addRound', orderId: order.id, body: round });
+      else if (queuedCreate?.kind === 'createOrder') {
+        await enqueue({
+          ...base,
+          kind: 'addRound',
+          orderClientId: queuedCreate.body.clientId,
+          body: round,
+        });
+      } else await enqueue({ ...base, kind: 'createOrder', body: createBody });
+      setCart(emptyCart());
+      navigate(`/mesero/mesa/${tableId}`, {
+        replace: true,
+        state: {
+          sent: 'Sin conexión: el pedido quedó guardado en este dispositivo y se enviará a cocina al volver la conexión.',
+        },
+      });
+    };
+
+    setSending(true);
+    setError(null);
+    try {
+      // Si ya hay envíos de esta mesa en cola, este va detrás de ellos para respetar el orden.
+      if (!isOnline() || queuedHere.length > 0 || (!order && queuedCreate)) {
+        await queue();
+        return;
+      }
+      const result = order
+        ? await apiFetch<OrderDto>(`/orders/${order.id}/rounds`, {
             method: 'POST',
-            body: { clientId: ready.roundClientId, items: toItems(ready) },
+            body: { clientId: ready.roundClientId, items },
           })
-        : apiFetch<OrderDto>('/orders', {
-            method: 'POST',
-            body: {
-              clientId: ready.orderClientId,
-              roundClientId: ready.roundClientId,
-              tableId,
-              guests: Number(params.get('personas')) || null,
-              items: toItems(ready),
-            },
-          }),
-    );
-    if (result) {
+        : await apiFetch<OrderDto>('/orders', { method: 'POST', body: createBody });
       setCart(emptyCart());
       navigate(`/mesero/mesa/${result.tableId}`, {
         replace: true,
         state: { sent: `Enviado a ${summary}.` },
       });
+    } catch (e) {
+      if (isNetworkError(e)) await queue();
+      else setError(errorMessage(e));
+    } finally {
+      setSending(false);
     }
   }
 
@@ -201,14 +248,11 @@ export function OrderComposerPage() {
             type="button"
             className="btn-primary h-14 flex-1 text-xl"
             disabled={
-              action.busy ||
-              cart.lines.length === 0 ||
-              unavailable.length > 0 ||
-              order === undefined
+              sending || cart.lines.length === 0 || unavailable.length > 0 || order === undefined
             }
             onClick={send}
           >
-            {action.busy ? 'Enviando…' : `Enviar a cocina · ${formatCents(totals.cents)}`}
+            {sending ? 'Enviando…' : `Enviar a cocina · ${formatCents(totals.cents)}`}
           </button>
         }
       >

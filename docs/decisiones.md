@@ -198,3 +198,47 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **2026-11-08 · Eventos `item.en_preparacion`, `item.listo` e `item.entregado`** con
   `waitSeconds` (espera antes de empezar), `prepSeconds` (preparación) y `waitingSeconds`
   (tiempo listo sin entregar), para el panel del dueño y la futura capa de análisis.
+
+## Etapa 7 — Modo sin conexión
+
+- **2026-11-08 · Cola de envío en IndexedDB.** Sin conexión, el mesero puede abrir mesa, agregar
+  rondas y marcar platos entregados; cada operación se guarda en el almacén `outbox` y sobrevive
+  a recargas y a cerrar la app. Cancelar, mover mesa, pedir cuenta y caja necesitan conexión
+  (los botones se desactivan y se explica por qué).
+- **2026-11-08 · El motor de sincronización es lógica pura** (`offline/syncEngine.ts`) con el
+  almacén y la API inyectados, y tests de cada caso. Envía en orden de llegada; todo es
+  idempotente en el servidor (`clientId`), así que reenviar algo que sí llegó no lo duplica.
+  - Sin red, tiempo agotado (12 s), 401 o 5xx → se detiene y deja todo pendiente.
+  - Rechazo del servidor (p. ej. plato agotado) → esa operación queda en "error" con el motivo,
+    las que dependen de ella esperan y el resto sigue. El mesero puede reintentar o descartar.
+  - Una ronda de un pedido creado sin conexión se liga por `orderClientId`; al sincronizar se
+    traduce al id que dio el servidor (guardado en el almacén `kv`).
+  - Si al abrir la mesa resulta que otra persona ya la abrió mientras tanto, los platos se
+    agregan como ronda nueva a ese pedido en vez de perderse.
+  - Se sincroniza al abrir la app, al volver la conexión, cada 15 s si hay pendientes y con
+    «Enviar ahora». Una sola sincronización a la vez, también entre pestañas (Web Locks).
+- **2026-11-08 · Cada envío se registra a nombre de quien lo hizo.** Solo se envían las
+  operaciones de la persona con sesión abierta; las de otra persona en el mismo dispositivo
+  esperan a que vuelva a entrar con su PIN (se avisa en pantalla).
+- **2026-11-08 · "Sin conexión" = sin red O sin respuesta del servidor.** `navigator.onLine` no
+  basta (el wifi puede estar conectado sin salida): cada petición actualiza un indicador de
+  alcance del servidor; 502-504 del proxy cuentan como sin conexión.
+- **2026-11-08 · Copias locales de lectura** (menú, mesas, estado de mesas, pedido de cada mesa,
+  platos listos) en `localStorage`, por restaurante. Se **precargan al entrar** un mesero y cada
+  5 minutos: si no, un mesero al que se le cae el wifi antes de abrir el menú no podría tomar
+  pedidos (lo detectó la prueba en el navegador). La pantalla avisa cuando muestra datos
+  guardados y de qué hora son.
+- **2026-11-08 · Abrir la app sin conexión** retoma la última sesión confirmada (guardada al
+  iniciar sesión) mientras el refresh siga guardado; al volver la conexión se confirma con el
+  servidor. Si el servidor había rechazado la sesión, no hay modo sin conexión.
+- **2026-11-08 · Sin conexión no se puede volver a entrar con PIN** (se valida en el servidor):
+  «Cambiar usuario» sin red pide confirmación y lo advierte, igual que si hay envíos pendientes.
+- **2026-11-08 · Entregar es idempotente en la API**: lo ya entregado se ignora (antes respondía
+  409, indistinguible de "no está listo"), así un reenvío desde la cola no es un error.
+- **2026-11-08 · Service worker (Workbox) precachea el cascarón de la app** (HTML, JS, CSS,
+  íconos, manifiesto) y sirve `index.html` para cualquier ruta. `/api` y `/socket.io` no pasan por
+  él: los datos los maneja la app. Íconos PNG 192/512 y "maskable" generados desde el SVG.
+- **2026-11-08 · `DATABASE_URL` local con `127.0.0.1` en vez de `localhost`.** En Windows,
+  `localhost` puede resolverse por IPv6 y el reenvío de puertos de Docker Desktop falló de forma
+  intermitente ("Can't reach database server") con Postgres arriba. Es una hipótesis: si vuelve
+  a ocurrir con 127.0.0.1, la causa es otra.

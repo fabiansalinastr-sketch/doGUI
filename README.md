@@ -3,7 +3,7 @@
 Sistema de gestión para restaurantes en Ecuador: pedidos desde el celular del mesero, pantallas de
 cocina por estación en tiempo real, caja y panel del dueño.
 
-> Estado: **Etapa 6 — pantalla de cocina y avisos al mesero**. Las etapas siguientes se documentan aquí a medida
+> Estado: **Etapa 7 — modo sin conexión**. Las etapas siguientes se documentan aquí a medida
 > que se completan.
 
 ## Requisitos
@@ -209,6 +209,29 @@ un pedido desde el mesero, márcalo listo en cocina y mira llegar el aviso.
 
 Eventos nuevos: `kds.itemsUpdated` (a la estación), `waiter.itemReady` y `waiter.readyUndone`
 (solo al mesero del pedido).
+
+## Sin conexión (etapa 7)
+
+La app del mesero sigue funcionando si se cae el wifi o el servidor:
+
+- Una franja arriba indica el estado: **ámbar «Sin conexión»** con cuántos envíos están guardados
+  en el dispositivo, **azul «pendientes de sincronizar»** mientras se envían, y **roja** si el
+  servidor rechazó alguno (p. ej. un plato que se agotó). **Ver** abre la lista de pendientes
+  (`/mesero/pendientes`), con **Enviar ahora**, **Reintentar** y **Descartar**.
+- Sin conexión se puede **abrir mesa, agregar platos y marcar entregados**. Lo pendiente aparece
+  en la mesa con borde punteado «⏳ Pendiente de enviar a cocina» y en Mesas como «⏳ por enviar».
+  **Pedir cuenta, mover mesa y cancelar** necesitan conexión.
+- Al volver la conexión todo se envía solo, en orden y sin duplicar.
+- El menú, las mesas y los platos listos se guardan en el dispositivo al entrar, para poder
+  trabajar aunque la conexión se caiga después.
+- Cada envío queda a nombre de quien lo hizo. **Sin conexión no se puede volver a entrar con
+  PIN**: la app lo advierte antes de «Cambiar usuario».
+
+**Probarlo (escritorio):** en Chrome, abre DevTools → pestaña _Network_ → _Offline_. Toma un
+pedido, mira la franja y la mesa, y vuelve a _No throttling_: el pedido llega a cocina solo.
+
+**Instalar la PWA:** con HTTPS (Docker + certificado instalado), en Android usa «Agregar a la
+pantalla de inicio» / «Instalar app». La app abre aunque no haya red.
 
 ## Modelo de datos
 

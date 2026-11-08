@@ -306,6 +306,13 @@ describe('Pantalla de cocina y avisos al mesero (e2e)', () => {
       .set(bearer(sa.waiter))
       .send({ itemIds: mine.map((r) => r.id) })
       .expect(200);
+    // Reenviar la misma entrega (p. ej. desde la cola sin conexión) no es un error.
+    const again = await http()
+      .post('/api/order-items/deliver')
+      .set(bearer(sa.waiter))
+      .send({ itemIds: mine.map((r) => r.id) })
+      .expect(200);
+    expect(again.body).toEqual({ delivered: 0 });
     const after = (await http().get('/api/ready-items').set(bearer(sa.waiter)))
       .body as ReadyItemDto[];
     expect(after.filter((r) => r.orderId === order1.id)).toHaveLength(0);

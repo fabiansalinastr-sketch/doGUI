@@ -15,6 +15,7 @@ import { NoEncontradoPage } from './pages/NoEncontradoPage';
 import { PanelPage } from './pages/PanelPage';
 import { PinPage } from './pages/PinPage';
 import { OrderComposerPage } from './pages/mesero/OrderComposerPage';
+import { PendingPage } from './pages/mesero/PendingPage';
 import { TablePage } from './pages/mesero/TablePage';
 import { TablesPage } from './pages/mesero/TablesPage';
 import { KdsPage } from './pages/cocina/KdsPage';
@@ -75,6 +76,14 @@ export function App() {
             element={
               <RequireAuth roles={['MESERO']}>
                 <MenuPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/mesero/pendientes"
+            element={
+              <RequireAuth roles={['MESERO']}>
+                <PendingPage />
               </RequireAuth>
             }
           />

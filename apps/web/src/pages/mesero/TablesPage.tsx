@@ -7,16 +7,22 @@ import { EnableAlerts } from '@/components/EnableAlerts';
 import { ReadyList } from '@/components/ReadyList';
 import { TABLE_STATUS_LABELS, TABLE_STATUS_STYLES } from '@/lib/orderLabels';
 import { ErrorText } from '@/components/ui';
-import { useApiGet } from '@/hooks/useApi';
+import { useCachedGet } from '@/hooks/useCachedGet';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { formatElapsed, useNow } from '@/hooks/useNow';
+import { formatTime } from '@/lib/orderLabels';
+import { useOutbox } from '@/offline/outbox';
 
 const LIVE = [SocketEvents.ORDER_UPDATED, SocketEvents.TABLES_CHANGED] as const;
 
 /** Mesas del restaurante con su estado en vivo. Pensada para celular. */
 export function TablesPage() {
   const { me } = useAuth();
-  const tables = useApiGet<TableOverviewDto[]>('/tables/overview');
+  const tables = useCachedGet<TableOverviewDto[]>('/tables/overview', 'overview');
+  const { entries } = useOutbox();
+  // Mesas con envíos guardados en el dispositivo (aún no registrados en el servidor).
+  const queued = new Map<string, number>();
+  for (const e of entries) queued.set(e.tableId, (queued.get(e.tableId) ?? 0) + 1);
   const now = useNow();
   const [mine, setMine] = useState(false);
   useLiveReload(LIVE, tables.reload);
@@ -54,6 +60,12 @@ export function TablesPage() {
 
         <ReadyList onlyMine={mine} />
 
+        {tables.fromCache && (
+          <p className="rounded-xl bg-amber-500/15 px-4 py-2 font-semibold text-amber-200">
+            Sin conexión: mostrando el estado guardado
+            {tables.savedAt ? ` a las ${formatTime(tables.savedAt)}` : ''}. Puede no estar al día.
+          </p>
+        )}
         <ErrorText>{tables.error}</ErrorText>
         {!tables.data && !tables.error && <p className="text-slate-400">Cargando mesas…</p>}
 
@@ -66,6 +78,14 @@ export function TablesPage() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-2xl font-black leading-none">{t.name}</span>
+                  {queued.has(t.id) && (
+                    <span
+                      className="rounded-full bg-sky-400 px-2 py-0.5 text-sm font-black text-slate-950"
+                      title="Envíos guardados en este dispositivo"
+                    >
+                      ⏳ {queued.get(t.id)} por enviar
+                    </span>
+                  )}
                   {t.order && t.order.counts.LISTO > 0 && (
                     <span
                       className="rounded-full bg-emerald-500 px-2 py-0.5 text-sm font-black text-slate-950"
@@ -86,7 +106,11 @@ export function TablesPage() {
                     <p className="font-semibold">{formatCents(t.order.totalCents)}</p>
                   </div>
                 ) : (
-                  <p className="text-sm text-slate-400">Libre · {t.capacity} personas</p>
+                  <p className="text-sm text-slate-400">
+                    {queued.has(t.id)
+                      ? 'Pedido guardado, por enviar'
+                      : `Libre · ${t.capacity} personas`}
+                  </p>
                 )}
               </Link>
             </li>
