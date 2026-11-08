@@ -4,6 +4,7 @@ export interface HealthResponse {
   status: 'ok';
   service: 'dogui-api';
   version: string;
+  db: 'ok';
   time: string;
 }
 

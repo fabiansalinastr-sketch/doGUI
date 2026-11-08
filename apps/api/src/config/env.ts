@@ -1,5 +1,5 @@
 import { plainToInstance, Transform } from 'class-transformer';
-import { IsIn, IsInt, IsString, Max, Min, validateSync } from 'class-validator';
+import { IsIn, IsInt, IsString, Matches, Max, Min, MinLength, validateSync } from 'class-validator';
 
 export class Env {
   @IsIn(['development', 'test', 'production'])
@@ -12,7 +12,13 @@ export class Env {
   API_PORT = 3000;
 
   @IsString()
+  @Matches(/^postgres(ql)?:\/\//, { message: 'debe ser una URL postgresql://' })
   DATABASE_URL = '';
+
+  /** Secreto para el HMAC de búsqueda de PIN. Si cambia, hay que volver a asignar los PIN. */
+  @IsString()
+  @MinLength(16, { message: 'debe tener al menos 16 caracteres' })
+  AUTH_PIN_PEPPER = '';
 
   @Transform(({ value }) =>
     typeof value === 'string'

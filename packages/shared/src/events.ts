@@ -1,0 +1,21 @@
+/**
+ * Tipos de eventos de dominio que se registran en la tabla DomainEvent.
+ * Son la materia prima para una futura capa de análisis; no disparan lógica por sí mismos.
+ */
+export const DomainEventType = {
+  PEDIDO_CREADO: 'pedido.creado',
+  RONDA_ENVIADA: 'pedido.ronda_enviada',
+  PEDIDO_MOVIDO: 'pedido.movido',
+  CUENTA_SOLICITADA: 'pedido.cuenta_solicitada',
+  ITEM_EN_PREPARACION: 'item.en_preparacion',
+  ITEM_LISTO: 'item.listo',
+  ITEM_ENTREGADO: 'item.entregado',
+  ITEM_CANCELADO: 'item.cancelado',
+  PLATO_DISPONIBILIDAD: 'menu.disponibilidad',
+  DESCUENTO_APLICADO: 'caja.descuento_aplicado',
+  PAGO_REGISTRADO: 'caja.pago_registrado',
+  COMPROBANTE_EMITIDO: 'caja.comprobante_emitido',
+  CAJA_ABIERTA: 'caja.abierta',
+  CAJA_CERRADA: 'caja.cerrada',
+} as const;
+export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];

@@ -1,0 +1,553 @@
+// Esquema de datos de Dogui.
+// Convenciones:
+//  - Toda tabla de negocio lleva restaurantId (multi-restaurante). El filtro se aplica de forma
+//    centralizada en la API (etapa 3), no a mano en cada consulta.
+//  - Dinero: enteros en centavos de USD (*Cents). Porcentajes: puntos básicos (*Bp, 1500 = 15 %).
+//  - Fechas: timestamptz (UTC). Los reportes convierten a America/Guayaquil.
+//  - Restricciones que Prisma no expresa (índices únicos parciales) están en la migración SQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DUENO
+  MESERO
+  COCINA
+  CAJERO
+}
+
+enum OrderStatus {
+  ABIERTO
+  POR_COBRAR
+  CERRADO
+}
+
+enum ItemStatus {
+  PENDIENTE
+  EN_PREPARACION
+  LISTO
+  ENTREGADO
+  CANCELADO
+}
+
+enum PayMethod {
+  EFECTIVO
+  TARJETA
+  TRANSFERENCIA
+}
+
+enum CashStatus {
+  ABIERTA
+  CERRADA
+}
+
+enum DiscountType {
+  MONTO
+  PORCENTAJE
+}
+
+enum BillStatus {
+  ABIERTA
+  PAGADA
+  ANULADA
+}
+
+enum SplitMode {
+  NINGUNA
+  IGUALES
+  ITEMS
+}
+
+enum CustomerIdType {
+  CEDULA
+  RUC
+  TELEFONO
+  CONSUMIDOR_FINAL
+}
+
+// ─────────────────────────── Restaurante y acceso ───────────────────────────
+
+model Restaurant {
+  id        String  @id @default(uuid()) @db.Uuid
+  slug      String  @unique
+  name      String
+  legalName String?
+  ruc       String?
+  address   String?
+  phone     String?
+  timezone  String  @default("America/Guayaquil")
+
+  // Configuración
+  ivaRateBp                 Int     @default(1500)
+  pricesIncludeIva          Boolean @default(true)
+  serviceEnabled            Boolean @default(true)
+  serviceRateBp             Int     @default(1000)
+  kitchenAlertMinutes       Int     @default(15)
+  consumidorFinalLimitCents Int     @default(5000)
+
+  // Numeración
+  invoiceEstablishment String @default("001")
+  invoiceEmissionPoint String @default("001")
+  invoiceSeq           Int    @default(0)
+  orderSeq             Int    @default(0)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  users         User[]
+  devices       Device[]
+  refreshTokens RefreshToken[]
+  stations      Station[]
+  categories    Category[]
+  dishes        Dish[]
+  tables        DiningTable[]
+  orders        Order[]
+  rounds        OrderRound[]
+  items         OrderItem[]
+  bills         Bill[]
+  payments      Payment[]
+  invoices      Invoice[]
+  customers     Customer[]
+  cashSessions  CashSession[]
+  events        DomainEvent[]
+
+  @@map("restaurants")
+}
+
+model User {
+  id           String  @id @default(uuid()) @db.Uuid
+  restaurantId String  @db.Uuid
+  name         String
+  role         Role
+  /// Solo el dueño inicia sesión con correo y contraseña.
+  email        String? @unique
+  passwordHash String?
+  /// bcrypt del PIN (verificación).
+  pinHash      String?
+  /// HMAC-SHA256(pepper, restaurantId:PIN): permite buscar al usuario por PIN y garantizar
+  /// que el PIN sea único dentro del restaurante (bcrypt no sirve para eso por la sal).
+  pinLookup    String?
+
+  pinFailedAttempts Int       @default(0)
+  pinLockedUntil    DateTime? @db.Timestamptz(3)
+  active            Boolean   @default(true)
+  lastLoginAt       DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  devicesLinked     Device[]       @relation("DeviceLinkedBy")
+  refreshTokens     RefreshToken[]
+  ordersAsWaiter    Order[]        @relation("OrderWaiter")
+  roundsSent        OrderRound[]   @relation("RoundSentBy")
+  itemsCreated      OrderItem[]    @relation("ItemCreatedBy")
+  itemsPreparing    OrderItem[]    @relation("ItemPreparingBy")
+  itemsReady        OrderItem[]    @relation("ItemReadyBy")
+  itemsDelivered    OrderItem[]    @relation("ItemDeliveredBy")
+  itemsCancelled    OrderItem[]    @relation("ItemCancelledBy")
+  discountsApplied  Bill[]         @relation("BillDiscountBy")
+  billsPaid         Bill[]         @relation("BillPaidBy")
+  payments          Payment[]
+  cashOpened        CashSession[]  @relation("CashOpenedBy")
+  cashClosed        CashSession[]  @relation("CashClosedBy")
+  events            DomainEvent[]
+
+  @@unique([restaurantId, pinLookup])
+  @@index([restaurantId, role])
+  @@map("users")
+}
+
+/// Dispositivo compartido (tablet de cocina, celular de meseros) vinculado por el dueño.
+/// Con su token, los empleados entran solo con PIN.
+model Device {
+  id           String    @id @default(uuid()) @db.Uuid
+  restaurantId String    @db.Uuid
+  name         String
+  tokenHash    String    @unique
+  linkedById   String    @db.Uuid
+  lastSeenAt   DateTime? @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  restaurant    Restaurant     @relation(fields: [restaurantId], references: [id])
+  linkedBy      User           @relation("DeviceLinkedBy", fields: [linkedById], references: [id])
+  refreshTokens RefreshToken[]
+
+  @@index([restaurantId])
+  @@map("devices")
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  restaurantId String    @db.Uuid
+  userId       String    @db.Uuid
+  deviceId     String?   @db.Uuid
+  tokenHash    String    @unique
+  expiresAt    DateTime  @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  user       User       @relation(fields: [userId], references: [id])
+  device     Device?    @relation(fields: [deviceId], references: [id])
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ─────────────────────────── Menú, estaciones y mesas ───────────────────────────
+
+model Station {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  name         String
+  sortOrder    Int      @default(0)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
+  dishes     Dish[]
+  items      OrderItem[]
+
+  @@unique([restaurantId, name])
+  @@map("stations")
+}
+
+model Category {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  name         String
+  sortOrder    Int      @default(0)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  dishes     Dish[]
+
+  @@unique([restaurantId, name])
+  @@map("categories")
+}
+
+model Dish {
+  id           String    @id @default(uuid()) @db.Uuid
+  restaurantId String    @db.Uuid
+  categoryId   String    @db.Uuid
+  stationId    String    @db.Uuid
+  name         String
+  description  String    @default("")
+  ingredients  String[]  @default([])
+  priceCents   Int
+  photoUrl     String?
+  available    Boolean   @default(true)
+  sortOrder    Int       @default(0)
+  /// Los platos no se borran (los pedidos históricos los referencian); se archivan.
+  archivedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
+  category   Category    @relation(fields: [categoryId], references: [id])
+  station    Station     @relation(fields: [stationId], references: [id])
+  items      OrderItem[]
+
+  @@index([restaurantId, categoryId])
+  @@map("dishes")
+}
+
+/// Mesa. El estado (libre / ocupada / por cobrar) NO se guarda: se deriva del pedido abierto.
+model DiningTable {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  name         String
+  capacity     Int      @default(4)
+  sortOrder    Int      @default(0)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  orders     Order[]
+
+  @@unique([restaurantId, name])
+  @@map("dining_tables")
+}
+
+// ─────────────────────────── Pedidos ───────────────────────────
+
+model Order {
+  id           String      @id @default(uuid()) @db.Uuid
+  restaurantId String      @db.Uuid
+  /// UUID generado en el dispositivo: hace idempotente la sincronización offline.
+  clientId     String      @db.Uuid
+  /// Número correlativo por restaurante, para mostrar en cocina y caja.
+  number       Int
+  tableId      String      @db.Uuid
+  waiterId     String      @db.Uuid
+  status       OrderStatus @default(ABIERTO)
+  guests       Int?
+  openedAt     DateTime    @default(now()) @db.Timestamptz(3)
+  billRequestedAt DateTime? @db.Timestamptz(3)
+  closedAt     DateTime?   @db.Timestamptz(3)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant   @relation(fields: [restaurantId], references: [id])
+  table      DiningTable  @relation(fields: [tableId], references: [id])
+  waiter     User         @relation("OrderWaiter", fields: [waiterId], references: [id])
+  rounds     OrderRound[]
+  items      OrderItem[]
+  bills      Bill[]
+
+  @@unique([restaurantId, clientId])
+  @@unique([restaurantId, number])
+  @@index([restaurantId, status])
+  @@index([restaurantId, openedAt])
+  @@map("orders")
+}
+
+/// Cada envío a cocina es una ronda. Una tarjeta del KDS = ronda × estación.
+model OrderRound {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  orderId      String   @db.Uuid
+  clientId     String   @db.Uuid
+  number       Int
+  sentAt       DateTime @default(now()) @db.Timestamptz(3)
+  sentById     String   @db.Uuid
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
+  order      Order       @relation(fields: [orderId], references: [id])
+  sentBy     User        @relation("RoundSentBy", fields: [sentById], references: [id])
+  items      OrderItem[]
+
+  @@unique([restaurantId, clientId])
+  @@unique([orderId, number])
+  @@map("order_rounds")
+}
+
+model OrderItem {
+  id           String     @id @default(uuid()) @db.Uuid
+  restaurantId String     @db.Uuid
+  orderId      String     @db.Uuid
+  roundId      String     @db.Uuid
+  clientId     String     @db.Uuid
+  dishId       String     @db.Uuid
+  stationId    String     @db.Uuid
+  /// Copia del nombre y precio al momento de la venta: los reportes no cambian si se edita el menú.
+  dishName       String
+  unitPriceCents Int
+  quantity       Int
+  notes          String?
+  status         ItemStatus @default(PENDIENTE)
+  /// Parte de la cuenta en la que se cobra (al dividir por ítems).
+  billId         String?    @db.Uuid
+
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  createdById   String    @db.Uuid
+  preparingAt   DateTime? @db.Timestamptz(3)
+  preparingById String?   @db.Uuid
+  readyAt       DateTime? @db.Timestamptz(3)
+  readyById     String?   @db.Uuid
+  deliveredAt   DateTime? @db.Timestamptz(3)
+  deliveredById String?   @db.Uuid
+  cancelledAt   DateTime? @db.Timestamptz(3)
+  cancelledById String?   @db.Uuid
+  cancelReason  String?
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant  Restaurant @relation(fields: [restaurantId], references: [id])
+  order       Order      @relation(fields: [orderId], references: [id])
+  round       OrderRound @relation(fields: [roundId], references: [id])
+  dish        Dish       @relation(fields: [dishId], references: [id])
+  station     Station    @relation(fields: [stationId], references: [id])
+  bill        Bill?      @relation(fields: [billId], references: [id])
+  createdBy   User       @relation("ItemCreatedBy", fields: [createdById], references: [id])
+  preparingBy User?      @relation("ItemPreparingBy", fields: [preparingById], references: [id])
+  readyBy     User?      @relation("ItemReadyBy", fields: [readyById], references: [id])
+  deliveredBy User?      @relation("ItemDeliveredBy", fields: [deliveredById], references: [id])
+  cancelledBy User?      @relation("ItemCancelledBy", fields: [cancelledById], references: [id])
+
+  @@unique([restaurantId, clientId])
+  @@index([restaurantId, stationId, status])
+  @@index([restaurantId, createdAt])
+  @@index([orderId])
+  @@map("order_items")
+}
+
+// ─────────────────────────── Caja y facturación ───────────────────────────
+
+model Customer {
+  id           String         @id @default(uuid()) @db.Uuid
+  restaurantId String         @db.Uuid
+  idType       CustomerIdType
+  idNumber     String?
+  phone        String?
+  name         String?
+  email        String?
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  bills      Bill[]
+  invoices   Invoice[]
+
+  @@unique([restaurantId, idNumber])
+  @@unique([restaurantId, phone])
+  @@map("customers")
+}
+
+model CashSession {
+  id                String     @id @default(uuid()) @db.Uuid
+  restaurantId      String     @db.Uuid
+  status            CashStatus @default(ABIERTA)
+  openedById        String     @db.Uuid
+  openedAt          DateTime   @default(now()) @db.Timestamptz(3)
+  openingCents      Int
+  closedById        String?    @db.Uuid
+  closedAt          DateTime?  @db.Timestamptz(3)
+  /// Resumen por método de pago al cierre: { EFECTIVO: 12345, TARJETA: ..., TRANSFERENCIA: ... }
+  totalsByMethod    Json?
+  expectedCashCents Int?
+  countedCashCents  Int?
+  /// contado − esperado (negativo = faltante).
+  differenceCents   Int?
+  notes             String?
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  openedBy   User       @relation("CashOpenedBy", fields: [openedById], references: [id])
+  closedBy   User?      @relation("CashClosedBy", fields: [closedById], references: [id])
+  bills      Bill[]
+  payments   Payment[]
+
+  @@index([restaurantId, openedAt])
+  @@map("cash_sessions")
+}
+
+/// Una "parte" de la cuenta de un pedido. Sin dividir, un pedido tiene una sola Bill.
+/// Los totales y la configuración usada (IVA, servicio) quedan congelados al crearla.
+model Bill {
+  id            String     @id @default(uuid()) @db.Uuid
+  restaurantId  String     @db.Uuid
+  orderId       String     @db.Uuid
+  cashSessionId String?    @db.Uuid
+  customerId    String?    @db.Uuid
+  status        BillStatus @default(ABIERTA)
+  splitMode     SplitMode  @default(NINGUNA)
+  partNumber    Int        @default(1)
+  partsCount    Int        @default(1)
+
+  ivaRateBp        Int
+  pricesIncludeIva Boolean
+  serviceRateBp    Int
+
+  grossCents     Int
+  discountType   DiscountType?
+  /// Centavos si es MONTO; puntos básicos si es PORCENTAJE.
+  discountValue  Int?
+  discountCents  Int     @default(0)
+  discountReason String?
+  discountById   String? @db.Uuid
+  baseCents      Int
+  ivaCents       Int
+  serviceCents   Int
+  totalCents     Int
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  paidAt    DateTime? @db.Timestamptz(3)
+  paidById  String?   @db.Uuid
+
+  restaurant  Restaurant   @relation(fields: [restaurantId], references: [id])
+  order       Order        @relation(fields: [orderId], references: [id])
+  cashSession CashSession? @relation(fields: [cashSessionId], references: [id])
+  customer    Customer?    @relation(fields: [customerId], references: [id])
+  discountBy  User?        @relation("BillDiscountBy", fields: [discountById], references: [id])
+  paidBy      User?        @relation("BillPaidBy", fields: [paidById], references: [id])
+  items       OrderItem[]
+  payments    Payment[]
+  invoice     Invoice?
+
+  @@unique([orderId, partNumber])
+  @@index([restaurantId, paidAt])
+  @@map("bills")
+}
+
+model Payment {
+  id            String    @id @default(uuid()) @db.Uuid
+  restaurantId  String    @db.Uuid
+  billId        String    @db.Uuid
+  cashSessionId String    @db.Uuid
+  method        PayMethod
+  /// Monto aplicado a la cuenta.
+  amountCents   Int
+  /// Solo efectivo: lo que entregó el cliente y el vuelto.
+  receivedCents Int?
+  changeCents   Int?
+  /// Tarjeta / transferencia: número de voucher o comprobante.
+  reference     String?
+  createdById   String    @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id])
+  bill        Bill        @relation(fields: [billId], references: [id])
+  cashSession CashSession @relation(fields: [cashSessionId], references: [id])
+  createdBy   User        @relation(fields: [createdById], references: [id])
+
+  @@index([restaurantId, createdAt])
+  @@index([cashSessionId])
+  @@map("payments")
+}
+
+/// Comprobante. En la fase 1 lo emite un proveedor simulado; los datos del cliente se copian
+/// para que el comprobante no cambie si luego se edita el registro del cliente.
+model Invoice {
+  id               String         @id @default(uuid()) @db.Uuid
+  restaurantId     String         @db.Uuid
+  billId           String         @unique @db.Uuid
+  customerId       String?        @db.Uuid
+  /// 001-001-000000123
+  number           String
+  sequential       Int
+  provider         String         @default("SIMULADO")
+  customerIdType   CustomerIdType
+  customerIdNumber String
+  customerName     String
+  customerEmail    String?
+  customerPhone    String?
+  issuedAt         DateTime       @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  bill       Bill       @relation(fields: [billId], references: [id])
+  customer   Customer?  @relation(fields: [customerId], references: [id])
+
+  @@unique([restaurantId, number])
+  @@index([restaurantId, issuedAt])
+  @@map("invoices")
+}
+
+// ─────────────────────────── Eventos de dominio ───────────────────────────
+
+/// Registro append-only de hechos del negocio, preparado para una futura capa de análisis.
+model DomainEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  type         String
+  payload      Json
+  actorId      String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  actor      User?      @relation(fields: [actorId], references: [id])
+
+  @@index([restaurantId, createdAt])
+  @@index([restaurantId, type, createdAt])
+  @@map("domain_events")
+}

@@ -1,25 +1,31 @@
 # --- Compilación ---
 FROM node:22-alpine AS build
-RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
+RUN apk add --no-cache openssl && corepack enable && corepack prepare pnpm@9.15.9 --activate
 WORKDIR /app
 
-# Primero solo los manifiestos, para aprovechar la caché de capas de Docker.
+# Primero solo manifiestos y esquema (el postinstall de la API ejecuta `prisma generate`),
+# para aprovechar la caché de capas de Docker.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
+COPY apps/api/prisma apps/api/prisma
 COPY packages/shared/package.json packages/shared/
 RUN pnpm install --frozen-lockfile --filter "@dogui/api..."
 
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 RUN pnpm --filter @dogui/shared build && pnpm --filter @dogui/api build
-# Copia la API con solo sus dependencias de producción (shared incluido) a /out.
-RUN pnpm deploy --filter @dogui/api --prod /out
+# Copia la API con solo sus dependencias de producción (shared incluido) a /out
+# y genera ahí el cliente Prisma para Alpine.
+RUN pnpm deploy --filter @dogui/api --prod /out \
+  && cd /out && node node_modules/prisma/build/index.js generate
 
 # --- Ejecución ---
 FROM node:22-alpine
+RUN apk add --no-cache openssl
 ENV NODE_ENV=production TZ=UTC
 WORKDIR /app
 COPY --from=build --chown=node:node /out .
 USER node
 EXPOSE 3000
-CMD ["node", "dist/main.js"]
+# Aplica las migraciones pendientes y arranca la API.
+CMD ["sh", "-c", "node node_modules/prisma/build/index.js migrate deploy && node dist/main.js"]

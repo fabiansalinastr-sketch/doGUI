@@ -20,6 +20,11 @@
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose stop postgres",
+    "db:migrate": "pnpm --filter @dogui/api db:migrate",
+    "db:seed": "pnpm build:shared && pnpm --filter @dogui/api db:seed",
+    "db:reset": "pnpm build:shared && pnpm --filter @dogui/api db:reset",
+    "db:studio": "pnpm --filter @dogui/api db:studio",
+    "docker:seed": "docker compose exec -e SEED_ALLOW_PRODUCTION=si api node dist/seed/seed.js",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f api web"

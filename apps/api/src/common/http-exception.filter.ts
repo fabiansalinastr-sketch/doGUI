@@ -30,6 +30,7 @@ const ERROR_NAMES: Record<number, string> = {
   422: 'No procesable',
   429: 'Demasiadas solicitudes',
   500: 'Error interno',
+  503: 'Servicio no disponible',
 };
 
 /** Nest/Express devuelven algunos mensajes en inglés; los traducimos. */

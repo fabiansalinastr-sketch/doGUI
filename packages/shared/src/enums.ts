@@ -75,6 +75,20 @@ export const DiscountType = {
 } as const;
 export type DiscountType = (typeof DiscountType)[keyof typeof DiscountType];
 
+export const BillStatus = {
+  ABIERTA: 'ABIERTA',
+  PAGADA: 'PAGADA',
+  ANULADA: 'ANULADA',
+} as const;
+export type BillStatus = (typeof BillStatus)[keyof typeof BillStatus];
+
+export const SplitMode = {
+  NINGUNA: 'NINGUNA',
+  IGUALES: 'IGUALES',
+  ITEMS: 'ITEMS',
+} as const;
+export type SplitMode = (typeof SplitMode)[keyof typeof SplitMode];
+
 export const CustomerIdType = {
   CEDULA: 'CEDULA',
   RUC: 'RUC',

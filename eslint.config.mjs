@@ -14,6 +14,10 @@ export default tseslint.config(
       '**/coverage/**',
       '**/dev-dist/**',
       'apps/api/prisma/migrations/**',
+      // Skills y herramientas de agentes instalados localmente (no son código del proyecto).
+      '.claude/**',
+      '.agents/**',
+      '.codex/**',
     ],
   },
   js.configs.recommended,
