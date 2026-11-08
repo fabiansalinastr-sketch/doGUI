@@ -31,3 +31,26 @@
     @apply btn bg-slate-800 text-slate-100 hover:bg-slate-700;
   }
 }
+
+/* ───── Impresión del comprobante (impresora térmica de 80 mm) ───── */
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  /* Solo sale el ticket: nada de la franja de conexión, avisos ni botones. */
+  .no-print,
+  [role='status'],
+  [role='alert'] {
+    display: none !important;
+  }
+  .receipt {
+    width: 80mm;
+    padding: 3mm;
+  }
+}

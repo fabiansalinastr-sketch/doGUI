@@ -362,8 +362,13 @@ export function generateHistory(ctx: HistoryContext): HistoryData {
 
       // Cliente: sobre el límite es obligatorio identificarlo.
       const mustIdentify = t.totalCents > settings.consumidorFinalLimitCents;
-      const customer =
+      let customer =
         mustIdentify || rng.chance(0.4) ? rng.weighted(customers, customerWeights) : null;
+      // Sobre el límite hace falta cédula o RUC (un teléfono no basta para el SRI).
+      while (mustIdentify && customer?.idType === 'TELEFONO') {
+        customer = rng.weighted(customers, customerWeights);
+      }
+      const invoiceAsFinalConsumer = !customer || customer.idType === 'TELEFONO';
 
       if (paidAt > lastPaidAt) lastPaidAt = paidAt;
       data.orderSeq += 1;
@@ -483,9 +488,9 @@ export function generateHistory(ctx: HistoryContext): HistoryData {
         number,
         sequential: data.invoiceSeq,
         provider: 'SIMULADO',
-        customerIdType: customer?.idType ?? 'CONSUMIDOR_FINAL',
-        customerIdNumber: customer?.idNumber ?? customer?.phone ?? CONSUMIDOR_FINAL_ID,
-        customerName: customer?.name ?? 'CONSUMIDOR FINAL',
+        customerIdType: invoiceAsFinalConsumer ? 'CONSUMIDOR_FINAL' : customer!.idType,
+        customerIdNumber: invoiceAsFinalConsumer ? CONSUMIDOR_FINAL_ID : customer!.idNumber!,
+        customerName: invoiceAsFinalConsumer ? 'CONSUMIDOR FINAL' : customer!.name,
         customerEmail: customer?.email ?? null,
         customerPhone: customer?.phone ?? null,
         issuedAt: paidAt,

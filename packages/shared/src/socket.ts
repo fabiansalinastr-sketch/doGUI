@@ -19,6 +19,10 @@ export const SocketEvents = {
   WAITER_ITEM_READY: 'waiter.itemReady',
   /** Al mesero: cocina deshizo un "listo" (el aviso anterior ya no vale). */
   WAITER_READY_UNDONE: 'waiter.readyUndone',
+  /** A caja y dueño: se abrió o cerró la caja. */
+  CASH_UPDATED: 'cash.sessionUpdated',
+  /** A caja y dueño: se cobró una cuenta (para el panel en vivo). */
+  BILL_PAID: 'bill.paid',
   /** El servidor rechazó la conexión (token inválido o vencido). */
   AUTH_ERROR: 'auth.error',
 } as const;

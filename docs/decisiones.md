@@ -242,3 +242,44 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   `localhost` puede resolverse por IPv6 y el reenvío de puertos de Docker Desktop falló de forma
   intermitente ("Can't reach database server") con Postgres arriba. Es una hipótesis: si vuelve
   a ocurrir con 127.0.0.1, la causa es otra.
+
+## Etapa 8 — Caja
+
+- **2026-11-08 · Una "cuenta" (Bill) por parte.** Sin dividir hay una sola; en partes iguales o
+  por platos, una por parte. Cada parte congela totales y configuración (IVA, servicio) al
+  generarse, tiene sus pagos (pueden ser mixtos) y su comprobante. El pedido se cierra y la mesa
+  queda libre cuando todas las partes están cobradas y ningún plato quedó fuera.
+- **2026-11-08 · Partes iguales: se reparte el TOTAL** (lo que paga cada persona difiere como
+  mucho en 1 centavo) y también IVA, servicio y descuento; la base sale por diferencia. Así cada
+  parte es coherente por sí sola y la suma de las partes es exactamente la cuenta completa (el
+  efectivo esperado cuadra al centavo). Tests con 5 montos × 7 números de partes × con/sin IVA.
+- **2026-11-08 · Por platos: se reparten líneas completas**; cada plato cobrable en exactamente
+  una parte (se valida en el servidor).
+- **2026-11-08 · Descuento por parte**, por monto o porcentaje, solo dueño o cajero, con motivo
+  obligatorio; se recalculan IVA y servicio desde el bruto de esa parte con la configuración
+  congelada. Queda en `DomainEvent` con quién y por qué.
+- **2026-11-08 · Cambiar los platos con la cuenta generada.** Si nada se cobró aún, agregar o
+  cancelar un plato descarta la división (caja la vuelve a generar). Si alguna parte ya se cobró,
+  no se permite: lo cobrado y lo consumido dejarían de cuadrar.
+- **2026-11-08 · El cobro debe sumar exactamente el total.** El efectivo registra lo aplicado a
+  la cuenta (`amountCents`) y aparte lo recibido y el vuelto; el efectivo esperado al cerrar es
+  el inicial más lo aplicado en efectivo (el vuelto ya está descontado).
+- **2026-11-08 · Cliente del comprobante.** Cédula y RUC con dígito verificador; un cliente
+  nuevo necesita nombre o razón social; si ya existe, se reutiliza (y se completan datos nuevos
+  sin borrar los guardados). Con **teléfono** se vincula al cliente (para clientes recurrentes)
+  pero el comprobante sale a «Consumidor final», como exige el SRI. Sobre el límite configurado
+  (USD 50 por defecto) hace falta cédula o RUC.
+- **2026-11-08 · `FacturacionService` abstracto con implementación simulada.** Número
+  `001-001-000000123` correlativo, incrementado en la misma transacción del cobro (sin huecos ni
+  repetidos). La integración con el SRI será otra implementación de la misma clase. El
+  comprobante dice «Documento sin validez tributaria».
+- **2026-11-08 · Una caja abierta por restaurante; no se cobra con la caja cerrada.** No se
+  cierra con cuentas generadas sin cobrar. Con diferencia en el efectivo, la observación es
+  obligatoria. El cierre guarda totales por método, esperado, contado y diferencia.
+- **2026-11-08 · Comprobante de 80 mm con la impresión del navegador** (`@page size: 80mm`):
+  en pantalla se ve como ticket; al imprimir solo sale el ticket, en blanco y negro.
+- **2026-11-08 · El test e2e del flujo completo** (login → mesa → pedido de 2 estaciones →
+  cocina «listo» → aviso al mesero → cobro mixto → cierre cuadrado) quedó en esta etapa, porque
+  con la caja ya existen todas las piezas.
+- **2026-11-08 · Seed coherente con el SRI:** los clientes solo con teléfono reciben comprobante
+  a consumidor final, y sobre el límite se elige siempre un cliente con cédula o RUC.

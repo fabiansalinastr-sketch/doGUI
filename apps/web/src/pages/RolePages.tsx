@@ -1,7 +1,7 @@
 import { type DishDto, formatCents } from '@dogui/shared';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AppShell, ComingSoon } from '@/components/AppShell';
+import { AppShell } from '@/components/AppShell';
 import { MenuBrowser } from '@/components/MenuBrowser';
 import { ErrorText, Toggle } from '@/components/ui';
 import { useAction } from '@/hooks/useApi';
@@ -110,13 +110,5 @@ export function AvailabilityPanel() {
         ))}
       </ul>
     </div>
-  );
-}
-
-export function CajaPage() {
-  return (
-    <AppShell title="Caja">
-      <ComingSoon what="Cobros, apertura y cierre de caja" stage={8} />
-    </AppShell>
   );
 }

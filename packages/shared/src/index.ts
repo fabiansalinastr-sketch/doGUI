@@ -11,3 +11,4 @@ export * from './menu';
 export * from './socket';
 export * from './orders';
 export * from './kds';
+export * from './cash';

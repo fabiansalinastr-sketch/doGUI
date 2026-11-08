@@ -22,7 +22,9 @@ import { isUniqueViolation } from '../common/prisma-errors';
 import { DomainEventsService } from '../events/domain-events.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { requireRestaurantId } from '../tenancy/tenant-context';
-import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
+import { type TenantClient, TenantPrismaService } from '../tenancy/tenant-prisma.service';
+
+type BillsTx = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
 import { type CreateOrderDto, type NewItemDto } from './orders.dto';
 
 const ORDER_INCLUDE = {
@@ -218,6 +220,7 @@ export class OrdersService {
     let roundId: string;
     try {
       roundId = await this.tp.db.$transaction(async (tx) => {
+        await this.invalidateOpenBills(orderId, tx);
         const last = await tx.orderRound.aggregate({ where: { orderId }, _max: { number: true } });
         const number = (last._max.number ?? 0) + 1;
         const round = await tx.orderRound.create({
@@ -279,18 +282,22 @@ export class OrdersService {
     }
     const finalReason = reason ?? 'Antes de prepararse';
 
-    // Solo se cancela si nadie cambió el estado mientras tanto.
-    const { count } = await this.tp.db.orderItem.updateMany({
-      where: { id: itemId, status: item.status },
-      data: {
-        status: 'CANCELADO',
-        cancelledAt: new Date(),
-        cancelledById: actor.id,
-        cancelReason: finalReason,
-      },
+    await this.tp.db.$transaction(async (tx) => {
+      await this.invalidateOpenBills(item.orderId, tx);
+      // Solo se cancela si nadie cambió el estado mientras tanto.
+      const { count } = await tx.orderItem.updateMany({
+        where: { id: itemId, status: item.status },
+        data: {
+          status: 'CANCELADO',
+          cancelledAt: new Date(),
+          cancelledById: actor.id,
+          cancelReason: finalReason,
+          billId: null,
+        },
+      });
+      if (count === 0)
+        throw new ConflictException('El plato cambió de estado. Actualiza la pantalla.');
     });
-    if (count === 0)
-      throw new ConflictException('El plato cambió de estado. Actualiza la pantalla.');
 
     await this.events.record(DomainEventType.ITEM_CANCELADO, {
       orderId: item.orderId,
@@ -392,6 +399,24 @@ export class OrdersService {
   }
 
   // ─────────────────────────── Auxiliares ───────────────────────────
+
+  /**
+   * Cambiar los platos de un pedido con la cuenta ya generada: si nada se cobró, la división se
+   * descarta (caja la vuelve a generar con los platos nuevos); si alguna parte ya se cobró, no se
+   * permite, para que lo cobrado y lo consumido no dejen de cuadrar.
+   */
+  private async invalidateOpenBills(orderId: string, tx: BillsTx): Promise<void> {
+    const bills = await tx.bill.findMany({ where: { orderId }, select: { status: true } });
+    if (bills.some((b) => b.status === 'PAGADA')) {
+      throw new ConflictException(
+        'Ya se cobró una parte de esta cuenta: no se pueden cambiar los platos. Abre otro pedido.',
+      );
+    }
+    if (bills.length > 0) {
+      await tx.orderItem.updateMany({ where: { orderId }, data: { billId: null } });
+      await tx.bill.deleteMany({ where: { orderId, status: 'ABIERTA' } });
+    }
+  }
 
   /** Valida los platos (del restaurante, no archivados, disponibles) y copia nombre y precio. */
   private async resolveItems(items: NewItemDto[]) {

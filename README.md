@@ -3,7 +3,7 @@
 Sistema de gestión para restaurantes en Ecuador: pedidos desde el celular del mesero, pantallas de
 cocina por estación en tiempo real, caja y panel del dueño.
 
-> Estado: **Etapa 7 — modo sin conexión**. Las etapas siguientes se documentan aquí a medida
+> Estado: **Etapa 8 — caja**. Las etapas siguientes se documentan aquí a medida
 > que se completan.
 
 ## Requisitos
@@ -232,6 +232,43 @@ pedido, mira la franja y la mesa, y vuelve a _No throttling_: el pedido llega a 
 
 **Instalar la PWA:** con HTTPS (Docker + certificado instalado), en Android usa «Agregar a la
 pantalla de inicio» / «Instalar app». La app abre aunque no haya red.
+
+## Caja (etapa 8)
+
+Entra con el PIN de caja (`5555`) o como dueño y abre **Caja** (`/caja`):
+
+1. **Abrir caja** con el efectivo inicial. Sin caja abierta no se puede cobrar. (El seed deja
+   abierta la caja del día si se ejecuta después de las 10:45.)
+2. Las mesas **por cobrar** aparecen arriba (ámbar), luego las ocupadas. Toca una mesa.
+3. Elige cómo se cobra: **una cuenta**, **partes iguales** (cada persona paga lo mismo, ±1
+   centavo) o **por platos** (asigna cada plato a una parte). Se ve el detalle: subtotal,
+   descuento, base sin IVA, IVA, servicio y total. Los platos cancelados no se cobran.
+4. **Descuento** (monto o %), con motivo obligatorio.
+5. **Cobrar**: comprobante a «Consumidor final», cédula, RUC o teléfono (se valida el dígito
+   verificador y se reconoce al cliente que ya vino). Pago en efectivo (con vuelto y botones de
+   billete), tarjeta o transferencia, o **mixto**. Sobre USD 50 hace falta cédula o RUC.
+6. **🖨 Imprimir** abre el comprobante de 80 mm y el diálogo de impresión del navegador
+   (elige la impresora térmica y tamaño de papel 80 mm).
+7. **Cerrar caja**: totales por método, efectivo esperado, el conteo real y la diferencia
+   (con observación obligatoria si no cuadra).
+
+| Método y ruta                       | Para qué                                     |
+| ----------------------------------- | -------------------------------------------- |
+| `GET /api/cash-sessions/current`    | Caja abierta (204 si está cerrada)           |
+| `POST /api/cash-sessions/open`      | Abrir con monto inicial                      |
+| `POST /api/cash-sessions/:id/close` | Cerrar con el conteo real                    |
+| `GET /api/cash-sessions`            | Historial de cierres                         |
+| `GET /api/orders/:id/billing`       | Consumo, totales y partes de una mesa        |
+| `POST /api/orders/:id/bills`        | Generar cuenta: una, partes iguales o platos |
+| `POST /api/orders/:id/bills/reset`  | Deshacer una división sin cobrar             |
+| `POST /api/bills/:id/discount`      | Descuento con motivo                         |
+| `POST /api/bills/:id/pay`           | Cobro (mixto) + cliente + comprobante        |
+| `GET /api/customers/lookup?q=`      | Buscar cliente por cédula, RUC o teléfono    |
+| `GET /api/invoices/:id`             | Datos del comprobante para imprimir          |
+
+Todas son para cajero y dueño. Eventos nuevos: `cash.sessionUpdated` y `bill.paid` (a caja y
+dueño). La facturación es **simulada** (`FacturacionService`): la integración con el SRI será
+otra implementación.
 
 ## Modelo de datos
 

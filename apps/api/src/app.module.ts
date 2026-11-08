@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { validateEnv } from './config/env';
 import { DomainEventsModule } from './events/domain-events.service';
+import { CashModule } from './cash/cash.controller';
 import { HealthModule } from './health/health.module';
 import { KdsModule } from './kds/kds.controller';
 import { MenuModule } from './menu/menu.module';
@@ -32,6 +33,7 @@ import { UsersModule } from './users/users.module';
     RestaurantModule,
     OrdersModule,
     KdsModule,
+    CashModule,
   ],
 })
 export class AppModule {}

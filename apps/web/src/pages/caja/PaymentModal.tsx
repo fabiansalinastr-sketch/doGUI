@@ -1,0 +1,418 @@
+import {
+  type BillDto,
+  type CustomerDto,
+  formatCents,
+  parseToCents,
+  PAY_METHOD_LABELS,
+  type PayBillResponse,
+  type PayMethod,
+  validarCedula,
+  validarRuc,
+  validarTelefonoEc,
+} from '@dogui/shared';
+import { useEffect, useState } from 'react';
+import { ErrorText, Field, Modal, TextInput } from '@/components/ui';
+import { useAction } from '@/hooks/useApi';
+import { apiFetch } from '@/lib/api';
+import { uuid } from '@/lib/uuid';
+
+type IdType = 'CONSUMIDOR_FINAL' | 'CEDULA' | 'RUC' | 'TELEFONO';
+
+const ID_LABELS: Record<IdType, string> = {
+  CONSUMIDOR_FINAL: 'Consumidor final',
+  CEDULA: 'Cédula',
+  RUC: 'RUC',
+  TELEFONO: 'Teléfono',
+};
+
+interface Line {
+  key: string;
+  method: PayMethod;
+  amount: string;
+  received: string;
+  reference: string;
+}
+
+const money = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');
+
+/** Billetes "redondos" mayores o iguales al monto, para el vuelto rápido. */
+function quickCash(amount: number): number[] {
+  const opts = [500, 1000, 2000, 5000].map((step) => Math.ceil(amount / step) * step);
+  return [...new Set(opts.filter((v) => v > amount))].slice(0, 3);
+}
+
+function validId(type: IdType, v: string): boolean {
+  const s = v.replace(/[\s-]/g, '');
+  if (type === 'CEDULA') return validarCedula(s);
+  if (type === 'RUC') return validarRuc(s);
+  if (type === 'TELEFONO') return validarTelefonoEc(s);
+  return true;
+}
+
+export function PaymentModal({
+  bill,
+  limitCents,
+  onClose,
+  onPaid,
+}: {
+  bill: BillDto;
+  limitCents: number;
+  onClose(): void;
+  onPaid(): void;
+}) {
+  const action = useAction();
+  const total = bill.totalCents;
+  const overLimit = total > limitCents;
+
+  const [idType, setIdType] = useState<IdType>(overLimit ? 'CEDULA' : 'CONSUMIDOR_FINAL');
+  const [idNumber, setIdNumber] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [found, setFound] = useState<CustomerDto | null>(null);
+  const [lines, setLines] = useState<Line[]>([
+    { key: uuid(), method: 'EFECTIVO', amount: money(total), received: '', reference: '' },
+  ]);
+  const [result, setResult] = useState<PayBillResponse | null>(null);
+
+  const idOk = idType === 'CONSUMIDOR_FINAL' || validId(idType, idNumber);
+
+  // Busca al cliente cuando la identificación es válida (para no volver a pedir sus datos).
+  useEffect(() => {
+    setFound(null);
+    if (idType === 'CONSUMIDOR_FINAL' || !validId(idType, idNumber)) return;
+    let alive = true;
+    void apiFetch<CustomerDto | undefined>(
+      `/customers/lookup?q=${encodeURIComponent(idNumber.trim())}`,
+    )
+      .then((c) => {
+        if (!alive || !c) return;
+        setFound(c);
+        setName((n) => n || c.name || '');
+        setEmail((e) => e || c.email || '');
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [idType, idNumber]);
+
+  const parsed = lines.map((l) => ({
+    ...l,
+    amountCents: parseToCents(l.amount) ?? NaN,
+    receivedCents: l.received.trim() ? (parseToCents(l.received) ?? NaN) : null,
+  }));
+  const paidSum = parsed.reduce(
+    (s, l) => s + (Number.isFinite(l.amountCents) ? l.amountCents : 0),
+    0,
+  );
+  const remaining = total - paidSum;
+  const change = parsed.reduce(
+    (s, l) =>
+      l.method === 'EFECTIVO' && l.receivedCents !== null && Number.isFinite(l.receivedCents)
+        ? s + Math.max(0, l.receivedCents - l.amountCents)
+        : s,
+    0,
+  );
+  const linesOk = parsed.every(
+    (l) =>
+      Number.isFinite(l.amountCents) &&
+      l.amountCents > 0 &&
+      (l.receivedCents === null ||
+        (Number.isFinite(l.receivedCents) && l.receivedCents >= l.amountCents)),
+  );
+  const needsName = (idType === 'CEDULA' || idType === 'RUC') && !found && !name.trim();
+  const canPay = total === 0 ? idOk : idOk && linesOk && remaining === 0 && !needsName;
+
+  const update = (key: string, patch: Partial<Line>) =>
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+
+  function addLine() {
+    const rest = Math.max(remaining, 0);
+    setLines((ls) => [
+      ...ls,
+      {
+        key: uuid(),
+        method: 'TARJETA',
+        amount: rest > 0 ? money(rest) : '',
+        received: '',
+        reference: '',
+      },
+    ]);
+  }
+
+  async function pay() {
+    const body = {
+      customer:
+        idType === 'CONSUMIDOR_FINAL'
+          ? { idType }
+          : {
+              idType,
+              idNumber: idNumber.trim(),
+              name: name.trim() || null,
+              email: email.trim() || null,
+            },
+      payments:
+        total === 0
+          ? []
+          : parsed.map((l) => ({
+              method: l.method,
+              amountCents: l.amountCents,
+              receivedCents: l.method === 'EFECTIVO' ? (l.receivedCents ?? l.amountCents) : null,
+              reference: l.reference.trim() || null,
+            })),
+    };
+    const r = await action.run(() =>
+      apiFetch<PayBillResponse>(`/bills/${bill.id}/pay`, { method: 'POST', body }),
+    );
+    if (r) {
+      setResult(r);
+      onPaid();
+    }
+  }
+
+  if (result) {
+    return (
+      <Modal open title="Cobro registrado" onClose={onClose}>
+        <p className="text-3xl font-black text-emerald-300">✓ {formatCents(total)}</p>
+        {result.changeCents > 0 && (
+          <p className="rounded-2xl bg-amber-500 p-4 text-center text-3xl font-black text-slate-950">
+            Vuelto: {formatCents(result.changeCents)}
+          </p>
+        )}
+        <p className="text-slate-300">Comprobante {result.invoiceNumber}</p>
+        {result.orderClosed && <p className="font-bold text-emerald-300">La mesa quedó libre.</p>}
+        <div className="grid grid-cols-2 gap-2">
+          <a
+            href={`/comprobante/${result.invoiceId}?imprimir=1`}
+            target="_blank"
+            rel="noreferrer"
+            className="btn-secondary"
+          >
+            🖨 Imprimir
+          </a>
+          <button type="button" className="btn-primary" onClick={onClose}>
+            Listo
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      open
+      title={`Cobrar ${bill.partsCount > 1 ? `parte ${bill.partNumber} de ${bill.partsCount} · ` : ''}${formatCents(total)}`}
+      onClose={onClose}
+      footer={
+        <button
+          type="button"
+          className="btn-primary h-14 flex-1 text-xl"
+          disabled={!canPay || action.busy}
+          onClick={pay}
+        >
+          {action.busy
+            ? 'Cobrando…'
+            : remaining > 0
+              ? `Faltan ${formatCents(remaining)}`
+              : remaining < 0
+                ? `Sobran ${formatCents(-remaining)}`
+                : 'Confirmar cobro'}
+        </button>
+      }
+    >
+      {/* ───── Cliente ───── */}
+      <section className="flex flex-col gap-3">
+        <h3 className="font-black">Comprobante a nombre de</h3>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(Object.keys(ID_LABELS) as IdType[]).map((t) => {
+            const blocked = overLimit && (t === 'CONSUMIDOR_FINAL' || t === 'TELEFONO');
+            return (
+              <button
+                key={t}
+                type="button"
+                disabled={blocked}
+                onClick={() => setIdType(t)}
+                className={`${idType === t ? 'btn-primary' : 'btn-secondary'} text-base`}
+              >
+                {ID_LABELS[t]}
+              </button>
+            );
+          })}
+        </div>
+        {overLimit && (
+          <p className="text-sm text-amber-300">
+            Sobre {formatCents(limitCents)} el comprobante debe llevar cédula o RUC.
+          </p>
+        )}
+        {idType === 'TELEFONO' && (
+          <p className="text-sm text-slate-400">
+            Con teléfono se registra al cliente (clientes frecuentes), pero el comprobante sale a
+            «Consumidor final».
+          </p>
+        )}
+        {idType !== 'CONSUMIDOR_FINAL' && (
+          <>
+            <Field label={ID_LABELS[idType]}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  inputMode="numeric"
+                  autoFocus
+                  value={idNumber}
+                  maxLength={idType === 'RUC' ? 13 : 10}
+                  onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))}
+                  className={idNumber && !idOk ? 'border-red-500' : ''}
+                />
+              )}
+            </Field>
+            {idNumber.length >= (idType === 'RUC' ? 13 : 10) && !idOk && (
+              <p className="font-semibold text-red-300">
+                {idType === 'TELEFONO'
+                  ? 'El teléfono no es válido.'
+                  : `${ID_LABELS[idType]} no válida: revisa el dígito verificador.`}
+              </p>
+            )}
+            {found && (
+              <p className="rounded-xl bg-emerald-950/60 p-3 text-emerald-200">
+                Cliente registrado: <b>{found.name ?? 'sin nombre'}</b> · {found.visits} visita(s) ·{' '}
+                {formatCents(found.totalSpentCents)}
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field
+                label={
+                  idType === 'RUC' ? 'Razón social' : `Nombre${needsName ? ' (obligatorio)' : ''}`
+                }
+              >
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    value={name}
+                    maxLength={150}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label="Correo (opcional)">
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* ───── Pagos ───── */}
+      {total > 0 && (
+        <section className="flex flex-col gap-3">
+          <h3 className="font-black">Pago</h3>
+          {lines.map((l, idx) => {
+            const p = parsed[idx]!;
+            return (
+              <div key={l.key} className="flex flex-col gap-2 rounded-2xl bg-slate-800 p-3">
+                <div className="grid grid-cols-3 gap-2">
+                  {(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => update(l.key, { method: m, received: '' })}
+                      className={`${l.method === m ? 'btn-primary' : 'btn-secondary'} px-2 text-base`}
+                    >
+                      {PAY_METHOD_LABELS[m]}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Field label="Monto">
+                    {(id) => (
+                      <TextInput
+                        id={id}
+                        inputMode="decimal"
+                        value={l.amount}
+                        onChange={(e) => update(l.key, { amount: e.target.value })}
+                        className="text-xl font-black"
+                      />
+                    )}
+                  </Field>
+                  {l.method === 'EFECTIVO' ? (
+                    <Field label="Recibido">
+                      {(id) => (
+                        <TextInput
+                          id={id}
+                          inputMode="decimal"
+                          placeholder="Exacto"
+                          value={l.received}
+                          onChange={(e) => update(l.key, { received: e.target.value })}
+                          className="text-xl font-black"
+                        />
+                      )}
+                    </Field>
+                  ) : (
+                    <Field label="Referencia (opcional)">
+                      {(id) => (
+                        <TextInput
+                          id={id}
+                          value={l.reference}
+                          maxLength={60}
+                          placeholder={
+                            l.method === 'TARJETA' ? 'N.º de voucher' : 'N.º de transferencia'
+                          }
+                          onChange={(e) => update(l.key, { reference: e.target.value })}
+                        />
+                      )}
+                    </Field>
+                  )}
+                </div>
+                {l.method === 'EFECTIVO' && Number.isFinite(p.amountCents) && p.amountCents > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {quickCash(p.amountCents).map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        className="min-h-touch rounded-full bg-slate-700 px-4 font-bold"
+                        onClick={() => update(l.key, { received: money(v) })}
+                      >
+                        {formatCents(v)}
+                      </button>
+                    ))}
+                    {p.receivedCents !== null &&
+                      Number.isFinite(p.receivedCents) &&
+                      p.receivedCents < p.amountCents && (
+                        <span className="font-semibold text-red-300">Recibido menor al monto</span>
+                      )}
+                  </div>
+                )}
+                {lines.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn self-start text-base text-red-300"
+                    onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                  >
+                    Quitar este pago
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {lines.length < 4 && (
+            <button type="button" className="btn-secondary text-base" onClick={addLine}>
+              + Otro método (pago mixto)
+            </button>
+          )}
+          {change > 0 && (
+            <p className="rounded-2xl bg-amber-500 p-3 text-center text-2xl font-black text-slate-950">
+              Vuelto: {formatCents(change)}
+            </p>
+          )}
+        </section>
+      )}
+      <ErrorText>{action.error}</ErrorText>
+    </Modal>
+  );
+}

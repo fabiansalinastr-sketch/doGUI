@@ -19,7 +19,11 @@ import { PendingPage } from './pages/mesero/PendingPage';
 import { TablePage } from './pages/mesero/TablePage';
 import { TablesPage } from './pages/mesero/TablesPage';
 import { KdsPage } from './pages/cocina/KdsPage';
-import { CajaPage, MenuPage } from './pages/RolePages';
+import { BillPage } from './pages/caja/BillPage';
+import { CajaPage } from './pages/caja/CajaPage';
+import { CashClosePage, CashOpenPage } from './pages/caja/CashSessionPages';
+import { InvoicePrintPage } from './pages/caja/InvoicePrintPage';
+import { MenuPage } from './pages/RolePages';
 import { VincularPage } from './pages/VincularPage';
 
 export function App() {
@@ -116,6 +120,38 @@ export function App() {
             element={
               <RequireAuth roles={['CAJERO']}>
                 <CajaPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/caja/apertura"
+            element={
+              <RequireAuth roles={['CAJERO']}>
+                <CashOpenPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/caja/cierre"
+            element={
+              <RequireAuth roles={['CAJERO']}>
+                <CashClosePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/caja/cuenta/:orderId"
+            element={
+              <RequireAuth roles={['CAJERO']}>
+                <BillPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/comprobante/:id"
+            element={
+              <RequireAuth roles={['CAJERO']}>
+                <InvoicePrintPage />
               </RequireAuth>
             }
           />
