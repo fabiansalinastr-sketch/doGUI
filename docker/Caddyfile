@@ -1,0 +1,27 @@
+{
+	# Certificados emitidos por una CA local de Caddy (no se usa Let's Encrypt).
+	local_certs
+}
+
+# Accesible como https://localhost en este PC y como https://<LAN_IP> desde celulares y tablets.
+localhost, {$LAN_IP:127.0.0.1} {
+	tls internal
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle /socket.io/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		root * /srv
+		# El service worker y el manifiesto nunca se cachean, para que las actualizaciones lleguen.
+		@nocache path /sw.js /registerSW.js /manifest.webmanifest /index.html
+		header @nocache Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
