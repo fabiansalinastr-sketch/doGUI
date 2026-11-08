@@ -3,7 +3,7 @@
 Sistema de gestión para restaurantes en Ecuador: pedidos desde el celular del mesero, pantallas de
 cocina por estación en tiempo real, caja y panel del dueño.
 
-> Estado: **Etapa 2 — modelo de datos y seed**. Las etapas siguientes se documentan aquí a medida
+> Estado: **Etapa 3 — autenticación y roles**. Las etapas siguientes se documentan aquí a medida
 > que se completan.
 
 ## Requisitos
@@ -94,7 +94,34 @@ queda **abierta** con las ventas del día hasta el momento del seed.
 | Cocina | Luis Parrales         | PIN en dispositivo vinculado      | 4444 |
 | Cajero | Gabriela Ponce        | PIN en dispositivo vinculado      | 5555 |
 
-El inicio de sesión se habilita en la etapa 3.
+## Cómo probar cada rol
+
+1. Abre la app (http://localhost:5173 en desarrollo o `https://<LAN_IP>` en Docker) e inicia
+   sesión como **dueño** con `dueno@dogui.test` / `Dogui2026!`. Llegas al panel.
+2. En el panel pulsa **Vincular este dispositivo**, ponle un nombre (p. ej. «Tablet Cocina») y
+   confirma. La sesión del dueño se cierra y el equipo queda en la pantalla de **PIN**.
+3. Ingresa un PIN de la tabla: `1111` → vista de mesero, `3333` → cocina, `5555` → caja.
+   «Cambiar usuario» vuelve al PIN.
+4. Para varios roles a la vez, vincula cada dispositivo (o cada navegador/perfil distinto: el
+   vínculo se guarda por navegador). Una ventana de incógnito sirve como dispositivo aparte.
+5. Desde el panel del dueño puedes **desvincular** un dispositivo: sus sesiones se cierran al
+   instante.
+
+Seguridad: 5 PIN incorrectos seguidos bloquean ese dispositivo 2 minutos. Un usuario de un
+restaurante nunca ve datos de otro (ver tests en `apps/api/test/tenancy.e2e-spec.ts`).
+
+### API de autenticación
+
+| Método y ruta               | Quién       | Para qué                                          |
+| --------------------------- | ----------- | ------------------------------------------------- |
+| `POST /api/auth/login`      | público     | Dueño: correo + contraseña                        |
+| `POST /api/auth/devices`    | dueño       | Vincula el dispositivo actual (devuelve su token) |
+| `POST /api/auth/pin`        | público     | Token del dispositivo + PIN                       |
+| `POST /api/auth/refresh`    | público     | Rota el refresh y entrega un token nuevo          |
+| `POST /api/auth/logout`     | público     | Revoca el refresh                                 |
+| `GET /api/auth/me`          | autenticado | Usuario y configuración del restaurante           |
+| `GET/DELETE /api/devices`   | dueño       | Lista / desvincula dispositivos                   |
+| `GET/POST/PATCH /api/users` | dueño       | Gestión de usuarios (se desactivan, no se borran) |
 
 ## Modelo de datos
 

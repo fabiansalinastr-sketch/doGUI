@@ -1,0 +1,75 @@
+import { type Role } from './enums';
+
+export const PIN_LENGTH = 4;
+
+/** Pantalla de inicio de cada rol en la web. */
+export const ROLE_HOME: Record<Role, string> = {
+  DUENO: '/panel',
+  MESERO: '/mesero',
+  COCINA: '/cocina',
+  CAJERO: '/caja',
+};
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  role: Role;
+  restaurantId: string;
+  /** Dispositivo compartido desde el que inició sesión con PIN (null si fue con contraseña). */
+  deviceId: string | null;
+}
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  /** Segundos de vida del token de acceso. */
+  expiresIn: number;
+}
+
+export interface LoginResponse extends AuthTokens {
+  user: AuthUser;
+}
+
+export interface LinkDeviceResponse {
+  deviceToken: string;
+  device: { id: string; name: string };
+  restaurant: { id: string; name: string };
+}
+
+export interface RestaurantSummary {
+  id: string;
+  name: string;
+  timezone: string;
+  ivaRateBp: number;
+  pricesIncludeIva: boolean;
+  serviceEnabled: boolean;
+  serviceRateBp: number;
+  kitchenAlertMinutes: number;
+  consumidorFinalLimitCents: number;
+}
+
+export interface MeResponse {
+  user: AuthUser;
+  restaurant: RestaurantSummary;
+}
+
+export interface UserDto {
+  id: string;
+  name: string;
+  role: Role;
+  email: string | null;
+  active: boolean;
+  hasPin: boolean;
+  hasPassword: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface DeviceDto {
+  id: string;
+  name: string;
+  linkedBy: string;
+  lastSeenAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}

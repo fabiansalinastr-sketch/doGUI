@@ -20,6 +20,28 @@ export class Env {
   @MinLength(16, { message: 'debe tener al menos 16 caracteres' })
   AUTH_PIN_PEPPER = '';
 
+  @IsString()
+  @MinLength(32, { message: 'debe tener al menos 32 caracteres' })
+  JWT_ACCESS_SECRET = '';
+
+  /** Duración del token de acceso (segundos). */
+  @Transform(({ value }) => (value === undefined || value === '' ? 900 : Number(value)))
+  @IsInt()
+  @Min(60)
+  ACCESS_TOKEN_TTL_SECONDS = 900;
+
+  /** Sesión por PIN (dispositivo compartido): un turno. */
+  @Transform(({ value }) => (value === undefined || value === '' ? 16 : Number(value)))
+  @IsInt()
+  @Min(1)
+  PIN_SESSION_HOURS = 16;
+
+  /** Sesión del dueño con correo y contraseña. */
+  @Transform(({ value }) => (value === undefined || value === '' ? 30 : Number(value)))
+  @IsInt()
+  @Min(1)
+  PASSWORD_SESSION_DAYS = 30;
+
   @Transform(({ value }) =>
     typeof value === 'string'
       ? value

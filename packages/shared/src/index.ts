@@ -6,3 +6,4 @@ export * from './api';
 export * from './billing';
 export * from './identificacion';
 export * from './events';
+export * from './auth';

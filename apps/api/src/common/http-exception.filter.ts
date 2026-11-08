@@ -36,6 +36,8 @@ const ERROR_NAMES: Record<number, string> = {
 /** Nest/Express devuelven algunos mensajes en inglés; los traducimos. */
 function translate(message: string, status: number): string {
   if (/^Cannot (GET|POST|PUT|PATCH|DELETE) /.test(message)) return DEFAULT_MESSAGES[404]!;
+  if (/ThrottlerException|Too Many Requests/i.test(message)) return DEFAULT_MESSAGES[429]!;
+  if (/Validation failed \(uuid/i.test(message)) return 'El identificador no es válido.';
   if (/^Unexpected token|JSON/.test(message) && status === 400)
     return 'El cuerpo JSON no es válido.';
   if (

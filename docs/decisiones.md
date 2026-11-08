@@ -63,3 +63,42 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   correcto y que ningún pago quede fuera del horario de su caja.
 - **2026-11-07 · Prisma 6** (no 7) y scripts con `dotenv-cli` para leer el `.env` de la raíz del
   monorepo. En Docker, la API aplica `prisma migrate deploy` al arrancar.
+
+## Etapa 3 — Autenticación, roles y aislamiento
+
+- **2026-11-07 · Aislamiento multi-restaurante centralizado.** El `JwtAuthGuard` pone al usuario
+  en la petición; el `TenantInterceptor` abre un contexto (`AsyncLocalStorage`) con su
+  `restaurantId`; `TenantPrismaService.db` es un cliente Prisma extendido que, en **toda**
+  operación, agrega `restaurantId` al `where` y lo fija en `data`. Sin usuario en contexto,
+  cualquier consulta falla (cerrado por defecto). La lógica vive en una función pura
+  (`tenancy/scope.ts`) con tests unitarios, y hay tests e2e con dos restaurantes.
+  - `PrismaService` (sin filtro) solo se usa en autenticación, health y el seed.
+  - Limitaciones: las escrituras anidadas deben pasar `restaurantId` explícito, y `$queryRaw`
+    (reportes) debe filtrar a mano con `requireRestaurantId()`.
+  - `runWithTenant` encadena las consultas perezosas de Prisma dentro del contexto; sin esto,
+    una consulta devuelta sin `await` se ejecutaba fuera y fallaba.
+- **2026-11-07 · Tokens.** Acceso: JWT de 15 min firmado con `JWT_ACCESS_SECRET`, sin consultar
+  la BD en cada petición. Refresh: valor aleatorio opaco guardado como SHA-256, de un solo uso
+  (rotación). Si un refresh ya usado reaparece después de 30 s se asume robo y se revocan todas
+  las sesiones del usuario; dentro de esos 30 s se trata como carrera entre pestañas. Sesión por
+  PIN: 16 h (un turno). Sesión del dueño: 30 días.
+- **2026-11-07 · Dispositivos vinculados.** El dueño vincula el equipo; el token del dispositivo
+  (aleatorio, guardado como hash) queda en `localStorage` y permite entrar solo con PIN.
+  Desvincular revoca todas las sesiones abiertas en ese equipo. Al vincular, la sesión del dueño
+  en ese equipo se cierra.
+- **2026-11-07 · Bloqueo de PIN por dispositivo, no por usuario.** Un PIN incorrecto no
+  identifica a nadie, así que se cuentan los fallos por dispositivo: 5 seguidos → 2 min de
+  bloqueo (migración 2 movió los contadores de `users` a `devices`). Además hay límite de
+  peticiones por IP (`@nestjs/throttler`, 20/min en login y PIN); la API confía en
+  `X-Forwarded-For` solo desde loopback/red privada (Caddy).
+- **2026-11-07 · Solo el dueño tiene correo y contraseña.** Los demás roles usan PIN. Los
+  usuarios no se borran (el historial los referencia): se desactivan. No se puede desactivar ni
+  cambiar el rol propio, y siempre debe quedar al menos un dueño activo. Cambiar PIN, contraseña,
+  rol o desactivar cierra las sesiones de esa persona.
+- **2026-11-07 · El dueño puede abrir todas las vistas** (mesero, cocina, caja) para supervisar.
+- **2026-11-07 · En la web, el token de acceso vive solo en memoria y el refresh en
+  `localStorage`** (necesario para que la PWA sobreviva a recargas y funcione sin conexión). La
+  renovación se serializa entre pestañas con Web Locks porque el refresh es de un solo uso.
+- **2026-11-07 · Migraciones nuevas en este entorno** se generan con `prisma migrate diff`
+  (el `migrate dev` interactivo no corre en terminales no interactivas) y la carpeta se nombra con
+  la hora **UTC**, igual que las que crea Prisma, para que el orden sea correcto.

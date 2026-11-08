@@ -12,6 +12,13 @@ export default {
           700: '#c2410c',
         },
       },
+      keyframes: {
+        shake: {
+          '0%, 100%': { transform: 'translateX(0)' },
+          '20%, 60%': { transform: 'translateX(-10px)' },
+          '40%, 80%': { transform: 'translateX(10px)' },
+        },
+      },
       minHeight: { touch: '48px' },
       minWidth: { touch: '48px' },
     },

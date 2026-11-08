@@ -33,6 +33,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-dogui}:${POSTGRES_PASSWORD:-dogui_local}@postgres:5432/${POSTGRES_DB:-dogui}?schema=public
       CORS_ORIGINS: https://localhost,https://${LAN_IP:-127.0.0.1}
       AUTH_PIN_PEPPER: ${AUTH_PIN_PEPPER:-dev-pepper-cambia-esto-en-produccion}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-jwt-secret-cambia-esto-en-produccion-0123456789}
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
       interval: 10s

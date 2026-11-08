@@ -134,8 +134,6 @@ model User {
   /// que el PIN sea único dentro del restaurante (bcrypt no sirve para eso por la sal).
   pinLookup    String?
 
-  pinFailedAttempts Int       @default(0)
-  pinLockedUntil    DateTime? @db.Timestamptz(3)
   active            Boolean   @default(true)
   lastLoginAt       DateTime? @db.Timestamptz(3)
   createdAt         DateTime  @default(now()) @db.Timestamptz(3)
@@ -174,6 +172,10 @@ model Device {
   linkedById   String    @db.Uuid
   lastSeenAt   DateTime? @db.Timestamptz(3)
   revokedAt    DateTime? @db.Timestamptz(3)
+  /// Un PIN incorrecto no identifica a ningún usuario, así que los intentos fallidos se cuentan
+  /// por dispositivo: tras varios fallos seguidos el dispositivo se bloquea unos minutos.
+  pinFailedAttempts Int       @default(0)
+  pinLockedUntil    DateTime? @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
 
   restaurant    Restaurant     @relation(fields: [restaurantId], references: [id])
