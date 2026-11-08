@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
+import { EnableAlerts } from '@/components/EnableAlerts';
+import { ReadyList } from '@/components/ReadyList';
 import { TABLE_STATUS_LABELS, TABLE_STATUS_STYLES } from '@/lib/orderLabels';
 import { ErrorText } from '@/components/ui';
 import { useApiGet } from '@/hooks/useApi';
@@ -44,10 +46,13 @@ export function TablesPage() {
           >
             {mine ? 'Mis mesas' : 'Todas'}
           </button>
+          <EnableAlerts />
           <Link to="/mesero/menu" className="btn-secondary text-base">
             Menú
           </Link>
         </div>
+
+        <ReadyList onlyMine={mine} />
 
         <ErrorText>{tables.error}</ErrorText>
         {!tables.data && !tables.error && <p className="text-slate-400">Cargando mesas…</p>}

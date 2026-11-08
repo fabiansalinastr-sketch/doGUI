@@ -25,7 +25,7 @@ export function MenuPage() {
 }
 
 /** Cocina: marcar platos agotados / disponibles de su estación. */
-function AvailabilityPanel() {
+export function AvailabilityPanel() {
   const { menu, error, setMenu } = useMenu();
   const action = useAction();
   const [stationId, setStationId] = useState<string | null>(null);
@@ -110,17 +110,6 @@ function AvailabilityPanel() {
         ))}
       </ul>
     </div>
-  );
-}
-
-export function CocinaPage() {
-  return (
-    <AppShell title="Cocina · Disponibilidad">
-      <AvailabilityPanel />
-      <p className="px-4 pb-6 text-center text-slate-500">
-        La pantalla de pedidos por estación llega en la etapa 6.
-      </p>
-    </AppShell>
   );
 }
 

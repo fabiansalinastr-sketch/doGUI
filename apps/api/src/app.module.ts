@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { validateEnv } from './config/env';
 import { DomainEventsModule } from './events/domain-events.service';
 import { HealthModule } from './health/health.module';
+import { KdsModule } from './kds/kds.controller';
 import { MenuModule } from './menu/menu.module';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -30,6 +31,7 @@ import { UsersModule } from './users/users.module';
     MenuModule,
     RestaurantModule,
     OrdersModule,
+    KdsModule,
   ],
 })
 export class AppModule {}

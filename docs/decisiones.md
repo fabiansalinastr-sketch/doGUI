@@ -163,3 +163,38 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   indicar algo distinto para una sola unidad.
 - **2026-11-08 · El seed crea 4 pedidos abiertos "ahora"** (mesas 2, 5, 7 y 9), con platos en
   todos los estados, para que mesero, cocina y caja tengan datos al entrar.
+
+## Etapa 6 — Pantalla de cocina (KDS) y avisos al mesero
+
+- **2026-11-08 · Una tarjeta del KDS es ronda × estación y se calcula al pedirla.** Se muestra
+  mientras tenga algo PENDIENTE o EN_PREPARACION; incluye también sus platos listos (con ✓) y
+  cancelados (tachados, con el motivo), para que cocina vea el contexto completo. Orden: de la
+  más antigua a la más nueva.
+- **2026-11-08 · "Listo" directo desde pendiente** está permitido (bebidas y platos rápidos no
+  pasan por "en preparación"); en ese caso se registran ambos tiempos. Las reglas de transición
+  viven en `@dogui/shared` (`canKdsTransition`) con tests.
+- **2026-11-08 · Cambios de estado "todo o nada" y condicionados al estado leído.** Si otra
+  pantalla de la misma estación se adelantó, se responde 409 y no cambia nada.
+- **2026-11-08 · Deshacer con ventana de 15 s validada en el servidor.** El cliente guarda los
+  cambios que recibió (`{itemId, from, to}`) y los devuelve; el servidor solo revierte si el ítem
+  sigue en el estado que dejó ese toque y dentro de la ventana. La pantalla ofrece el botón 12 s
+  para no fallar justo al final. Si se deshace un "listo", el mesero recibe
+  `waiter.readyUndone` y su aviso desaparece.
+- **2026-11-08 · El aviso de "listo" va solo al mesero que abrió el pedido** (sala
+  `waiter:{userId}`); el resto del personal ve el cambio por `order.updated`. La lista "Listos
+  para llevar" muestra todas las mesas o, con «Mis mesas», solo las propias.
+- **2026-11-08 · Sonido con Web Audio, sin archivos**: tonos distintos para pedido nuevo,
+  cancelación y plato listo. Los navegadores bloquean audio, vibración y notificaciones hasta
+  el primer toque, por eso hay botones «Activar sonido» (cocina) y «Activar avisos» (mesero).
+  La notificación del sistema solo se usa si la app está en segundo plano y hay permiso.
+- **2026-11-08 · La sala de estación se vuelve a unir en cada reconexión del socket** (si no, una
+  tablet que perdió el wifi un momento dejaría de recibir pedidos sin que nadie lo note). La
+  pantalla muestra «Reconectando…» mientras tanto y recarga al volver.
+- **2026-11-08 · Diseño del KDS para tablet horizontal a 1–2 m**: mesa en 30 px, cantidades y
+  platos en 24–30 px, notas en amarillo, botones de 56–64 px. Los botones van en una fila propia
+  bajo el nombre: al lado, partían los nombres palabra por palabra. Alerta: borde ámbar al 75 %
+  de los minutos configurados y tarjeta roja «ATRASADO» al superarlos. La estación elegida queda
+  guardada en el dispositivo.
+- **2026-11-08 · Eventos `item.en_preparacion`, `item.listo` e `item.entregado`** con
+  `waitSeconds` (espera antes de empezar), `prepSeconds` (preparación) y `waitingSeconds`
+  (tiempo listo sin entregar), para el panel del dueño y la futura capa de análisis.

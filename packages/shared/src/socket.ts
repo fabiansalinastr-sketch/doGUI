@@ -13,6 +13,12 @@ export const SocketEvents = {
   KDS_TICKET_NEW: 'kds.ticketNew',
   /** A una estación: se canceló un ítem que tenía en pantalla. */
   KDS_ITEM_CANCELLED: 'kds.itemCancelled',
+  /** A una estación: cambió el estado de ítems (otra pantalla de la misma estación o deshacer). */
+  KDS_ITEMS_UPDATED: 'kds.itemsUpdated',
+  /** Al mesero que tomó el pedido: hay platos listos para llevar. */
+  WAITER_ITEM_READY: 'waiter.itemReady',
+  /** Al mesero: cocina deshizo un "listo" (el aviso anterior ya no vale). */
+  WAITER_READY_UNDONE: 'waiter.readyUndone',
   /** El servidor rechazó la conexión (token inválido o vencido). */
   AUTH_ERROR: 'auth.error',
 } as const;

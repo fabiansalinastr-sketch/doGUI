@@ -86,6 +86,14 @@ export function TablePage() {
     }
   }
 
+  async function deliver(itemIds: string[]) {
+    if (itemIds.length === 0) return;
+    const ok = await action.run(() =>
+      apiFetch('/order-items/deliver', { method: 'POST', body: { itemIds } }),
+    );
+    if (ok) await reload();
+  }
+
   async function requestBill() {
     if (!order) return;
     const updated = await action.run(() =>
@@ -201,9 +209,21 @@ export function TablePage() {
             {order.guests ? ` · ${order.guests} personas` : ''}
           </p>
           {readyCount > 0 && (
-            <p className="w-full font-bold text-emerald-400">
-              {readyCount} plato(s) listo(s) para llevar a la mesa
-            </p>
+            <div className="flex w-full items-center gap-3 rounded-xl bg-emerald-950/60 p-2 ring-1 ring-emerald-500">
+              <p className="flex-1 font-bold text-emerald-300">
+                {readyCount} plato(s) listo(s) para llevar a la mesa
+              </p>
+              <button
+                type="button"
+                className="btn bg-emerald-600 text-base text-white hover:bg-emerald-700"
+                disabled={action.busy}
+                onClick={() =>
+                  void deliver(active.filter((i) => i.status === 'LISTO').map((i) => i.id))
+                }
+              >
+                Entregar todos
+              </button>
+            </div>
           )}
         </div>
 
@@ -242,6 +262,16 @@ export function TablePage() {
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <ItemStatusBadge status={i.status} />
+                      {i.status === 'LISTO' && (
+                        <button
+                          type="button"
+                          disabled={action.busy}
+                          onClick={() => void deliver([i.id])}
+                          className="btn min-h-touch bg-emerald-600 px-3 text-base text-white hover:bg-emerald-700"
+                        >
+                          Entregado
+                        </button>
+                      )}
                       {canCancel(i) && (
                         <button
                           type="button"

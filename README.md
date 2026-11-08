@@ -3,7 +3,7 @@
 Sistema de gestión para restaurantes en Ecuador: pedidos desde el celular del mesero, pantallas de
 cocina por estación en tiempo real, caja y panel del dueño.
 
-> Estado: **Etapa 5 — pedidos y división por estación**. Las etapas siguientes se documentan aquí a medida
+> Estado: **Etapa 6 — pantalla de cocina y avisos al mesero**. Las etapas siguientes se documentan aquí a medida
 > que se completan.
 
 ## Requisitos
@@ -178,6 +178,37 @@ Entra con un PIN de mesero (`1111` o `2222`) o como dueño y abre **Mesas** (`/m
 
 El dueño puede usar todas las rutas. Eventos nuevos: `order.updated` (a todo el restaurante),
 `kds.ticketNew` y `kds.itemCancelled` (solo a la estación). Comando del cliente: `station.join`.
+
+## Pantalla de cocina y avisos (etapa 6)
+
+**Cocina** (tablet en horizontal): entra con el PIN `3333` (o `4444`) y elige la estación
+(**Cocina** o **Parrilla**); la elección queda guardada en esa tablet.
+
+- Tarjetas por pedido y ronda, de la más antigua a la más nueva, con mesa, mesero, notas en
+  amarillo y el tiempo transcurrido. Borde **ámbar** al acercarse a la alerta y tarjeta **roja
+  «ATRASADO»** al superar los minutos configurados (Ajustes → alerta en cocina; 15 por defecto).
+- **Preparar** / **Listo** por plato y **✓ Todo listo** por tarjeta. Tras cada toque aparece
+  **Deshacer** durante unos segundos.
+- Sonido al llegar un pedido nuevo y al cancelarse un plato (pulsa **Activar sonido** la primera
+  vez). **Pantalla completa** para la tablet. La pestaña **Disponibilidad** marca platos agotados.
+
+**Mesero**: al marcar «Listo», el mesero que tomó el pedido recibe un aviso en pantalla con sonido
+y vibración (pulsa **Activar avisos** una vez). En **Mesas** aparece «Listos para llevar» con el
+botón **Entregado**; en la mesa, cada plato listo tiene su botón **Entregado**.
+
+**Probarlo:** abre cocina en una ventana de incógnito (o en la tablet) y el mesero en otra; envía
+un pedido desde el mesero, márcalo listo en cocina y mira llegar el aviso.
+
+| Método y ruta                       | Quién  |
+| ----------------------------------- | ------ |
+| `GET /api/kds/stations/:id/tickets` | cocina |
+| `POST /api/kds/items/status`        | cocina |
+| `POST /api/kds/items/undo`          | cocina |
+| `GET /api/ready-items`              | mesero |
+| `POST /api/order-items/deliver`     | mesero |
+
+Eventos nuevos: `kds.itemsUpdated` (a la estación), `waiter.itemReady` y `waiter.readyUndone`
+(solo al mesero del pedido).
 
 ## Modelo de datos
 

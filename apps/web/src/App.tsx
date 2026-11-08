@@ -7,7 +7,9 @@ import { AdminTablesPage } from './pages/admin/AdminTablesPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AuthProvider } from './auth/AuthProvider';
 import { HomeRedirect, RequireAuth } from './auth/RequireAuth';
+import { useAuth } from './auth/useAuth';
 import { ConnectionBanner } from './components/ConnectionBanner';
+import { ReadyNotifier } from './components/ReadyNotifier';
 import { LoginPage } from './pages/LoginPage';
 import { NoEncontradoPage } from './pages/NoEncontradoPage';
 import { PanelPage } from './pages/PanelPage';
@@ -15,7 +17,8 @@ import { PinPage } from './pages/PinPage';
 import { OrderComposerPage } from './pages/mesero/OrderComposerPage';
 import { TablePage } from './pages/mesero/TablePage';
 import { TablesPage } from './pages/mesero/TablesPage';
-import { CajaPage, CocinaPage, MenuPage } from './pages/RolePages';
+import { KdsPage } from './pages/cocina/KdsPage';
+import { CajaPage, MenuPage } from './pages/RolePages';
 import { VincularPage } from './pages/VincularPage';
 
 export function App() {
@@ -23,6 +26,7 @@ export function App() {
     <AuthProvider>
       <div className="flex min-h-screen flex-col">
         <ConnectionBanner />
+        <WaiterAlerts />
         <Routes>
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/login" element={<LoginPage />} />
@@ -94,7 +98,7 @@ export function App() {
             path="/cocina"
             element={
               <RequireAuth roles={['COCINA']}>
-                <CocinaPage />
+                <KdsPage />
               </RequireAuth>
             }
           />
@@ -111,4 +115,11 @@ export function App() {
       </div>
     </AuthProvider>
   );
+}
+
+/** Avisos de "plato listo" para meseros (y el dueño), en cualquier pantalla. */
+function WaiterAlerts() {
+  const { me } = useAuth();
+  const role = me?.user.role;
+  return role === 'MESERO' || role === 'DUENO' ? <ReadyNotifier /> : null;
 }
