@@ -14,6 +14,7 @@ import { LoginPage } from './pages/LoginPage';
 import { NoEncontradoPage } from './pages/NoEncontradoPage';
 import { PanelPage } from './pages/PanelPage';
 import { PinPage } from './pages/PinPage';
+import { PlatformLoginPage, PlatformPage } from './pages/plataforma/PlatformPages';
 import { OrderComposerPage } from './pages/mesero/OrderComposerPage';
 import { PendingPage } from './pages/mesero/PendingPage';
 import { TablePage } from './pages/mesero/TablePage';
@@ -36,6 +37,9 @@ export function App() {
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/pin" element={<PinPage />} />
+          {/* Administración de doGui: sesión aparte, no depende de un restaurante. */}
+          <Route path="/plataforma/login" element={<PlatformLoginPage />} />
+          <Route path="/plataforma" element={<PlatformPage />} />
           <Route
             path="/vincular"
             element={

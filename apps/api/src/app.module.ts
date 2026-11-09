@@ -10,6 +10,7 @@ import { MenuModule } from './menu/menu.module';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RealtimeModule } from './realtime/realtime.module';
+import { PlatformModule } from './platform/platform.controller';
 import { ReportsModule } from './reports/reports.controller';
 import { RestaurantModule } from './restaurant/restaurant.module';
 import { TenancyModule } from './tenancy/tenancy.module';
@@ -36,6 +37,7 @@ import { UsersModule } from './users/users.module';
     KdsModule,
     CashModule,
     ReportsModule,
+    PlatformModule,
   ],
 })
 export class AppModule {}

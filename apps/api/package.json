@@ -20,7 +20,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest",
     "test:e2e": "jest --config test/jest-e2e.config.js --runInBand",
-    "restaurante:crear": "dotenv -e ../../.env -- tsx src/admin/crear-restaurante.ts"
+    "restaurante:crear": "dotenv -e ../../.env -- tsx src/admin/crear-restaurante.ts",
+    "plataforma:admin": "dotenv -e ../../.env -- tsx src/admin/crear-admin.ts"
   },
   "dependencies": {
     "@dogui/shared": "workspace:*",

@@ -1,0 +1,97 @@
+import { type Role } from './enums';
+
+/**
+ * Plataforma doGui: el administrador que vende el sistema ve y gestiona todos los restaurantes.
+ * Es una cuenta aparte (no pertenece a ningún restaurante) con su propio inicio de sesión.
+ */
+
+export interface PlatformLoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface PlatformAdminDto {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface PlatformLoginResponse {
+  accessToken: string;
+  /** Segundos de validez del token. */
+  expiresIn: number;
+  admin: PlatformAdminDto;
+}
+
+export interface PlatformOwnerDto {
+  id: string;
+  name: string;
+  email: string | null;
+  /** Solo si tiene PIN: el PIN está cifrado y no se puede ver. */
+  hasPin: boolean;
+  active: boolean;
+  lastLoginAt: string | null;
+}
+
+export interface PlatformRestaurantDto {
+  id: string;
+  name: string;
+  slug: string;
+  ruc: string | null;
+  createdAt: string;
+  suspendedAt: string | null;
+  suspendedReason: string | null;
+  /** Usuarios activos por rol. */
+  users: Record<Role, number>;
+  inactiveUsers: number;
+  owners: PlatformOwnerDto[];
+  /** Dispositivos vinculados (sin desvincular). */
+  devices: number;
+  activity: {
+    /** Ventas cobradas en el mes actual (hora de Ecuador). */
+    salesMonthCents: number;
+    ordersMonth: number;
+    /** Último movimiento: pedido, ingreso o uso de un dispositivo. */
+    lastActivityAt: string | null;
+  };
+}
+
+export interface PlatformOverviewDto {
+  /** Mes de la actividad, YYYY-MM. */
+  month: string;
+  totals: {
+    restaurants: number;
+    active: number;
+    suspended: number;
+    users: number;
+    owners: number;
+    ownersWithPin: number;
+    salesMonthCents: number;
+  };
+  restaurants: PlatformRestaurantDto[];
+}
+
+export interface PlatformCreateRestaurantRequest {
+  name: string;
+  legalName?: string;
+  ruc?: string;
+  address?: string;
+  phone?: string;
+  ownerName: string;
+  ownerEmail: string;
+  /** Si no se da, se genera una contraseña temporal. */
+  ownerPassword?: string;
+  ownerPin?: string;
+}
+
+export interface PlatformCreateRestaurantResponse {
+  restaurantId: string;
+  slug: string;
+  ownerEmail: string;
+  /** Se muestra una sola vez: entrégala al dueño. */
+  generatedPassword: string | null;
+}
+
+export interface PlatformSuspendRequest {
+  reason: string;
+}

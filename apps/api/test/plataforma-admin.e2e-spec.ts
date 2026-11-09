@@ -1,0 +1,151 @@
+import { randomUUID } from 'node:crypto';
+import { type INestApplication } from '@nestjs/common';
+import {
+  type LoginResponse,
+  type PlatformCreateRestaurantResponse,
+  type PlatformLoginResponse,
+  type PlatformOverviewDto,
+} from '@dogui/shared';
+import { PrismaClient } from '@prisma/client';
+import request from 'supertest';
+import { upsertPlatformAdmin } from '../src/admin/crear-admin';
+import {
+  bootApp,
+  createTestRestaurant,
+  deleteRestaurants,
+  linkDevice,
+  loginOwner,
+  loginPin,
+  type TestRestaurant,
+} from './helpers';
+
+/** Panel del administrador de doGui: ve todos los restaurantes, los crea y los suspende. */
+describe('Plataforma doGui (e2e)', () => {
+  const prisma = new PrismaClient();
+  let app: INestApplication;
+  let r: TestRestaurant;
+  const created: string[] = [];
+  const email = `admin-${randomUUID().slice(0, 8)}@dogui.test`;
+  const password = 'ClaveAdmin-2026';
+  let token: string;
+  const http = () => request(app.getHttpServer());
+  const asAdmin = () => ({ Authorization: `Bearer ${token}` });
+
+  beforeAll(async () => {
+    app = await bootApp();
+    r = await createTestRestaurant(prisma, 'plataforma-admin');
+    await upsertPlatformAdmin(prisma, { name: 'Admin doGui', email, password });
+  });
+
+  afterAll(async () => {
+    await prisma.platformAdmin.deleteMany({ where: { email } });
+    await deleteRestaurants(prisma, [r.id, ...created]);
+    await prisma.$disconnect();
+    await app.close();
+  });
+
+  it('el administrador entra con su correo; con otra clave no', async () => {
+    await http().post('/api/plataforma/login').send({ email, password: 'otra-clave' }).expect(401);
+    const res = (await http().post('/api/plataforma/login').send({ email, password }).expect(200))
+      .body as PlatformLoginResponse;
+    expect(res.admin).toMatchObject({ name: 'Admin doGui', email });
+    token = res.accessToken;
+    await http().get('/api/plataforma/me').set(asAdmin()).expect(200);
+  });
+
+  it('las sesiones no se mezclan: restaurante ≠ plataforma', async () => {
+    const owner = (await loginOwner(app, r)).accessToken;
+    // Un dueño no entra a la plataforma…
+    await http().get('/api/plataforma/resumen').set('Authorization', `Bearer ${owner}`).expect(401);
+    // …y el token de plataforma no sirve en las rutas de un restaurante.
+    await http().get('/api/menu').set(asAdmin()).expect(401);
+    await http().get('/api/plataforma/resumen').expect(401);
+  });
+
+  it('el resumen muestra restaurantes, usuarios y si los dueños tienen PIN (nunca el PIN)', async () => {
+    const res = await http().get('/api/plataforma/resumen').set(asAdmin()).expect(200);
+    const body = res.body as PlatformOverviewDto;
+    const mine = body.restaurants.find((x) => x.id === r.id)!;
+    expect(mine.users).toEqual({ DUENO: 1, MESERO: 1, COCINA: 1, CAJERO: 1 });
+    expect(mine.owners).toEqual([
+      expect.objectContaining({ email: r.owner.email, hasPin: true, active: true }),
+    ]);
+    expect(mine.suspendedAt).toBeNull();
+    expect(body.totals.restaurants).toBeGreaterThanOrEqual(1);
+    // Ningún hash ni PIN sale de la API.
+    expect(res.text).not.toMatch(/pinHash|passwordHash|pinLookup|\$2[aby]\$/);
+    expect(res.text).not.toContain(r.owner.pin);
+  });
+
+  it('crea un restaurante nuevo con su dueño', async () => {
+    const ownerEmail = `nuevo-${randomUUID().slice(0, 8)}@dogui.test`;
+    const res = (
+      await http()
+        .post('/api/plataforma/restaurantes')
+        .set(asAdmin())
+        .send({ name: 'Nuevo Local', ownerName: 'Luis Vera', ownerEmail, ownerPin: '2468' })
+        .expect(201)
+    ).body as PlatformCreateRestaurantResponse;
+    created.push(res.restaurantId);
+    expect(res.generatedPassword).toMatch(/^.{12}$/);
+    await http()
+      .post('/api/auth/login')
+      .send({ email: ownerEmail, password: res.generatedPassword })
+      .expect(200);
+
+    await http()
+      .post('/api/plataforma/restaurantes')
+      .set(asAdmin())
+      .send({ name: 'Otro', ownerName: 'Xavier Mora', ownerEmail })
+      .expect(409);
+    await http()
+      .post('/api/plataforma/restaurantes')
+      .set(asAdmin())
+      .send({ name: 'Otro', ruc: '0991234579001', ownerName: 'Xavier Mora', ownerEmail: 'z@dogui.test' })
+      .expect(400);
+  });
+
+  it('suspender bloquea el ingreso, el PIN y la renovación; reactivar lo devuelve', async () => {
+    const session = await loginOwner(app, r);
+    const { deviceToken } = await linkDevice(app, session.accessToken);
+
+    await http()
+      .post(`/api/plataforma/restaurantes/${r.id}/suspender`)
+      .set(asAdmin())
+      .send({ reason: 'Falta de pago' })
+      .expect(204);
+
+    const blocked = await http()
+      .post('/api/auth/login')
+      .send({ email: r.owner.email, password: r.owner.password })
+      .expect(403);
+    expect((blocked.body as { message: string }).message).toMatch(/suspendido/);
+    await loginPin(app, deviceToken, r.waiter.pin).expect(403);
+    // La sesión abierta ya no se puede renovar.
+    await http()
+      .post('/api/auth/refresh')
+      .send({ refreshToken: session.refreshToken })
+      .expect((res) => expect([401, 403]).toContain(res.status));
+
+    const overview = (await http().get('/api/plataforma/resumen').set(asAdmin()).expect(200))
+      .body as PlatformOverviewDto;
+    expect(overview.restaurants.find((x) => x.id === r.id)).toMatchObject({
+      suspendedReason: 'Falta de pago',
+    });
+
+    // Queda registrado en el historial del restaurante.
+    const ev = await prisma.domainEvent.findFirst({
+      where: { restaurantId: r.id, type: 'plataforma.restaurante_suspendido' },
+    });
+    expect(ev?.payload).toMatchObject({ reason: 'Falta de pago', adminEmail: email });
+
+    await http().post(`/api/plataforma/restaurantes/${r.id}/reactivar`).set(asAdmin()).expect(204);
+    const back = (
+      await http()
+        .post('/api/auth/login')
+        .send({ email: r.owner.email, password: r.owner.password })
+        .expect(200)
+    ).body as LoginResponse;
+    expect(back.user.role).toBe('DUENO');
+  });
+});

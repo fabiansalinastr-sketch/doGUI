@@ -5,6 +5,7 @@ import { JwtService } from '@nestjs/jwt';
 import { type AuthTokens, type AuthUser } from '@dogui/shared';
 import { type Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertNotSuspended } from './suspension';
 import { type JwtPayload } from './auth.types';
 
 export type SessionKind = 'pin' | 'password';
@@ -67,7 +68,10 @@ export class TokensService {
     const invalid = () => new UnauthorizedException('Tu sesión terminó. Vuelve a iniciar sesión.');
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: sha256(refreshToken) },
-      include: { user: true, device: true },
+      include: {
+        user: { include: { restaurant: { select: { suspendedAt: true } } } },
+        device: true,
+      },
     });
     if (!stored) throw invalid();
 
@@ -81,6 +85,7 @@ export class TokensService {
     if (stored.device?.revokedAt) {
       throw new UnauthorizedException('Este dispositivo fue desvinculado.');
     }
+    assertNotSuspended(stored.user.restaurant);
 
     // Marca el token como usado; si otra petición se adelantó, count = 0.
     const { count } = await this.prisma.refreshToken.updateMany({

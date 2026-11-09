@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { assertNotSuspended } from './suspension';
 import {
   type AuthUser,
   type LinkDeviceResponse,
@@ -40,11 +41,15 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string): Promise<LoginResponse> {
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      include: { restaurant: { select: { suspendedAt: true } } },
+    });
     const ok = await verifySecret(password, user?.passwordHash ?? (await this.dummyHash));
     if (!user || !user.passwordHash || !ok || !user.active) {
       throw new UnauthorizedException('Correo o contraseña incorrectos.');
     }
+    assertNotSuspended(user.restaurant);
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     const authUser = toAuthUser(user, null);
     return { ...(await this.tokens.issue(authUser, 'password')), user: authUser };
@@ -71,12 +76,14 @@ export class AuthService {
   async pinLogin(deviceToken: string, pin: string): Promise<LoginResponse> {
     const device = await this.prisma.device.findUnique({
       where: { tokenHash: sha256(deviceToken) },
+      include: { restaurant: { select: { suspendedAt: true } } },
     });
     if (!device || device.revokedAt) {
       throw new UnauthorizedException(
         'Este dispositivo no está vinculado. Pide al dueño que lo vincule.',
       );
     }
+    assertNotSuspended(device.restaurant);
 
     const now = new Date();
     if (device.pinLockedUntil && device.pinLockedUntil > now) {
@@ -136,6 +143,7 @@ export class AuthService {
       include: { restaurant: true },
     });
     if (!user) throw new UnauthorizedException('Tu usuario ya no está activo.');
+    assertNotSuspended(user.restaurant);
     const r = user.restaurant;
     return {
       user: toAuthUser(user, auth.deviceId),

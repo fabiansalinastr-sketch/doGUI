@@ -102,6 +102,13 @@ export function scopeArgs(
     return a;
   }
 
+  // Las cuentas de la plataforma nunca se leen desde el contexto de un restaurante.
+  if (model === 'PlatformAdmin') {
+    throw new TenantViolationError(
+      'Los datos de la plataforma no son accesibles desde un restaurante',
+    );
+  }
+
   if (!TENANT_MODELS.has(model)) return a;
 
   if (WHERE_OPERATIONS.has(operation)) {

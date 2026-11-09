@@ -383,3 +383,25 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **2026-11-09 · Idempotencia:** el `clientId` de cada parte se deriva del del plato y la estación
   (hash estable), así un reenvío sin conexión no duplica partes.
 - **2026-11-09 · Una estación usada como adicional no se puede desactivar** (igual que la principal).
+
+## Plataforma doGui (administrador del sistema)
+
+- **2026-11-09 · Cuenta de plataforma separada de los restaurantes** (`platform_admins`): no
+  tiene restaurante ni rol, entra en `/plataforma` y se crea por comando en el servidor
+  (`plataforma:admin`), nunca desde la web.
+- **2026-11-09 · Sesiones que no se mezclan.** El token de plataforma se firma con un secreto
+  derivado (HMAC de `JWT_ACCESS_SECRET`) y audiencia propia: un token de restaurante no sirve en
+  la plataforma ni al revés (test e2e). Dura 8 horas y vive solo en la pestaña (sessionStorage).
+- **2026-11-09 · Única parte que consulta varios restaurantes a la vez**, por eso usa el cliente
+  Prisma sin filtro y vive detrás de su propio guard. El cliente filtrado por restaurante, en
+  cambio, se niega a tocar `PlatformAdmin` (test).
+- **2026-11-09 · Los PIN no se muestran: solo si existen.** Se guardan con hash (bcrypt + HMAC
+  para buscarlos), que no se puede revertir. Decisión del dueño de doGui: solo ver, sin
+  restablecer desde el panel. Un test verifica que la API no devuelve hashes ni PIN.
+- **2026-11-09 · Suspensión sin borrar datos.** Bloquea el ingreso con correo y con PIN, la
+  renovación de sesión y la carga de la app; revoca los refresh tokens y cierra los sockets del
+  restaurante. Un token de acceso ya emitido sigue valiendo hasta que vence (máximo 15 min),
+  para no consultar la base en cada petición. Queda en el historial del restaurante
+  (`DomainEvent`) con el correo del administrador y el motivo.
+- **2026-11-09 · Actividad por restaurante:** ventas y pedidos cobrados del mes (hora de Ecuador)
+  y último uso (último pedido, ingreso o uso de un dispositivo).

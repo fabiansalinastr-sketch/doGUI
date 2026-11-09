@@ -71,6 +71,22 @@ enum CustomerIdType {
   CONSUMIDOR_FINAL
 }
 
+// ─────────────────────────── Plataforma ───────────────────────────
+
+/// Administrador de doGui (quien vende el sistema). NO pertenece a ningún restaurante: entra en
+/// /plataforma con su correo y contraseña y ve el resumen de todos los restaurantes.
+model PlatformAdmin {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  email        String    @unique
+  passwordHash String
+  lastLoginAt  DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@map("platform_admins")
+}
+
 // ─────────────────────────── Restaurante y acceso ───────────────────────────
 
 model Restaurant {
@@ -82,6 +98,11 @@ model Restaurant {
   address   String?
   phone     String?
   timezone  String  @default("America/Guayaquil")
+
+  /// Suspendido por la plataforma (p. ej. falta de pago): nadie del restaurante puede entrar,
+  /// pero sus datos se conservan. null = activo.
+  suspendedAt     DateTime? @db.Timestamptz(3)
+  suspendedReason String?
 
   // Configuración
   ivaRateBp                 Int     @default(1500)

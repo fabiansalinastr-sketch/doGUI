@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Rooms, type SocketEvent } from '@dogui/shared';
+import { Rooms, type SocketEvent, SocketEvents } from '@dogui/shared';
 import { requireRestaurantId } from '../tenancy/tenant-context';
 import { RealtimeGateway } from './realtime.gateway';
 
@@ -10,6 +10,16 @@ import { RealtimeGateway } from './realtime.gateway';
 @Injectable()
 export class RealtimeService {
   constructor(private readonly gateway: RealtimeGateway) {}
+
+  /**
+   * Plataforma: cierra las conexiones en vivo de un restaurante suspendido (con aviso). Es el
+   * único método que recibe el restaurante explícito, porque lo usa el administrador de doGui.
+   */
+  disconnectRestaurant(restaurantId: string, message: string): void {
+    const room = this.gateway.server?.in(Rooms.restaurant(restaurantId));
+    room?.emit(SocketEvents.AUTH_ERROR, { message });
+    room?.disconnectSockets(true);
+  }
 
   /** Todo el personal conectado del restaurante actual. */
   toRestaurant(event: SocketEvent, payload: object = {}): void {

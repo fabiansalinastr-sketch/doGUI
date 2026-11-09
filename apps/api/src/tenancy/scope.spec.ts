@@ -130,3 +130,9 @@ describe('scopeArgs — aislamiento entre restaurantes', () => {
     );
   });
 });
+
+describe('modelos de la plataforma', () => {
+  it('un restaurante no puede leer las cuentas de administrador de doGui', () => {
+    expect(() => scopeArgs('PlatformAdmin', 'findMany', {}, A)).toThrow(TenantViolationError);
+  });
+});

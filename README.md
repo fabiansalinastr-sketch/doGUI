@@ -335,6 +335,31 @@ Opciones: `--nombre`, `--razon-social`, `--ruc`, `--direccion`, `--telefono`, `-
 El seed **solo** reemplaza el restaurante de ejemplo (identificador `el-fogon`): los restaurantes
 creados con este comando se conservan.
 
+## Plataforma doGui (administrador del sistema)
+
+Para quien vende doGui: una cuenta aparte, que no pertenece a ningún restaurante, con su propio
+ingreso en `/plataforma` (por ejemplo `https://localhost/plataforma`).
+
+Crear o restablecer la cuenta (en el servidor):
+
+```powershell
+pnpm docker:plataforma:admin      # pregunta nombre y correo; muestra una contraseña temporal
+pnpm plataforma:admin -- --nombre "Tu nombre" --correo tu@correo.com --clave "nueva-clave-segura"
+```
+
+En el panel ves:
+
+- Totales: restaurantes (activos y suspendidos), usuarios activos, dueños (con o sin PIN) y
+  ventas del mes de todos los restaurantes.
+- Por restaurante: RUC, fecha de alta, usuarios activos por rol, dispositivos vinculados, sus
+  dueños (correo, **si tienen PIN** y último ingreso), ventas y pedidos del mes, y último uso.
+- **Nuevo restaurante:** lo crea con su dueño y muestra una contraseña temporal una sola vez.
+- **Suspender / Reactivar:** un restaurante suspendido no puede entrar (correo, PIN ni sesiones
+  abiertas, que se cierran a más tardar en 15 minutos); sus datos se conservan.
+
+Los PIN y contraseñas se guardan cifrados (hash): **nadie puede verlos**, ni siquiera el
+administrador. Solo se muestra si el dueño tiene PIN.
+
 ## Modelo de datos
 
 Esquema en [apps/api/prisma/schema.prisma](apps/api/prisma/schema.prisma). Dinero en centavos

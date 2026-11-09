@@ -1,0 +1,668 @@
+import {
+  formatCents,
+  type PlatformCreateRestaurantRequest,
+  type PlatformCreateRestaurantResponse,
+  type PlatformOverviewDto,
+  type PlatformRestaurantDto,
+  ROLE_LABELS,
+  type Role,
+  TIMEZONE,
+} from '@dogui/shared';
+import { Ban, Check, Copy, KeyRound, LogOut, Monitor, Plus, RotateCcw, Search } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { LogoMark, Wordmark } from '@/components/Brand';
+import { StatTile } from '@/components/charts';
+import { ErrorText, Field, Modal, TextArea, TextInput } from '@/components/ui';
+import { errorMessage, useAction } from '@/hooks/useApi';
+import { ApiError } from '@/lib/api';
+import { normalize } from '@/lib/text';
+import {
+  clearPlatformSession,
+  platformFetch,
+  platformLogin,
+  readPlatformSession,
+} from './platformApi';
+
+const ROLES: Role[] = ['DUENO', 'MESERO', 'COCINA', 'CAJERO'];
+
+function when(iso: string | null): string {
+  if (!iso) return 'nunca';
+  return new Intl.DateTimeFormat('es-EC', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: TIMEZONE,
+  }).format(new Date(iso));
+}
+
+function day(iso: string): string {
+  return new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeZone: TIMEZONE }).format(
+    new Date(iso),
+  );
+}
+
+// ─────────────────────────── Ingreso ───────────────────────────
+
+export function PlatformLoginPage() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const action = useAction();
+
+  if (readPlatformSession()) return <Navigate to="/plataforma" replace />;
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const ok = await action.run(() => platformLogin(email.trim().toLowerCase(), password));
+    if (ok) navigate('/plataforma', { replace: true });
+  }
+
+  return (
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 px-4 py-10">
+      <header className="flex flex-col items-center gap-6 text-center">
+        <Wordmark />
+        <h1 className="text-xl font-semibold text-slate-300">Administración de la plataforma</h1>
+      </header>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+        <Field label="Correo">
+          {(id) => (
+            <TextInput
+              id={id}
+              type="email"
+              inputMode="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Contraseña">
+          {(id) => (
+            <TextInput
+              id={id}
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
+        </Field>
+        <p className="min-h-[1.5rem] font-semibold text-red-400" role="alert">
+          {action.error}
+        </p>
+        <button type="submit" className="btn-primary" disabled={action.busy || !email || !password}>
+          {action.busy ? 'Ingresando…' : 'Ingresar'}
+        </button>
+      </form>
+      <p className="text-center text-sm text-slate-500">
+        Esta cuenta es solo para quien administra doGui. Los restaurantes entran por la pantalla de
+        inicio normal.
+      </p>
+    </main>
+  );
+}
+
+// ─────────────────────────── Panel ───────────────────────────
+
+export function PlatformPage() {
+  const navigate = useNavigate();
+  const session = readPlatformSession();
+  const [data, setData] = useState<PlatformOverviewDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [suspending, setSuspending] = useState<PlatformRestaurantDto | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await platformFetch<PlatformOverviewDto>('/resumen'));
+      setError(null);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401)
+        navigate('/plataforma/login', { replace: true });
+      else setError(errorMessage(e));
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const shown = useMemo(() => {
+    const q = normalize(query.trim());
+    if (!data) return [];
+    if (!q) return data.restaurants;
+    return data.restaurants.filter((r) =>
+      normalize(
+        [r.name, r.slug, r.ruc ?? '', ...r.owners.flatMap((o) => [o.name, o.email ?? ''])].join(
+          ' ',
+        ),
+      ).includes(q),
+    );
+  }, [data, query]);
+
+  if (!session) return <Navigate to="/plataforma/login" replace />;
+
+  function logout() {
+    clearPlatformSession();
+    navigate('/plataforma/login', { replace: true });
+  }
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-slate-800 bg-slate-950/95 px-4 py-2 backdrop-blur">
+        <LogoMark className="h-9 w-9" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-bold leading-tight">Plataforma doGui</h1>
+          <p className="truncate text-sm leading-tight text-slate-400">{session.admin.name}</p>
+        </div>
+        <button type="button" onClick={logout} className="btn-secondary px-4 text-base">
+          <LogOut className="h-5 w-5" aria-hidden />
+          Salir
+        </button>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5">
+        <ErrorText>{error}</ErrorText>
+        {!data ? (
+          <p className="text-slate-400">{error ? '' : 'Cargando…'}</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatTile label="Restaurantes" value={data.totals.restaurants}>
+                <p className="text-sm text-slate-400">
+                  {data.totals.active} activos
+                  {data.totals.suspended > 0 && ` · ${data.totals.suspended} suspendidos`}
+                </p>
+              </StatTile>
+              <StatTile label="Usuarios activos" value={data.totals.users}>
+                <p className="text-sm text-slate-400">en todos los restaurantes</p>
+              </StatTile>
+              <StatTile label="Dueños" value={data.totals.owners}>
+                <p className="text-sm text-slate-400">
+                  {data.totals.ownersWithPin} con PIN ·{' '}
+                  {data.totals.owners - data.totals.ownersWithPin} sin PIN
+                </p>
+              </StatTile>
+              <StatTile label="Ventas del mes" value={formatCents(data.totals.salesMonthCents)}>
+                <p className="text-sm text-slate-400">todos los restaurantes · {data.month}</p>
+              </StatTile>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="mr-auto text-xl font-bold">Restaurantes</h2>
+              <label className="relative min-w-[16rem] flex-1 sm:flex-none">
+                <span className="sr-only">Buscar restaurante, dueño o correo</span>
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500"
+                  aria-hidden
+                />
+                <TextInput
+                  value={query}
+                  placeholder="Buscar restaurante, dueño o correo…"
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="pl-10"
+                />
+              </label>
+              <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+                <Plus className="h-5 w-5" aria-hidden />
+                Nuevo restaurante
+              </button>
+            </div>
+
+            {shown.length === 0 ? (
+              <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">
+                {query
+                  ? 'Ningún restaurante coincide con la búsqueda.'
+                  : 'Aún no hay restaurantes.'}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {shown.map((r) => (
+                  <RestaurantCard
+                    key={r.id}
+                    r={r}
+                    onSuspend={() => setSuspending(r)}
+                    onReactivated={load}
+                  />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </main>
+
+      <CreateRestaurantModal open={creating} onClose={() => setCreating(false)} onCreated={load} />
+      <SuspendModal
+        restaurant={suspending}
+        onClose={() => setSuspending(null)}
+        onDone={async () => {
+          setSuspending(null);
+          await load();
+        }}
+      />
+    </div>
+  );
+}
+
+function RestaurantCard({
+  r,
+  onSuspend,
+  onReactivated,
+}: {
+  r: PlatformRestaurantDto;
+  onSuspend(): void;
+  onReactivated(): Promise<void>;
+}) {
+  const action = useAction();
+  const suspended = r.suspendedAt !== null;
+  const totalUsers = ROLES.reduce((s, role) => s + r.users[role], 0);
+
+  async function reactivate() {
+    if (!window.confirm(`¿Reactivar «${r.name}»? Su personal podrá volver a entrar.`)) return;
+    const ok = await action.run(() =>
+      // La API responde 204 (sin cuerpo): se devuelve true para distinguirlo de un error.
+      platformFetch(`/restaurantes/${r.id}/reactivar`, { method: 'POST' }).then(() => true),
+    );
+    if (ok) await onReactivated();
+  }
+
+  return (
+    <li
+      className={`flex flex-col gap-4 rounded-2xl bg-slate-900 p-4 ${suspended ? 'ring-1 ring-red-500/40' : ''}`}
+    >
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-bold">{r.name}</p>
+          <p className="text-sm text-slate-400">
+            {r.slug}
+            {r.ruc && ` · RUC ${r.ruc}`} · desde {day(r.createdAt)}
+          </p>
+        </div>
+        {suspended ? (
+          <span className="rounded-full bg-red-500/15 px-2.5 py-0.5 text-sm font-semibold text-[var(--viz-critical)]">
+            <Ban className="mr-1 inline h-4 w-4 align-[-0.15em]" aria-hidden />
+            Suspendido
+          </span>
+        ) : (
+          <span className="rounded-full bg-green-500/15 px-2.5 py-0.5 text-sm font-semibold text-[var(--viz-good)]">
+            <Check className="mr-1 inline h-4 w-4 align-[-0.15em]" aria-hidden />
+            Activo
+          </span>
+        )}
+      </div>
+
+      {suspended && (
+        <p className="text-sm text-red-200">
+          Suspendido el {when(r.suspendedAt)}
+          {r.suspendedReason && `: «${r.suspendedReason}»`}
+        </p>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto]">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-semibold text-slate-300">
+            Usuarios activos ({totalUsers})
+            {r.inactiveUsers > 0 && (
+              <span className="font-normal text-slate-500"> · {r.inactiveUsers} inactivos</span>
+            )}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {ROLES.map((role) => (
+              <span
+                key={role}
+                className="rounded-lg bg-slate-800 px-2 py-0.5 text-sm tabular-nums text-slate-200"
+              >
+                {ROLE_LABELS[role]}: {r.users[role]}
+              </span>
+            ))}
+          </div>
+          <p className="flex items-center gap-1.5 text-sm text-slate-400">
+            <Monitor className="h-4 w-4" aria-hidden />
+            {r.devices} dispositivo(s) vinculado(s)
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-semibold text-slate-300">Dueños</p>
+          <ul className="flex flex-col gap-1.5">
+            {r.owners.map((o) => (
+              <li key={o.id} className="text-sm">
+                <p className={`font-medium ${o.active ? '' : 'text-slate-500 line-through'}`}>
+                  {o.name}
+                </p>
+                <p className="text-slate-400">
+                  {o.email ?? 'sin correo'} ·{' '}
+                  <span className={o.hasPin ? 'text-slate-200' : 'text-amber-300'}>
+                    <KeyRound className="mr-0.5 inline h-3.5 w-3.5 align-[-0.1em]" aria-hidden />
+                    {o.hasPin ? 'Con PIN' : 'Sin PIN'}
+                  </span>{' '}
+                  · último ingreso: {when(o.lastLoginAt)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="flex flex-col gap-1 md:text-right">
+          <p className="text-sm font-semibold text-slate-300">Este mes</p>
+          <p className="text-xl font-bold tabular-nums">
+            {formatCents(r.activity.salesMonthCents)}
+          </p>
+          <p className="text-sm text-slate-400">{r.activity.ordersMonth} pedidos cobrados</p>
+          <p className="text-sm text-slate-400">Último uso: {when(r.activity.lastActivityAt)}</p>
+        </div>
+      </div>
+
+      <ErrorText>{action.error}</ErrorText>
+      <div className="flex justify-end">
+        {suspended ? (
+          <button
+            type="button"
+            className="btn-secondary px-4 text-base"
+            disabled={action.busy}
+            onClick={() => void reactivate()}
+          >
+            <RotateCcw className="h-5 w-5" aria-hidden />
+            Reactivar
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn px-4 text-base text-red-300 hover:bg-red-950"
+            onClick={onSuspend}
+          >
+            <Ban className="h-5 w-5" aria-hidden />
+            Suspender
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function SuspendModal({
+  restaurant,
+  onClose,
+  onDone,
+}: {
+  restaurant: PlatformRestaurantDto | null;
+  onClose(): void;
+  onDone(): Promise<void>;
+}) {
+  const [reason, setReason] = useState('');
+  const action = useAction();
+  useEffect(() => {
+    setReason('');
+    action.setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurant?.id]);
+
+  async function confirm() {
+    if (!restaurant) return;
+    const ok = await action.run(() =>
+      platformFetch(`/restaurantes/${restaurant.id}/suspender`, {
+        method: 'POST',
+        body: { reason: reason.trim() },
+      }).then(() => true),
+    );
+    if (ok) await onDone();
+  }
+
+  return (
+    <Modal
+      open={restaurant !== null}
+      title={`Suspender «${restaurant?.name ?? ''}»`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn-secondary flex-1" onClick={onClose}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn flex-1 bg-red-700 text-white hover:bg-red-800"
+            disabled={action.busy || reason.trim().length < 3}
+            onClick={() => void confirm()}
+          >
+            Suspender
+          </button>
+        </>
+      }
+    >
+      <p className="text-slate-300">
+        Nadie de este restaurante podrá entrar y sus pantallas abiertas se cerrarán. Sus datos se
+        conservan y puedes reactivarlo cuando quieras.
+      </p>
+      <Field label="Motivo" hint="Lo verás en el panel. Ej.: falta de pago de noviembre.">
+        {(id) => (
+          <TextArea
+            id={id}
+            value={reason}
+            maxLength={200}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        )}
+      </Field>
+      <ErrorText>{action.error}</ErrorText>
+    </Modal>
+  );
+}
+
+const EMPTY: PlatformCreateRestaurantRequest = {
+  name: '',
+  legalName: '',
+  ruc: '',
+  address: '',
+  phone: '',
+  ownerName: '',
+  ownerEmail: '',
+  ownerPin: '',
+};
+
+function CreateRestaurantModal({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose(): void;
+  onCreated(): Promise<void>;
+}) {
+  const [form, setForm] = useState(EMPTY);
+  const [result, setResult] = useState<PlatformCreateRestaurantResponse | null>(null);
+  const [copied, setCopied] = useState(false);
+  const action = useAction();
+
+  function close() {
+    setForm(EMPTY);
+    setResult(null);
+    setCopied(false);
+    action.setError(null);
+    onClose();
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const clean = (v?: string) => v?.trim() || undefined;
+    const res = await action.run(() =>
+      platformFetch<PlatformCreateRestaurantResponse>('/restaurantes', {
+        method: 'POST',
+        body: {
+          name: form.name.trim(),
+          legalName: clean(form.legalName),
+          ruc: clean(form.ruc),
+          address: clean(form.address),
+          phone: clean(form.phone),
+          ownerName: form.ownerName.trim(),
+          ownerEmail: form.ownerEmail.trim(),
+          ownerPin: clean(form.ownerPin),
+        },
+      }),
+    );
+    if (res) {
+      setResult(res);
+      await onCreated();
+    }
+  }
+
+  const set = (k: keyof PlatformCreateRestaurantRequest) => (v: string) =>
+    setForm({ ...form, [k]: v });
+
+  if (result) {
+    return (
+      <Modal
+        open={open}
+        title="Restaurante creado"
+        onClose={close}
+        footer={
+          <button type="button" className="btn-primary flex-1" onClick={close}>
+            Listo
+          </button>
+        }
+      >
+        <p className="text-slate-300">
+          Entrega estos datos al dueño. La contraseña no se vuelve a mostrar.
+        </p>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl bg-slate-950 p-4">
+          <dt className="text-slate-400">Correo</dt>
+          <dd className="break-all font-semibold">{result.ownerEmail}</dd>
+          {result.generatedPassword && (
+            <>
+              <dt className="text-slate-400">Contraseña</dt>
+              <dd className="flex items-center gap-2">
+                <code className="text-lg font-bold tracking-wide">{result.generatedPassword}</code>
+                <button
+                  type="button"
+                  className="btn-secondary min-h-0 px-2 py-1 text-sm"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(result.generatedPassword!).then(
+                      () => setCopied(true),
+                      () => undefined,
+                    );
+                  }}
+                >
+                  {copied ? (
+                    <Check className="h-4 w-4" aria-hidden />
+                  ) : (
+                    <Copy className="h-4 w-4" aria-hidden />
+                  )}
+                  {copied ? 'Copiada' : 'Copiar'}
+                </button>
+              </dd>
+            </>
+          )}
+          <dt className="text-slate-400">Identificador</dt>
+          <dd>{result.slug}</dd>
+        </dl>
+        <p className="text-sm text-slate-400">
+          El dueño entra con su correo, cambia la contraseña en Administrar → Usuarios y arma su
+          menú, mesas y empleados.
+        </p>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal open={open} title="Nuevo restaurante" onClose={close}>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <Field label="Nombre del restaurante">
+          {(id) => (
+            <TextInput id={id} value={form.name} onChange={(e) => set('name')(e.target.value)} />
+          )}
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="RUC (opcional)">
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="numeric"
+                value={form.ruc}
+                onChange={(e) => set('ruc')(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="Teléfono (opcional)">
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="tel"
+                value={form.phone}
+                onChange={(e) => set('phone')(e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+        <Field label="Razón social (opcional)" hint="Si se deja vacía, se usa el nombre.">
+          {(id) => (
+            <TextInput
+              id={id}
+              value={form.legalName}
+              onChange={(e) => set('legalName')(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Dirección (opcional)">
+          {(id) => (
+            <TextInput
+              id={id}
+              value={form.address}
+              onChange={(e) => set('address')(e.target.value)}
+            />
+          )}
+        </Field>
+        <hr className="border-slate-800" />
+        <Field label="Nombre del dueño">
+          {(id) => (
+            <TextInput
+              id={id}
+              value={form.ownerName}
+              onChange={(e) => set('ownerName')(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Correo del dueño" hint="Con este correo inicia sesión.">
+          {(id) => (
+            <TextInput
+              id={id}
+              type="email"
+              inputMode="email"
+              value={form.ownerEmail}
+              onChange={(e) => set('ownerEmail')(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          label="PIN del dueño (opcional)"
+          hint="4 dígitos, para entrar rápido en dispositivos vinculados."
+        >
+          {(id) => (
+            <TextInput
+              id={id}
+              inputMode="numeric"
+              maxLength={4}
+              value={form.ownerPin}
+              onChange={(e) => set('ownerPin')(e.target.value.replace(/\D/g, ''))}
+            />
+          )}
+        </Field>
+        <p className="text-sm text-slate-400">Se generará una contraseña temporal para el dueño.</p>
+        <ErrorText>{action.error}</ErrorText>
+        <div className="flex gap-3">
+          <button type="button" className="btn-secondary flex-1" onClick={close}>
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            className="btn-primary flex-1"
+            disabled={
+              action.busy || !form.name.trim() || !form.ownerName.trim() || !form.ownerEmail.trim()
+            }
+          >
+            Crear restaurante
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
