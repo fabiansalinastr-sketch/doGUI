@@ -64,7 +64,7 @@ export function ReadyNotifier() {
       {toasts.map((t) => (
         <div
           key={t.key}
-          className="flex w-full max-w-lg items-center gap-3 rounded-2xl bg-emerald-500 p-3 text-slate-950 shadow-2xl"
+          className="toast-in flex w-full max-w-lg items-center gap-3 rounded-2xl bg-emerald-500 p-3 text-slate-950 shadow-2xl"
         >
           <button
             type="button"

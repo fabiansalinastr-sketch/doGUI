@@ -1,5 +1,7 @@
+import { ArrowLeft } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
+import { ic } from '@/lib/icon';
 
 const TABS = [
   { to: '/admin/menu', label: 'Menú' },
@@ -17,7 +19,7 @@ export function AdminLayout() {
         aria-label="Secciones de administración"
       >
         <NavLink to="/panel" className="btn-secondary shrink-0 text-base">
-          ← Panel
+          <ArrowLeft className={ic} aria-hidden /> Panel
         </NavLink>
         {TABS.map((t) => (
           <NavLink

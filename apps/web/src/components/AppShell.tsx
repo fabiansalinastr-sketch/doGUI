@@ -1,7 +1,9 @@
 import { ROLE_LABELS } from '@dogui/shared';
+import { LogOut, Users } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
+import { LogoMark } from '@/components/Brand';
 import { useOnline } from '@/lib/network';
 import { useOutbox } from '@/offline/outbox';
 
@@ -39,18 +41,21 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   return (
     <div className="flex flex-1 flex-col">
       <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-slate-800 bg-slate-950/95 px-4 py-2 backdrop-blur">
-        <img src="/icon.svg" alt="" className="h-9 w-9" />
+        <LogoMark className="h-9 w-9" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold uppercase tracking-wide text-brand-500">
-            {me.restaurant.name}
-          </p>
           <h1 className="truncate text-lg font-bold leading-tight">{title}</h1>
+          <p className="truncate text-sm leading-tight text-slate-400">{me.restaurant.name}</p>
         </div>
         <div className="hidden text-right sm:block">
           <p className="font-semibold leading-tight">{me.user.name}</p>
           <p className="text-sm text-slate-400">{ROLE_LABELS[me.user.role]}</p>
         </div>
-        <button type="button" onClick={onExit} className="btn-secondary text-base">
+        <button type="button" onClick={onExit} className="btn-secondary px-4 text-base">
+          {device ? (
+            <Users className="h-5 w-5" aria-hidden />
+          ) : (
+            <LogOut className="h-5 w-5" aria-hidden />
+          )}
           {device ? 'Cambiar usuario' : 'Salir'}
         </button>
       </header>

@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, Check } from 'lucide-react';
 import {
   type CashSessionDto,
   formatCents,
@@ -9,6 +10,7 @@ import { ErrorText } from '@/components/ui';
 import { useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { dayTime, plural, signedCents, time } from './format';
+import { ic } from '@/lib/icon';
 
 const CASH_EVENTS = [SocketEvents.CASH_UPDATED, SocketEvents.BILL_PAID] as const;
 
@@ -79,7 +81,7 @@ function DifferenceBadge({ cents }: { cents: number | null }) {
   if (cents === 0) {
     return (
       <span className="rounded-full bg-green-500/15 px-2.5 py-0.5 text-sm font-semibold text-[var(--viz-good)]">
-        ✓ Cuadrada
+        <Check className={ic} aria-hidden /> Cuadrada
       </span>
     );
   }
@@ -92,7 +94,8 @@ function DifferenceBadge({ cents }: { cents: number | null }) {
           : 'bg-amber-500/15 text-[var(--viz-warning)]'
       }`}
     >
-      {short ? '▼ Faltante' : '▲ Sobrante'} {formatCents(Math.abs(cents))}
+      {short ? <ArrowDown className={ic} aria-hidden /> : <ArrowUp className={ic} aria-hidden />}{' '}
+      {short ? 'Faltante' : 'Sobrante'} {formatCents(Math.abs(cents))}
     </span>
   );
 }
@@ -115,7 +118,7 @@ function SessionRow({ s }: { s: CashSessionDto }) {
         </div>
         {open ? (
           <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-sm font-semibold text-sky-300">
-            ● Abierta
+            <span aria-hidden className="inline-block h-2 w-2 rounded-full bg-current" /> Abierta
           </span>
         ) : (
           <DifferenceBadge cents={s.differenceCents} />

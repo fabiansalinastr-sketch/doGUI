@@ -16,19 +16,89 @@
       Roboto,
       sans-serif;
     -webkit-tap-highlight-color: transparent;
+    caret-color: theme(colors.brand.400);
+    accent-color: theme(colors.brand.600);
+  }
+  html {
+    color-scheme: dark;
+    scrollbar-color: theme(colors.slate.700) transparent;
+  }
+  ::selection {
+    background: rgb(212 105 43 / 0.45);
+    color: #fff;
+  }
+  /* Foco visible solo con teclado, del color de la marca y fuera del borde. */
+  :focus-visible {
+    outline: 2px solid theme(colors.brand.400);
+    outline-offset: 2px;
+  }
+  /* Cifras alineadas en montos y conteos. */
+  .tabular-nums,
+  td {
+    font-variant-numeric: tabular-nums;
   }
 }
 
 @layer components {
   /* Botón táctil base: mínimo 48 px de alto, alto contraste. */
   .btn {
-    @apply inline-flex min-h-touch min-w-touch items-center justify-center gap-2 rounded-xl px-5 text-lg font-semibold transition active:scale-[0.98] disabled:opacity-50;
+    @apply inline-flex min-h-touch min-w-touch select-none items-center justify-center gap-2 rounded-xl px-5 text-lg font-semibold transition-[background-color,color,transform,opacity] duration-150 ease-out active:scale-[0.97] active:duration-75 disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-brand-600 text-white hover:bg-brand-700;
+    @apply btn bg-brand-700 text-white hover:bg-brand-800;
   }
   .btn-secondary {
     @apply btn bg-slate-800 text-slate-100 hover:bg-slate-700;
+  }
+}
+
+/* ───── Movimiento ─────
+   Modales: en celular suben desde abajo como una hoja; en pantallas grandes aparecen centrados
+   con un leve zoom (nunca desde scale(0)). Avisos de "plato listo": bajan desde arriba.
+   Duraciones bajo 300 ms; con "reducir movimiento" solo hay fundido. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+.modal-backdrop {
+  animation: fade-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.modal-panel {
+  animation: sheet-in 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (min-width: 640px) {
+  .modal-panel {
+    animation: pop-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+.toast-in {
+  animation: drop-in 280ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-panel,
+  .toast-in {
+    animation: fade-in 200ms ease;
+  }
+  .btn:active {
+    transform: none;
   }
 }
 

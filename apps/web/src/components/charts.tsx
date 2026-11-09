@@ -1,5 +1,7 @@
+import { ArrowDown, ArrowUp, Equal } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { niceTicks } from '@/lib/chartScale';
+import { ic } from '@/lib/icon';
 
 /**
  * Gráficos del panel, en SVG propio (sin librerías): pocos tipos, siempre iguales.
@@ -343,7 +345,14 @@ export function Delta({
       <span
         className={`font-semibold ${flat ? 'text-slate-300' : up ? 'text-[var(--viz-good)]' : 'text-[var(--viz-critical)]'}`}
       >
-        {flat ? '=' : up ? '▲' : '▼'} {flat ? 'igual' : `${up ? '+' : '−'}${Math.abs(change)} %`}
+        {flat ? (
+          <Equal className={ic} aria-hidden />
+        ) : up ? (
+          <ArrowUp className={ic} aria-hidden />
+        ) : (
+          <ArrowDown className={ic} aria-hidden />
+        )}{' '}
+        {flat ? 'igual' : `${up ? '+' : '−'}${Math.abs(change)} %`}
       </span>{' '}
       vs. {vs}
     </p>

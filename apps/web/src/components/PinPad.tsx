@@ -1,3 +1,4 @@
+import { Delete } from 'lucide-react';
 import { PIN_LENGTH } from '@dogui/shared';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -80,9 +81,9 @@ export function PinPad({ disabled, onComplete }: Props) {
               disabled={disabled}
               onClick={() => press(k)}
               aria-label={k === '⌫' ? 'Borrar' : k}
-              className="h-20 w-20 rounded-2xl bg-slate-800 text-3xl font-semibold text-slate-100 transition active:scale-95 active:bg-slate-700 disabled:opacity-50 sm:h-24 sm:w-24"
+              className="inline-flex h-20 w-20 items-center justify-center rounded-2xl bg-slate-800 text-3xl font-semibold text-slate-100 transition active:scale-95 active:bg-slate-700 disabled:opacity-50 sm:h-24 sm:w-24"
             >
-              {k}
+              {k === '⌫' ? <Delete className="h-8 w-8" aria-hidden /> : k}
             </button>
           ),
         )}

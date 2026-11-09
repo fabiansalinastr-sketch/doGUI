@@ -1,3 +1,4 @@
+import { Check, Printer } from 'lucide-react';
 import {
   type BillDto,
   type CustomerDto,
@@ -15,6 +16,7 @@ import { ErrorText, Field, Modal, TextInput } from '@/components/ui';
 import { useAction } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
 import { uuid } from '@/lib/uuid';
+import { ic } from '@/lib/icon';
 
 type IdType = 'CONSUMIDOR_FINAL' | 'CEDULA' | 'RUC' | 'TELEFONO';
 
@@ -173,7 +175,9 @@ export function PaymentModal({
   if (result) {
     return (
       <Modal open title="Cobro registrado" onClose={onClose}>
-        <p className="text-3xl font-black text-emerald-300">✓ {formatCents(total)}</p>
+        <p className="text-3xl font-black text-emerald-300">
+          <Check className={ic} aria-hidden /> {formatCents(total)}
+        </p>
         {result.changeCents > 0 && (
           <p className="rounded-2xl bg-amber-500 p-4 text-center text-3xl font-black text-slate-950">
             Vuelto: {formatCents(result.changeCents)}
@@ -188,7 +192,7 @@ export function PaymentModal({
             rel="noreferrer"
             className="btn-secondary"
           >
-            🖨 Imprimir
+            <Printer className={ic} aria-hidden /> Imprimir
           </a>
           <button type="button" className="btn-primary" onClick={onClose}>
             Listo

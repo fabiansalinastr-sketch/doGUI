@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { type DishDto, formatCents } from '@dogui/shared';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -7,6 +8,7 @@ import { ErrorText, Toggle } from '@/components/ui';
 import { useAction } from '@/hooks/useApi';
 import { useMenu } from '@/hooks/useMenu';
 import { apiFetch } from '@/lib/api';
+import { ic } from '@/lib/icon';
 
 /** Consulta del menú (descripciones e ingredientes) para responder dudas del cliente. */
 export function MenuPage() {
@@ -15,7 +17,7 @@ export function MenuPage() {
     <AppShell title="Menú">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-4">
         <Link to="/mesero" className="btn-secondary self-start text-base">
-          ← Mesas
+          <ArrowLeft className={ic} aria-hidden /> Mesas
         </Link>
         <ErrorText>{error}</ErrorText>
         {menu ? <MenuBrowser menu={menu} /> : <p className="text-slate-400">Cargando menú…</p>}

@@ -1,3 +1,4 @@
+import { Hourglass } from 'lucide-react';
 import { formatCents, SocketEvents, type TableOverviewDto } from '@dogui/shared';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -12,6 +13,7 @@ import { useLiveReload } from '@/hooks/useLiveReload';
 import { formatElapsed, useNow } from '@/hooks/useNow';
 import { formatTime } from '@/lib/orderLabels';
 import { useOutbox } from '@/offline/outbox';
+import { ic } from '@/lib/icon';
 
 const LIVE = [SocketEvents.ORDER_UPDATED, SocketEvents.TABLES_CHANGED] as const;
 
@@ -83,7 +85,7 @@ export function TablesPage() {
                       className="rounded-full bg-sky-400 px-2 py-0.5 text-sm font-black text-slate-950"
                       title="Envíos guardados en este dispositivo"
                     >
-                      ⏳ {queued.get(t.id)} por enviar
+                      <Hourglass className={ic} aria-hidden /> {queued.get(t.id)} por enviar
                     </span>
                   )}
                   {t.order && t.order.counts.LISTO > 0 && (

@@ -1,3 +1,4 @@
+import { ChefHat, NotebookPen, Settings2, Wallet } from 'lucide-react';
 import { type DeviceDto } from '@dogui/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -8,10 +9,10 @@ import { AppShell } from '@/components/AppShell';
 import { apiFetch, ApiError } from '@/lib/api';
 
 const VIEWS = [
-  { to: '/admin/menu', label: 'Administrar' },
-  { to: '/mesero', label: 'Mesero' },
-  { to: '/cocina', label: 'Cocina' },
-  { to: '/caja', label: 'Caja' },
+  { to: '/admin/menu', label: 'Administrar', Icon: Settings2 },
+  { to: '/mesero', label: 'Mesero', Icon: NotebookPen },
+  { to: '/cocina', label: 'Cocina', Icon: ChefHat },
+  { to: '/caja', label: 'Caja', Icon: Wallet },
 ];
 
 function formatWhen(iso: string | null): string {
@@ -106,10 +107,15 @@ export function PanelPage() {
   return (
     <AppShell title="Panel del dueño">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5">
-        <nav className="flex flex-wrap gap-2" aria-label="Vistas por rol">
-          {VIEWS.map((v) => (
-            <Link key={v.to} to={v.to} className="btn-secondary px-4 text-base">
-              {v.label}
+        <nav className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap" aria-label="Vistas por rol">
+          {VIEWS.map(({ to, label, Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              className="btn-secondary h-16 flex-col gap-1 px-1 text-sm sm:h-auto sm:flex-row sm:gap-2 sm:px-4 sm:text-base"
+            >
+              <Icon className="h-5 w-5 shrink-0 text-slate-300" aria-hidden />
+              {label}
             </Link>
           ))}
         </nav>

@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import {
   formatCents,
   type MenuResponse,
@@ -31,6 +32,7 @@ import {
   toggleQuickNote,
   toItems,
 } from '@/lib/cart';
+import { ic } from '@/lib/icon';
 
 const cartKey = (tableId: string) => `dogui.cart.${tableId}`;
 
@@ -198,7 +200,7 @@ export function OrderComposerPage() {
     <AppShell title={title}>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-4 pb-32 pt-3">
         <Link to={`/mesero/mesa/${tableId}`} className="btn-secondary self-start text-base">
-          ← Volver a la mesa
+          <ArrowLeft className={ic} aria-hidden /> Volver a la mesa
         </Link>
         <ErrorText>{menuError ?? (sheetOpen ? null : action.error)}</ErrorText>
         {menu ? (
@@ -212,7 +214,7 @@ export function OrderComposerPage() {
                   onClick={() => setCart(addDish(cart, d))}
                   aria-label={`Agregar ${d.name}`}
                   className={`flex h-14 min-w-14 shrink-0 items-center justify-center rounded-2xl px-3 text-2xl font-black transition active:scale-95 ${
-                    q > 0 ? 'bg-brand-600 text-white' : 'bg-slate-800 text-slate-100'
+                    q > 0 ? 'bg-brand-700 text-white' : 'bg-slate-800 text-slate-100'
                   }`}
                 >
                   {q > 0 ? q : '+'}

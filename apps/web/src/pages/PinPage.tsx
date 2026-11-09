@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { PinPad } from '@/components/PinPad';
+import { Wordmark } from '@/components/Brand';
 import { Splash } from '@/components/Splash';
 import { ApiError } from '@/lib/api';
 
@@ -36,12 +37,14 @@ export function PinPage() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-8">
-      <header className="text-center">
-        <p className="text-sm font-semibold uppercase tracking-wide text-brand-500">
-          {device.restaurantName}
-        </p>
-        <h1 className="mt-1 text-3xl font-bold">Ingresa tu PIN</h1>
-        <p className="mt-1 text-slate-400">{device.deviceName}</p>
+      <header className="flex flex-col items-center gap-5 text-center">
+        <Wordmark size="md" />
+        <div>
+          <h1 className="text-3xl font-bold">Ingresa tu PIN</h1>
+          <p className="mt-1 text-slate-400">
+            {device.restaurantName} · {device.deviceName}
+          </p>
+        </div>
       </header>
 
       <PinPad disabled={busy} onComplete={submit} />

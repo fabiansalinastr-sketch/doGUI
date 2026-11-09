@@ -1,8 +1,10 @@
+import { Check } from 'lucide-react';
 import { formatCents, parseToCents, type RestaurantSettingsDto } from '@dogui/shared';
 import { type FormEvent, useEffect, useState } from 'react';
 import { ErrorText, Field, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
+import { ic } from '@/lib/icon';
 
 /** "15" → 1500, "12,5" → 1250 (puntos básicos). */
 function percentToBp(s: string): number | null {
@@ -239,7 +241,7 @@ export function AdminSettingsPage() {
         </button>
         {saved && (
           <p role="status" className="font-semibold text-emerald-400">
-            ✓ Guardado
+            <Check className={ic} aria-hidden /> Guardado
           </p>
         )}
       </div>

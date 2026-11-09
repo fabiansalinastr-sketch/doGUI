@@ -1,7 +1,8 @@
-import { APP_NAME, ROLE_HOME } from '@dogui/shared';
+import { ROLE_HOME } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
+import { Wordmark } from '@/components/Brand';
 import { Splash } from '@/components/Splash';
 import { ApiError } from '@/lib/api';
 
@@ -32,12 +33,9 @@ export function LoginPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 px-4 py-10">
-      <header className="flex items-center gap-4">
-        <img src="/icon.svg" alt="" className="h-14 w-14" />
-        <div>
-          <h1 className="text-3xl font-black tracking-tight">{APP_NAME}</h1>
-          <p className="text-slate-400">Acceso del dueño</p>
-        </div>
+      <header className="flex flex-col items-center gap-6 text-center">
+        <Wordmark />
+        <h1 className="text-xl font-semibold text-slate-300">Acceso del dueño</h1>
       </header>
 
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
@@ -50,7 +48,7 @@ export function LoginPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="min-h-touch rounded-xl border border-slate-700 bg-slate-900 px-4 text-lg outline-none focus:border-brand-500"
+            className="min-h-touch rounded-xl border border-slate-700 bg-slate-900 px-4 text-lg outline-none transition-colors focus:border-brand-500"
           />
         </label>
         <label className="flex flex-col gap-2">
@@ -61,7 +59,7 @@ export function LoginPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="min-h-touch rounded-xl border border-slate-700 bg-slate-900 px-4 text-lg outline-none focus:border-brand-500"
+            className="min-h-touch rounded-xl border border-slate-700 bg-slate-900 px-4 text-lg outline-none transition-colors focus:border-brand-500"
           />
         </label>
         <p className="min-h-[1.5rem] font-semibold text-red-400" role="alert">

@@ -1,3 +1,4 @@
+import { BellRing, Check } from 'lucide-react';
 import {
   type KdsChange,
   type KdsItemCancelledPayload,
@@ -23,6 +24,7 @@ import { apiFetch } from '@/lib/api';
 import { useSocketConnected, useSocketEvent } from '@/lib/socket';
 import { playSound, unlockAudio } from '@/lib/sound';
 import { AvailabilityPanel } from '../RolePages';
+import { ic } from '@/lib/icon';
 
 const STATION_KEY = 'dogui.kds.station';
 const LIVE = [SocketEvents.KDS_ITEMS_UPDATED, SocketEvents.ORDER_UPDATED] as const;
@@ -237,7 +239,7 @@ function Tickets({ station }: { station: StationDto }) {
               className="btn-primary ml-auto"
               onClick={() => void unlockAudio()}
             >
-              🔔 Activar sonido
+              <BellRing className={ic} aria-hidden /> Activar sonido
             </button>
           )}
         </div>
@@ -395,7 +397,7 @@ function TicketCard({
             onClick={() => onMark(pending, 'LISTO')}
             className="btn h-16 w-full bg-emerald-600 text-2xl text-white hover:bg-emerald-700"
           >
-            ✓ Todo listo
+            <Check className={ic} aria-hidden /> Todo listo
           </button>
         </footer>
       )}
@@ -413,7 +415,11 @@ function ItemAction({
   onMark(to: KdsTargetStatus): void;
 }) {
   if (item.status === 'LISTO') {
-    return <span className="shrink-0 text-xl font-black text-emerald-400">✓ Listo</span>;
+    return (
+      <span className="shrink-0 text-xl font-black text-emerald-400">
+        <Check className={ic} aria-hidden /> Listo
+      </span>
+    );
   }
   if (item.status === 'CANCELADO' || item.status === 'ENTREGADO') return null;
   return (

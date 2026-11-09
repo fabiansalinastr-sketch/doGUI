@@ -109,7 +109,7 @@ function CategoryChip({
       aria-selected={active}
       onClick={onClick}
       className={`min-h-touch shrink-0 rounded-full px-5 font-semibold transition ${
-        active ? 'bg-brand-600 text-white' : 'bg-slate-800 text-slate-200'
+        active ? 'bg-brand-700 text-white' : 'bg-slate-800 text-slate-200'
       }`}
     >
       {children}

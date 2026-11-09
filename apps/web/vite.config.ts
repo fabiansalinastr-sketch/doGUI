@@ -21,15 +21,15 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Dogui — Restaurante',
-        short_name: 'Dogui',
+        name: 'doGui — Restaurante',
+        short_name: 'doGui',
         description: 'Pedidos, cocina y caja para tu restaurante',
         lang: 'es-EC',
         start_url: '/',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#0f172a',
-        theme_color: '#ea580c',
+        background_color: '#020617',
+        theme_color: '#020617',
         // PNG para instalar en Android; SVG como respaldo nítido en el resto.
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

@@ -1,3 +1,4 @@
+import { ArrowLeft, Check } from 'lucide-react';
 import { type CashSessionDto, formatCents, PAY_METHOD_LABELS, parseToCents } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -6,6 +7,7 @@ import { ErrorText, Field, TextArea, TextInput } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
 import { formatTime } from '@/lib/orderLabels';
+import { ic } from '@/lib/icon';
 
 export function CashOpenPage() {
   const navigate = useNavigate();
@@ -32,7 +34,7 @@ export function CashOpenPage() {
     <AppShell title="Abrir caja">
       <form onSubmit={submit} className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-8">
         <Link to="/caja" className="btn-secondary self-start text-base">
-          ← Caja
+          <ArrowLeft className={ic} aria-hidden /> Caja
         </Link>
         <Field
           label="Efectivo inicial en el cajón (USD)"
@@ -90,7 +92,7 @@ export function CashClosePage() {
       <AppShell title="Caja cerrada">
         <div className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 py-8">
           <p className="rounded-2xl bg-emerald-950/60 p-5 text-2xl font-black text-emerald-300 ring-2 ring-emerald-500">
-            ✓ Caja cerrada
+            <Check className={ic} aria-hidden /> Caja cerrada
           </p>
           <Summary s={closed} />
           <button
@@ -109,7 +111,7 @@ export function CashClosePage() {
     <AppShell title="Cerrar caja">
       <form onSubmit={submit} className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 py-6">
         <Link to="/caja" className="btn-secondary self-start text-base">
-          ← Caja
+          <ArrowLeft className={ic} aria-hidden /> Caja
         </Link>
         <ErrorText>{session.error}</ErrorText>
         {session.data === undefined && !session.loading && (
@@ -145,11 +147,15 @@ export function CashClosePage() {
                       : 'bg-amber-950/60 text-amber-300'
                 }`}
               >
-                {diff === 0
-                  ? '✓ Cuadra exacto'
-                  : diff < 0
-                    ? `Faltan ${formatCents(-diff)}`
-                    : `Sobran ${formatCents(diff)}`}
+                {diff === 0 ? (
+                  <>
+                    <Check className={ic} aria-hidden /> Cuadra exacto
+                  </>
+                ) : diff < 0 ? (
+                  `Faltan ${formatCents(-diff)}`
+                ) : (
+                  `Sobran ${formatCents(diff)}`
+                )}
               </p>
             )}
             <Field

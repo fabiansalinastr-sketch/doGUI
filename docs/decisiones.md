@@ -320,3 +320,27 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   color.
 - **2026-11-08 · Historial de cierres** reutiliza `GET /cash-sessions` (caja y dueño); no se
   creó un endpoint aparte.
+
+## Marca y pulido visual
+
+- **2026-11-09 · Logo «doGui».** El isotipo (la "D" con punto en relieve, tono sobre tono) se
+  redibujó en SVG a partir de la imagen entregada, para que se vea nítido en todos los tamaños;
+  los PNG de la PWA (192, 512, maskable y apple-touch) se generan desde ese SVG. El logotipo usa
+  Nunito ExtraBold, autoalojada (funciona sin conexión), solo en las pantallas de ingreso. El nombre
+  visible pasa a «doGui»; los identificadores del código siguen siendo `dogui`.
+- **2026-11-09 · Paleta de marca tomada del logo.** El naranja del cuerpo del logo es `brand-600`
+  (#d4692b). Los botones usan `brand-700` (#b9521b), que con texto blanco da 4,9:1 (el naranja
+  anterior daba 3,6:1, por debajo de lo legible); el texto naranja sobre fondo oscuro usa
+  `brand-500`.
+- **2026-11-09 · Íconos dibujados en vez de emojis** (lucide-react): flechas de volver, imprimir,
+  avisos, campana, borrar del PIN, pendiente de envío, subir/bajar. Emojis y símbolos se ven
+  distintos en cada teléfono.
+- **2026-11-09 · Encabezado sin etiqueta sobre el título:** primero la pantalla, debajo el
+  restaurante en gris.
+- **2026-11-09 · Detalles del navegador con la marca:** foco visible por teclado, selección de
+  texto, cursor de escritura y barras de desplazamiento.
+- **2026-11-09 · Movimiento.** Botones: se hunden al presionar (scale 0.97, 75 ms) y vuelven en
+  150 ms. Modales: en celular suben desde abajo como hoja (320 ms, curva tipo iOS); en pantallas
+  grandes aparecen centrados con un leve zoom (200 ms). Avisos de «plato listo»: bajan desde
+  arriba. Los efectos `hover` solo se aplican con mouse (en tablets se quedaban "pegados"). Con
+  «reducir movimiento» del sistema solo queda un fundido.

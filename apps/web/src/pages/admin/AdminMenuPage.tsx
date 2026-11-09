@@ -203,7 +203,7 @@ export function AdminMenuPage() {
                 type="button"
                 onClick={() => setSelected(c.id)}
                 className={`flex min-h-touch flex-1 items-center justify-between rounded-xl px-3 text-left font-semibold ${
-                  selected === c.id ? 'bg-brand-600 text-white' : 'bg-slate-800'
+                  selected === c.id ? 'bg-brand-700 text-white' : 'bg-slate-800'
                 } ${c.active ? '' : 'opacity-50'}`}
               >
                 <span className="truncate">{c.name}</span>

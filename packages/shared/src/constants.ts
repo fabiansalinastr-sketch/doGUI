@@ -1,4 +1,4 @@
-export const APP_NAME = 'Dogui';
+export const APP_NAME = 'doGui';
 export const CURRENCY = 'USD';
 export const LOCALE = 'es-EC';
 export const TIMEZONE = 'America/Guayaquil';

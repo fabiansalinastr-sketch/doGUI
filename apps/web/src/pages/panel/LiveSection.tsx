@@ -1,3 +1,4 @@
+import { Check, TriangleAlert } from 'lucide-react';
 import {
   formatCents,
   type LiveReportDto,
@@ -12,6 +13,7 @@ import { ErrorText } from '@/components/ui';
 import { useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { longDay, minutes, plural, time } from './format';
+import { ic } from '@/lib/icon';
 
 const LIVE_EVENTS = [
   SocketEvents.BILL_PAID,
@@ -127,11 +129,11 @@ function StationCard({ s, alertMinutes }: { s: StationLiveDto; alertMinutes: num
         <p className="text-lg font-bold">{s.name}</p>
         {s.late > 0 ? (
           <span className="rounded-full bg-red-500/15 px-2.5 py-0.5 text-sm font-semibold text-[var(--viz-critical)]">
-            ⚠ {plural(s.late, 'atrasado', 'atrasados')}
+            <TriangleAlert className={ic} aria-hidden /> {plural(s.late, 'atrasado', 'atrasados')}
           </span>
         ) : waiting > 0 ? (
           <span className="rounded-full bg-green-500/15 px-2.5 py-0.5 text-sm font-semibold text-[var(--viz-good)]">
-            ✓ A tiempo
+            <Check className={ic} aria-hidden /> A tiempo
           </span>
         ) : (
           <span className="text-sm text-slate-500">Sin pedidos</span>

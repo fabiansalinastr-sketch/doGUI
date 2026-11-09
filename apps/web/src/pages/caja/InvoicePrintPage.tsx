@@ -1,8 +1,10 @@
+import { Printer } from 'lucide-react';
 import { formatCents, type InvoiceDto, PAY_METHOD_LABELS } from '@dogui/shared';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
+import { ic } from '@/lib/icon';
 
 function formatDateTime(iso: string): string {
   return new Intl.DateTimeFormat('es-EC', {
@@ -59,7 +61,7 @@ export function InvoicePrintPage() {
     <div className="receipt-page flex min-h-screen flex-col items-center gap-4 bg-slate-300 py-6 print:bg-white print:py-0">
       <div className="no-print flex gap-2">
         <button type="button" className="btn-primary" onClick={() => window.print()}>
-          🖨 Imprimir
+          <Printer className={ic} aria-hidden /> Imprimir
         </button>
         <Link to="/caja" className="btn-secondary">
           Volver a caja

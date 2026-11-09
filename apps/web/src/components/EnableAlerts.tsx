@@ -1,6 +1,8 @@
+import { BellRing } from 'lucide-react';
 import { useState } from 'react';
 import { useAudioUnlocked } from '@/hooks/useAudioUnlocked';
 import { unlockAudio } from '@/lib/sound';
+import { ic } from '@/lib/icon';
 
 /**
  * Botón para activar sonido y notificaciones. Los navegadores solo los permiten después de que
@@ -22,7 +24,7 @@ export function EnableAlerts() {
 
   return (
     <button type="button" className="btn-primary text-base" onClick={() => void enable()}>
-      🔔 Activar avisos
+      <BellRing className={ic} aria-hidden /> Activar avisos
     </button>
   );
 }

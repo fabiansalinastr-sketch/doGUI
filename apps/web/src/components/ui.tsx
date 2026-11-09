@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import {
   type InputHTMLAttributes,
   type ReactNode,
@@ -116,19 +117,24 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
+      className="modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-t-2xl bg-slate-900 shadow-2xl sm:rounded-2xl"
+        className="modal-panel flex max-h-[92vh] w-full max-w-xl flex-col rounded-t-2xl bg-slate-900 shadow-2xl sm:rounded-2xl"
       >
         <header className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-3">
           <h2 className="text-xl font-bold">{title}</h2>
-          <button type="button" onClick={onClose} className="btn text-2xl" aria-label="Cerrar">
-            ×
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn px-3 text-slate-300 hover:bg-slate-800"
+            aria-label="Cerrar"
+          >
+            <X className="h-6 w-6" aria-hidden />
           </button>
         </header>
         <div className="flex flex-col gap-4 overflow-y-auto px-5 py-4">{children}</div>
@@ -161,7 +167,7 @@ export function MoveButtons({
         disabled={disabled || index === 0}
         onClick={() => onMove(index, index - 1)}
       >
-        ▲
+        <ChevronUp className="h-6 w-6" aria-hidden />
       </button>
       <button
         type="button"
@@ -170,7 +176,7 @@ export function MoveButtons({
         disabled={disabled || index === total - 1}
         onClick={() => onMove(index, index + 1)}
       >
-        ▼
+        <ChevronDown className="h-6 w-6" aria-hidden />
       </button>
     </div>
   );

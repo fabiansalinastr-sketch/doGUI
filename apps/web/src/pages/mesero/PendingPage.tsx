@@ -1,3 +1,4 @@
+import { ArrowLeft, Check, Hourglass } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
@@ -5,6 +6,7 @@ import { useOnline } from '@/lib/network';
 import { formatTime } from '@/lib/orderLabels';
 import { discard, retry, syncNow, useOutbox } from '@/offline/outbox';
 import { OUTBOX_KIND_LABELS, type OutboxEntry } from '@/offline/outboxTypes';
+import { ic } from '@/lib/icon';
 
 /** Lo guardado en este dispositivo y aún no registrado en el servidor. */
 export function PendingPage() {
@@ -30,7 +32,7 @@ export function PendingPage() {
     <AppShell title="Pendientes de enviar">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-4">
         <Link to="/mesero" className="btn-secondary self-start text-base">
-          ← Mesas
+          <ArrowLeft className={ic} aria-hidden /> Mesas
         </Link>
 
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-900 p-4">
@@ -51,7 +53,7 @@ export function PendingPage() {
 
         {mine.length === 0 && (
           <p className="rounded-2xl bg-emerald-950/50 p-6 text-center text-lg font-semibold text-emerald-300">
-            ✓ Todo lo tuyo está registrado en el servidor.
+            <Check className={ic} aria-hidden /> Todo lo tuyo está registrado en el servidor.
           </p>
         )}
 
@@ -119,9 +121,13 @@ function EntryCard({
         ))}
       </ul>
       <p className={`font-semibold ${failed ? 'text-red-300' : 'text-sky-300'}`}>
-        {failed
-          ? `No se pudo registrar: ${e.error ?? 'error del servidor'}`
-          : '⏳ Pendiente de enviar'}
+        {failed ? (
+          `No se pudo registrar: ${e.error ?? 'error del servidor'}`
+        ) : (
+          <>
+            <Hourglass className={ic} aria-hidden /> Pendiente de enviar
+          </>
+        )}
       </p>
       {(onRetry || onDiscard) && (
         <div className="flex flex-wrap gap-2">

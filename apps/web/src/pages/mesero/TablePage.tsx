@@ -1,3 +1,4 @@
+import { ArrowLeft, Check, Hourglass } from 'lucide-react';
 import {
   formatCents,
   type OrderDto,
@@ -21,6 +22,7 @@ import { isOnline, useOnline } from '@/lib/network';
 import { formatTime } from '@/lib/orderLabels';
 import { enqueue, useOutbox } from '@/offline/outbox';
 import { type OutboxEntry } from '@/offline/outboxTypes';
+import { ic } from '@/lib/icon';
 
 const LIVE = [SocketEvents.ORDER_UPDATED, SocketEvents.TABLES_CHANGED] as const;
 
@@ -318,7 +320,8 @@ export function TablePage() {
                       <ItemStatusBadge status={i.status} />
                       {i.status === 'LISTO' && pendingDelivery.has(i.id) && (
                         <span className="text-sm font-bold text-sky-300">
-                          ✓ Entregado · ⏳ por enviar
+                          <Check className={ic} aria-hidden /> Entregado ·{' '}
+                          <Hourglass className={ic} aria-hidden /> por enviar
                         </span>
                       )}
                       {i.status === 'LISTO' && !pendingDelivery.has(i.id) && (
@@ -506,8 +509,14 @@ function QueuedRounds({ entries }: { entries: OutboxEntry[] }) {
             <h2
               className={`text-sm font-black uppercase tracking-wide ${failed ? 'text-red-300' : 'text-sky-300'}`}
             >
-              {failed ? 'No se pudo enviar' : '⏳ Pendiente de enviar a cocina'} ·{' '}
-              {formatTime(e.createdAt)}
+              {failed ? (
+                'No se pudo enviar'
+              ) : (
+                <>
+                  <Hourglass className={ic} aria-hidden /> Pendiente de enviar a cocina
+                </>
+              )}{' '}
+              · {formatTime(e.createdAt)}
             </h2>
             <ul className="flex flex-col gap-1 text-lg">
               {e.lines.map((l, i) => (
@@ -545,7 +554,7 @@ function OfflineNote({ fromCache, savedAt }: { fromCache: boolean; savedAt: stri
 function BackLink() {
   return (
     <Link to="/mesero" className="btn-secondary self-start text-base">
-      ← Mesas
+      <ArrowLeft className={ic} aria-hidden /> Mesas
     </Link>
   );
 }
@@ -556,7 +565,7 @@ function Notice({ text }: { text: string }) {
       role="status"
       className="rounded-xl bg-emerald-600/20 px-4 py-3 font-semibold text-emerald-200"
     >
-      ✓ {text}
+      <Check className={ic} aria-hidden /> {text}
     </p>
   );
 }

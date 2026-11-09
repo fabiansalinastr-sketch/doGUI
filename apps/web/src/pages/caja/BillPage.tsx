@@ -1,3 +1,4 @@
+import { ArrowLeft, Check, Printer, TriangleAlert } from 'lucide-react';
 import {
   type BillDto,
   type BillingOverviewDto,
@@ -18,6 +19,7 @@ import { useLiveReload } from '@/hooks/useLiveReload';
 import { apiFetch } from '@/lib/api';
 import { DiscountModal } from './DiscountModal';
 import { PaymentModal } from './PaymentModal';
+import { ic } from '@/lib/icon';
 
 const LIVE = [SocketEvents.ORDER_UPDATED, SocketEvents.CASH_UPDATED] as const;
 
@@ -124,14 +126,14 @@ export function BillPage() {
     <AppShell title={`${data.tableName} · cuenta #${data.orderNumber}`}>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4">
         <Link to="/caja" className="btn-secondary self-start text-base">
-          ← Caja
+          <ArrowLeft className={ic} aria-hidden /> Caja
         </Link>
         <ErrorText>{action.error ?? loadError}</ErrorText>
 
         {closed && (
           <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-950/60 p-5 ring-2 ring-emerald-500">
             <p className="flex-1 text-2xl font-black text-emerald-300">
-              ✓ Cuenta cobrada · {data.tableName} quedó libre
+              <Check className={ic} aria-hidden /> Cuenta cobrada · {data.tableName} quedó libre
             </p>
             <Link to="/caja" className="btn-primary">
               Volver a caja
@@ -145,7 +147,8 @@ export function BillPage() {
             <h2 className="text-lg font-black">Consumo · mesero {data.waiterName.split(' ')[0]}</h2>
             {notDelivered > 0 && !closed && (
               <p className="rounded-xl bg-amber-500/15 p-2 font-semibold text-amber-200">
-                ⚠ {notDelivered} plato(s) aún no entregado(s). Puedes cobrar igual.
+                <TriangleAlert className={ic} aria-hidden /> {notDelivered} plato(s) aún no
+                entregado(s). Puedes cobrar igual.
               </p>
             )}
             <ul className="flex flex-col divide-y divide-slate-800">
@@ -167,7 +170,7 @@ export function BillPage() {
                           type="button"
                           onClick={() => setAssign({ ...assign, [i.id]: p })}
                           aria-label={`Parte ${p + 1}`}
-                          className={`h-11 w-11 rounded-lg font-black ${(assign[i.id] ?? 0) === p ? 'bg-brand-600 text-white' : 'bg-slate-700'}`}
+                          className={`h-11 w-11 rounded-lg font-black ${(assign[i.id] ?? 0) === p ? 'bg-brand-700 text-white' : 'bg-slate-700'}`}
                         >
                           {p + 1}
                         </button>
@@ -270,7 +273,9 @@ export function BillPage() {
                     {b.partsCount > 1 ? `Parte ${b.partNumber} de ${b.partsCount}` : 'Cuenta'}
                   </h3>
                   {b.status === 'PAGADA' && (
-                    <span className="font-black text-emerald-300">✓ Cobrada</span>
+                    <span className="font-black text-emerald-300">
+                      <Check className={ic} aria-hidden /> Cobrada
+                    </span>
                   )}
                 </div>
                 {b.splitMode === 'ITEMS' && (
@@ -300,7 +305,7 @@ export function BillPage() {
                         rel="noreferrer"
                         className="btn-secondary text-base"
                       >
-                        🖨 Imprimir
+                        <Printer className={ic} aria-hidden /> Imprimir
                       </a>
                     )}
                   </div>
