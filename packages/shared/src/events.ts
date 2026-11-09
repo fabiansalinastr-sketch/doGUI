@@ -17,5 +17,6 @@ export const DomainEventType = {
   COMPROBANTE_EMITIDO: 'caja.comprobante_emitido',
   CAJA_ABIERTA: 'caja.abierta',
   CAJA_CERRADA: 'caja.cerrada',
+  RESTAURANTE_CREADO: 'plataforma.restaurante_creado',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];

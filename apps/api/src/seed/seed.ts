@@ -1,13 +1,14 @@
 /* eslint-disable no-console */
 /**
- * Seed de desarrollo: BORRA todos los datos y crea el restaurante de ejemplo con 30 días de
- * historial de ventas. Es determinístico (misma semilla → mismos datos, salvo "hoy").
+ * Seed de desarrollo: reemplaza el restaurante de EJEMPLO («El Fogón Ecuatoriano») con 30 días de
+ * historial de ventas. Los demás restaurantes (los creados con `restaurante:crear`) no se tocan. Es determinístico (misma semilla → mismos datos, salvo "hoy").
  *
  *   pnpm --filter @dogui/api db:seed           (en tu máquina)
  *   docker compose exec api node dist/seed/seed.js   (dentro de Docker)
  */
 import { DEFAULT_SETTINGS, localDateKey, formatCents } from '@dogui/shared';
 import { PrismaClient } from '@prisma/client';
+import { deleteRestaurants } from '../admin/restaurants';
 import { hashSecret, pinLookup } from '../auth/crypto';
 import { CATEGORIES, DEMO_RESTAURANT, DEMO_USERS, DISHES, STATIONS, TABLES } from './data';
 import { generateHistory, type HistoryContext } from './history';
@@ -17,26 +18,6 @@ import { Rng } from './random';
 const HISTORY_DAYS = 30;
 const SEED = 20261107;
 const CHUNK = 1000;
-
-const TABLES_TO_TRUNCATE = [
-  'domain_events',
-  'invoices',
-  'payments',
-  'order_items',
-  'bills',
-  'order_rounds',
-  'orders',
-  'cash_sessions',
-  'customers',
-  'dishes',
-  'categories',
-  'stations',
-  'dining_tables',
-  'refresh_tokens',
-  'devices',
-  'users',
-  'restaurants',
-];
 
 async function insertChunked<T>(
   label: string,
@@ -50,7 +31,7 @@ async function insertChunked<T>(
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production' && process.env.SEED_ALLOW_PRODUCTION !== 'si') {
     throw new Error(
-      'El seed borra todos los datos. En producción define SEED_ALLOW_PRODUCTION=si si de verdad quieres ejecutarlo.',
+      'El seed reemplaza el restaurante de ejemplo. En producción define SEED_ALLOW_PRODUCTION=si si de verdad quieres crearlo.',
     );
   }
   const pepper = process.env.AUTH_PIN_PEPPER;
@@ -62,10 +43,28 @@ async function main(): Promise<void> {
   const started = Date.now();
 
   try {
-    console.log('Borrando datos existentes…');
-    await prisma.$executeRawUnsafe(
-      `TRUNCATE TABLE ${TABLES_TO_TRUNCATE.map((t) => `"${t}"`).join(', ')} CASCADE`,
-    );
+    // Solo se borra el restaurante de ejemplo anterior; los restaurantes reales se conservan.
+    const demoEmails = DEMO_USERS.flatMap((u) => (u.email ? [u.email] : []));
+    const conflict = await prisma.user.findFirst({
+      where: { email: { in: demoEmails }, restaurant: { slug: { not: DEMO_RESTAURANT.slug } } },
+      select: { email: true },
+    });
+    if (conflict) {
+      throw new Error(
+        `El correo de prueba ${conflict.email} ya lo usa otro restaurante; no se crea el ejemplo.`,
+      );
+    }
+    const previous = await prisma.restaurant.findMany({
+      where: { slug: DEMO_RESTAURANT.slug },
+      select: { id: true },
+    });
+    if (previous.length > 0) {
+      console.log('Borrando el restaurante de ejemplo anterior…');
+      await deleteRestaurants(
+        prisma,
+        previous.map((r) => r.id),
+      );
+    }
 
     console.log('Creando restaurante de ejemplo…');
     const restaurant = await prisma.restaurant.create({

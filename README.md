@@ -38,7 +38,7 @@ Postgres en Docker; API y web en tu máquina con recarga automática.
 ```powershell
 pnpm db:up        # levanta solo Postgres
 pnpm db:migrate   # aplica las migraciones (la primera vez y cuando cambie el esquema)
-pnpm db:seed      # BORRA todo y carga el restaurante de ejemplo con 30 días de ventas
+pnpm db:seed      # reemplaza el restaurante de EJEMPLO (30 días de ventas); los demás no se tocan
 pnpm dev          # API en :3000 y web en :5173 (con proxy /api → API)
 ```
 
@@ -51,7 +51,7 @@ Abre http://localhost:5173.
 
 ```powershell
 pnpm docker:up              # postgres + api + web (Caddy con HTTPS); la API aplica migraciones
-pnpm docker:seed            # BORRA todo y carga los datos de ejemplo
+pnpm docker:seed            # reemplaza el restaurante de ejemplo; los demás no se tocan
 .\scripts\certificado.ps1   # exporta la CA local a docker\certs\dogui-ca.crt
 ```
 
@@ -297,6 +297,34 @@ platos en cocina (PIN `3333`).
 
 Solo para el dueño. Todas las fechas y horas son de Ecuador (`America/Guayaquil`): un cobro a
 las 23:30 cuenta en ese día, no en el siguiente (lo comprueba `apps/api/test/reports.e2e-spec.ts`).
+
+## Restaurantes nuevos (varios clientes)
+
+doGui es multi-restaurante: cada restaurante tiene sus propios datos y su dueño nunca ve los de
+otro. Para dar de alta un cliente nuevo, en el servidor:
+
+```powershell
+pnpm restaurante:crear            # en desarrollo: pregunta los datos uno por uno
+pnpm docker:restaurante:crear     # lo mismo, en la instalación con Docker
+```
+
+Pide nombre, razón social, RUC, dirección, teléfono, y nombre, correo y PIN (opcional) del dueño;
+valida el RUC y el teléfono, muestra un resumen y pide confirmación. Crea el restaurante **vacío**
+(con IVA 15 % y servicio 10 % por defecto) y una **contraseña temporal** para el dueño, que se
+muestra una sola vez. El dueño entra con su correo y arma estaciones, menú, mesas y empleados
+desde **Administrar**, y vincula sus dispositivos desde el panel.
+
+Sin preguntas (para scripts):
+
+```powershell
+pnpm restaurante:crear -- --nombre "El Dorado" --ruc 0991234578001 --dueno "Ana Pérez" --correo ana@eldorado.ec --si
+```
+
+Opciones: `--nombre`, `--razon-social`, `--ruc`, `--direccion`, `--telefono`, `--slug`,
+`--dueno`, `--correo`, `--clave` (si no se da, se genera una temporal), `--pin`, `--si`.
+
+El seed **solo** reemplaza el restaurante de ejemplo (identificador `el-fogon`): los restaurantes
+creados con este comando se conservan.
 
 ## Modelo de datos
 

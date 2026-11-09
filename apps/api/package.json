@@ -19,7 +19,8 @@
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest",
-    "test:e2e": "jest --config test/jest-e2e.config.js --runInBand"
+    "test:e2e": "jest --config test/jest-e2e.config.js --runInBand",
+    "restaurante:crear": "dotenv -e ../../.env -- tsx src/admin/crear-restaurante.ts"
   },
   "dependencies": {
     "@dogui/shared": "workspace:*",

@@ -344,3 +344,19 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   grandes aparecen centrados con un leve zoom (200 ms). Avisos de «plato listo»: bajan desde
   arriba. Los efectos `hover` solo se aplican con mouse (en tablets se quedaban "pegados"). Con
   «reducir movimiento» del sistema solo queda un fundido.
+
+## Varios restaurantes (alta de clientes)
+
+- **2026-11-09 · Alta por comando, no por pantalla (por ahora).** `pnpm restaurante:crear` (o
+  `docker:restaurante:crear`) se ejecuta en el servidor: solo quien administra la plataforma
+  puede crear restaurantes, sin abrir una pantalla de "super-admin" en internet. Un panel de
+  plataforma queda para cuando haya más clientes.
+- **2026-11-09 · El restaurante nace vacío** (solo el dueño y la configuración por defecto): cada
+  cliente arma su menú, mesas y empleados. Se valida el RUC (dígito verificador) y el teléfono; el
+  correo del dueño debe ser único en toda la plataforma (el inicio de sesión es por correo).
+- **2026-11-09 · Contraseña temporal generada** (12 caracteres sin letras confusas) si no se da
+  una; se muestra una sola vez y no se guarda en claro. El dueño la cambia en Usuarios.
+- **2026-11-09 · El seed ya no borra todo:** solo reemplaza el restaurante de ejemplo (`el-fogon`)
+  y se niega si un correo de prueba ya lo usa otro restaurante. El borrado por restaurante
+  (`deleteRestaurants`) es una sola transacción y lo comparten el seed y los tests.
+- **2026-11-09 · Evento `plataforma.restaurante_creado`** en `DomainEvent`, para el historial.

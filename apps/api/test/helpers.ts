@@ -70,35 +70,7 @@ export async function createTestRestaurant(
   };
 }
 
-const TABLES_BY_DEPENDENCY = [
-  'domain_events',
-  'invoices',
-  'payments',
-  'order_items',
-  'bills',
-  'order_rounds',
-  'orders',
-  'cash_sessions',
-  'customers',
-  'dishes',
-  'categories',
-  'stations',
-  'dining_tables',
-  'refresh_tokens',
-  'devices',
-  'users',
-];
-
-export async function deleteRestaurants(prisma: PrismaClient, ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
-  for (const table of TABLES_BY_DEPENDENCY) {
-    await prisma.$executeRawUnsafe(
-      `DELETE FROM "${table}" WHERE "restaurantId" = ANY($1::uuid[])`,
-      ids,
-    );
-  }
-  await prisma.restaurant.deleteMany({ where: { id: { in: ids } } });
-}
+export { deleteRestaurants } from '../src/admin/restaurants';
 
 export async function loginOwner(app: INestApplication, r: TestRestaurant) {
   const res = await request(app.getHttpServer())
