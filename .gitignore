@@ -12,3 +12,9 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 docker/certs/
+
+# Skills de asistentes instaladas localmente (no son parte del proyecto)
+.agents/
+.claude/
+.codex/
+skills-lock.json
