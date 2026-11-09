@@ -49,6 +49,9 @@ const httpApi: SyncApi = {
   deliver: async (itemIds: string[]) => {
     await apiFetch('/order-items/deliver', { method: 'POST', body: { itemIds } });
   },
+  setGuestName: async (orderId: string, guestName: string | null) => {
+    await apiFetch(`/orders/${orderId}/guest-name`, { method: 'POST', body: { guestName } });
+  },
 };
 
 // ───── API pública ─────

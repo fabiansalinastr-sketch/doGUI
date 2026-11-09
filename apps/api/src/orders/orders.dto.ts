@@ -1,4 +1,9 @@
-import { MAX_ITEMS_PER_ROUND, MAX_NOTES_LENGTH, MAX_QUANTITY } from '@dogui/shared';
+import {
+  MAX_GUEST_NAME_LENGTH,
+  MAX_ITEMS_PER_ROUND,
+  MAX_NOTES_LENGTH,
+  MAX_QUANTITY,
+} from '@dogui/shared';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -64,6 +69,14 @@ export class CreateOrderDto extends ItemsDto {
   @Min(1)
   @Max(100)
   guests?: number | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString({ message: 'El nombre debe ser texto.' })
+  @MaxLength(MAX_GUEST_NAME_LENGTH, {
+    message: `El nombre puede tener hasta ${MAX_GUEST_NAME_LENGTH} caracteres.`,
+  })
+  guestName?: string | null;
 }
 
 export class AddRoundDto extends ItemsDto {
@@ -82,4 +95,13 @@ export class CancelItemDto {
 export class MoveOrderDto {
   @IsUUID('4', { message: 'Elige la mesa de destino.' })
   tableId: string;
+}
+
+export class SetGuestNameDto {
+  @ValidateIf((_, v) => v !== null)
+  @IsString({ message: 'El nombre debe ser texto.' })
+  @MaxLength(MAX_GUEST_NAME_LENGTH, {
+    message: `El nombre puede tener hasta ${MAX_GUEST_NAME_LENGTH} caracteres.`,
+  })
+  guestName: string | null;
 }

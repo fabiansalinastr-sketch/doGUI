@@ -2,7 +2,13 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Res } from
 import { type AuthUser, type OrderDto, type TableOverviewDto } from '@dogui/shared';
 import { type Response } from 'express';
 import { CurrentUser, Roles } from '../auth/decorators';
-import { AddRoundDto, CancelItemDto, CreateOrderDto, MoveOrderDto } from './orders.dto';
+import {
+  AddRoundDto,
+  CancelItemDto,
+  CreateOrderDto,
+  MoveOrderDto,
+  SetGuestNameDto,
+} from './orders.dto';
 import { OrdersService } from './orders.service';
 
 const UUID = new ParseUUIDPipe({ version: '4' });
@@ -79,6 +85,14 @@ export class OrdersController {
   @HttpCode(200)
   move(@Param('id', UUID) id: string, @Body() dto: MoveOrderDto): Promise<OrderDto> {
     return this.orders.move(id, dto.tableId);
+  }
+
+  /** A nombre de quién está la mesa. */
+  @Roles('MESERO', 'CAJERO')
+  @Post('orders/:id/guest-name')
+  @HttpCode(200)
+  setGuestName(@Param('id', UUID) id: string, @Body() dto: SetGuestNameDto): Promise<OrderDto> {
+    return this.orders.setGuestName(id, dto.guestName);
   }
 
   @Roles('MESERO')

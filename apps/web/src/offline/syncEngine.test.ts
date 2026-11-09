@@ -5,6 +5,7 @@ import {
   type AddRoundEntry,
   type CreateOrderEntry,
   type DeliverEntry,
+  type GuestNameEntry,
   type OutboxEntry,
 } from './outboxTypes';
 import { runSync, type SyncApi, type SyncStore } from './syncEngine';
@@ -66,6 +67,7 @@ function api(over: Partial<SyncApi> = {}) {
     addRound: vi.fn(async (id: string) => order(id)),
     getTableOrder: vi.fn(async () => null),
     deliver: vi.fn(async () => undefined),
+    setGuestName: vi.fn(async () => undefined),
     ...over,
   } satisfies SyncApi;
 }
@@ -167,5 +169,23 @@ describe('sincronización de la cola sin conexión', () => {
     const a = api();
     expect(await runSync(store, a, ME)).toEqual({ sent: 0, failed: 0, stopped: false });
     expect(a.createOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe('nombre de la mesa sin conexión', () => {
+  it('espera al pedido creado sin conexión y luego pone el nombre', async () => {
+    const opened = create('a'); // primero se abre la mesa, luego se pone el nombre
+    const name: GuestNameEntry = {
+      ...base('n'),
+      kind: 'guestName',
+      orderClientId: 'order-a',
+      guestName: 'Sr. López',
+    };
+    const { store, map } = memoryStore([opened, name]);
+    const a = api();
+    const r = await runSync(store, a, ME);
+    expect(r).toEqual({ sent: 2, failed: 0, stopped: false });
+    expect(a.setGuestName).toHaveBeenCalledWith('srv-1', 'Sr. López');
+    expect(map.size).toBe(0);
   });
 });

@@ -298,6 +298,15 @@ platos en cocina (PIN `3333`).
 Solo para el dueño. Todas las fechas y horas son de Ecuador (`America/Guayaquil`): un cobro a
 las 23:30 cuenta en ese día, no en el siguiente (lo comprueba `apps/api/test/reports.e2e-spec.ts`).
 
+## Nombre en la mesa y platos en varias estaciones
+
+- **A nombre de:** al abrir una mesa, el mesero puede escribir a nombre de quién está (opcional);
+  en la mesa, **Cambiar** lo edita. Se ve en mesas, cocina, caja y panel.
+- **Platos en varias estaciones:** en **Administrar → Menú**, al editar un plato, marca en
+  **«También se prepara en»** las estaciones adicionales (ej.: arroz con carne asada → Cocina y
+  Parrilla). Cada estación recibe el plato en su pantalla; el mesero ve el avance («1 de 2 listo»)
+  y recibe un solo aviso cuando todas terminan. En la cuenta sale una sola vez.
+
 ## Restaurantes nuevos (varios clientes)
 
 doGui es multi-restaurante: cada restaurante tiene sus propios datos y su dueño nunca ve los de

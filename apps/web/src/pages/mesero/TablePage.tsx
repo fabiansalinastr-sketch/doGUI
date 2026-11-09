@@ -1,6 +1,8 @@
-import { ArrowLeft, Check, Hourglass } from 'lucide-react';
+import { ArrowLeft, Check, Hourglass, Pencil, UserRound } from 'lucide-react';
 import {
   formatCents,
+  MAX_GUEST_NAME_LENGTH,
+  normalizeGuestName,
   type OrderDto,
   type OrderItemDto,
   SocketEvents,
@@ -44,9 +46,14 @@ export function TablePage() {
   const setOrder = orderQ.setData;
   const loadError = orderQ.error ?? tablesQ.error;
   const queued = entries.filter((e) => e.tableId === tableId);
-  const queuedRounds = queued.filter((e) => e.kind !== 'deliver');
+  const queuedRounds = queued.filter((e) => e.kind === 'createOrder' || e.kind === 'addRound');
+  // Último nombre puesto sin conexión (aún sin enviar): se muestra en lugar del del servidor.
+  const queuedName = queued.filter((e) => e.kind === 'guestName').at(-1);
   const pendingDelivery = new Set(queued.flatMap((e) => (e.kind === 'deliver' ? e.itemIds : [])));
   const [guests, setGuests] = useState<number | null>(null);
+  const [newGuestName, setNewGuestName] = useState('');
+  const [naming, setNaming] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
   const [cancelling, setCancelling] = useState<OrderItemDto | null>(null);
   const [reason, setReason] = useState('');
   const [moving, setMoving] = useState(false);
@@ -118,6 +125,49 @@ export function TablePage() {
     } catch (e) {
       if (isNetworkError(e)) await queueIt();
       else action.setError(errorMessage(e));
+    }
+  }
+
+  async function saveGuestName() {
+    if (!order || !me) return;
+    const guestName = normalizeGuestName(nameDraft);
+    const queueIt = () =>
+      enqueue({
+        kind: 'guestName',
+        restaurantId: me.restaurant.id,
+        userId: me.user.id,
+        userName: me.user.name,
+        tableId,
+        tableName: table?.name ?? 'Mesa',
+        orderId: order.id,
+        guestName,
+        lines: [
+          {
+            name: guestName ? `A nombre de «${guestName}»` : 'Quitar el nombre',
+            quantity: 0,
+            notes: null,
+          },
+        ],
+      });
+    action.setError(null);
+    if (!isOnline()) {
+      await queueIt();
+      setNaming(false);
+      return;
+    }
+    try {
+      setOrder(
+        await apiFetch<OrderDto>(`/orders/${order.id}/guest-name`, {
+          method: 'POST',
+          body: { guestName },
+        }),
+      );
+      setNaming(false);
+    } catch (e) {
+      if (isNetworkError(e)) {
+        await queueIt();
+        setNaming(false);
+      } else action.setError(errorMessage(e));
     }
   }
 
@@ -232,8 +282,19 @@ export function TablePage() {
               ))}
             </div>
           </div>
+          <Field label="A nombre de (opcional)" hint="Ej.: Sr. López, Cumpleaños Andrea">
+            {(id) => (
+              <TextInput
+                id={id}
+                value={newGuestName}
+                maxLength={MAX_GUEST_NAME_LENGTH}
+                autoComplete="off"
+                onChange={(e) => setNewGuestName(e.target.value)}
+              />
+            )}
+          </Field>
           <Link
-            to={`/mesero/mesa/${table.id}/agregar${guests ? `?personas=${guests}` : ''}`}
+            to={`/mesero/mesa/${table.id}/agregar${openParams(guests, newGuestName)}`}
             className="btn-primary h-16 text-xl"
           >
             Tomar pedido
@@ -264,6 +325,32 @@ export function TablePage() {
             {order.waiterName} · {formatElapsed(order.openedAt, now)}
             {order.guests ? ` · ${order.guests} personas` : ''}
           </p>
+          <div className="flex w-full items-center gap-2">
+            <UserRound className="h-5 w-5 shrink-0 text-slate-400" aria-hidden />
+            <p className="min-w-0 flex-1 truncate text-lg">
+              {(queuedName?.kind === 'guestName' ? queuedName.guestName : order.guestName) ?? (
+                <span className="text-slate-400">Sin nombre</span>
+              )}
+              {queuedName && <span className="text-sm text-sky-300"> · por enviar</span>}
+            </p>
+            {order.status !== 'CERRADO' && (
+              <button
+                type="button"
+                className="btn-secondary px-3 text-base"
+                onClick={() => {
+                  action.setError(null);
+                  setNameDraft(
+                    (queuedName?.kind === 'guestName' ? queuedName.guestName : order.guestName) ??
+                      '',
+                  );
+                  setNaming(true);
+                }}
+              >
+                <Pencil className="h-4 w-4" aria-hidden />
+                {order.guestName || queuedName ? 'Cambiar' : 'Poner nombre'}
+              </button>
+            )}
+          </div>
           {readyCount > 0 && (
             <div className="flex w-full items-center gap-3 rounded-xl bg-emerald-950/60 p-2 ring-1 ring-emerald-500">
               <p className="flex-1 font-bold text-emerald-300">
@@ -307,7 +394,8 @@ export function TablePage() {
                       </p>
                       {i.notes && <p className="font-semibold text-amber-300">“{i.notes}”</p>}
                       <p className="text-sm text-slate-400">
-                        {i.stationName} · {formatCents(i.unitPriceCents * i.quantity)}
+                        {i.stations.length > 1 ? <StationsProgress item={i} /> : i.stationName} ·{' '}
+                        {formatCents(i.unitPriceCents * i.quantity)}
                       </p>
                       {i.status === 'CANCELADO' && i.cancelReason && (
                         <p className="text-sm text-red-300">
@@ -490,6 +578,41 @@ export function TablePage() {
         )}
         <ErrorText>{action.error}</ErrorText>
       </Modal>
+      <Modal
+        open={naming}
+        title="A nombre de"
+        onClose={() => setNaming(false)}
+        footer={
+          <>
+            <button type="button" className="btn-secondary flex-1" onClick={() => setNaming(false)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn-primary flex-1"
+              disabled={action.busy}
+              onClick={() => void saveGuestName()}
+            >
+              Guardar
+            </button>
+          </>
+        }
+      >
+        <Field label="Nombre" hint="Déjalo vacío para quitarlo.">
+          {(id) => (
+            <TextInput
+              id={id}
+              autoFocus
+              value={nameDraft}
+              maxLength={MAX_GUEST_NAME_LENGTH}
+              autoComplete="off"
+              onChange={(e) => setNameDraft(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void saveGuestName()}
+            />
+          )}
+        </Field>
+        <ErrorText>{action.error}</ErrorText>
+      </Modal>
     </AppShell>
   );
 }
@@ -567,5 +690,42 @@ function Notice({ text }: { text: string }) {
     >
       <Check className={ic} aria-hidden /> {text}
     </p>
+  );
+}
+
+/** Parámetros para abrir la mesa: personas y nombre (opcionales). */
+function openParams(guests: number | null, guestName: string): string {
+  const p = new URLSearchParams();
+  if (guests) p.set('personas', String(guests));
+  const name = normalizeGuestName(guestName);
+  if (name) p.set('nombre', name);
+  const q = p.toString();
+  return q ? `?${q}` : '';
+}
+
+/** "Cocina ✓ · Parrilla …": en qué va cada estación de un plato compartido. */
+function StationsProgress({ item }: { item: OrderItemDto }) {
+  const done = item.stations.filter((s) => s.status === 'LISTO' || s.status === 'ENTREGADO').length;
+  return (
+    <span>
+      {item.stations.map((s, idx) => {
+        const ok = s.status === 'LISTO' || s.status === 'ENTREGADO';
+        return (
+          <span key={s.itemId}>
+            {idx > 0 && ' + '}
+            <span className={ok ? 'text-emerald-300' : ''}>
+              {s.stationName}
+              {ok && <Check className={ic} aria-label="listo" />}
+            </span>
+          </span>
+        );
+      })}
+      {item.status === 'EN_PREPARACION' && done > 0 && (
+        <span className="text-slate-300">
+          {' '}
+          ({done} de {item.stations.length} listo)
+        </span>
+      )}
+    </span>
   );
 }

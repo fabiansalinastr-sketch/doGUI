@@ -120,6 +120,9 @@ function TableList({
           >
             <div className="min-w-0 flex-1">
               <p className="text-2xl font-black">{t.name}</p>
+              {t.order?.guestName && (
+                <p className="truncate text-lg font-bold">{t.order.guestName}</p>
+              )}
               <p className="text-sm text-slate-300">
                 #{t.order!.number} · {t.order!.waiterName.split(' ')[0]} ·{' '}
                 {formatElapsed(t.order!.openedAt, now)}

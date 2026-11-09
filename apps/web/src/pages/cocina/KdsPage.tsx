@@ -331,6 +331,9 @@ function TicketCard({
       <header className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
         <div className="min-w-0">
           <p className="truncate text-3xl font-black leading-tight">{ticket.tableName}</p>
+          {ticket.guestName && (
+            <p className="truncate text-lg font-bold text-amber-200">{ticket.guestName}</p>
+          )}
           <p className="text-lg text-slate-300">
             #{ticket.orderNumber} · {ticket.waiterName.split(' ')[0]}
             {ticket.roundNumber > 1 ? ` · ronda ${ticket.roundNumber}` : ''}

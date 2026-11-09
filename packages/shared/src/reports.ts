@@ -226,6 +226,7 @@ export interface CancellationDto {
   at: string;
   orderNumber: number;
   tableName: string;
+  guestName: string | null;
   dishName: string;
   quantity: number;
   amountCents: number;
@@ -240,6 +241,7 @@ export interface DiscountDto {
   at: string;
   orderNumber: number;
   tableName: string;
+  guestName: string | null;
   type: DiscountType;
   /** Centavos (MONTO) o puntos básicos (PORCENTAJE). */
   value: number;

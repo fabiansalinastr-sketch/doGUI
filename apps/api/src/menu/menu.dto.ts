@@ -2,6 +2,7 @@ import { MAX_PRICE_CENTS } from '@dogui/shared';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsInt,
   IsOptional,
@@ -52,6 +53,12 @@ export class CreateDishDto {
   @IsUUID('4', { message: 'Elige la estación que prepara el plato.' })
   stationId: string;
 
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5, { message: 'Máximo 5 estaciones adicionales.' })
+  @IsUUID('4', { each: true, message: 'Alguna estación adicional no es válida.' })
+  extraStationIds?: string[];
+
   @Transform(trim)
   @IsString({ message: 'El nombre es obligatorio.' })
   @Length(2, 80, { message: 'El nombre debe tener entre 2 y 80 caracteres.' })
@@ -97,6 +104,12 @@ export class UpdateDishDto {
   @IsOptional()
   @IsUUID('4', { message: 'Elige la estación que prepara el plato.' })
   stationId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5, { message: 'Máximo 5 estaciones adicionales.' })
+  @IsUUID('4', { each: true, message: 'Alguna estación adicional no es válida.' })
+  extraStationIds?: string[];
 
   @IsOptional()
   @Transform(trim)

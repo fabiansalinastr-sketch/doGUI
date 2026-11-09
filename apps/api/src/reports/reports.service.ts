@@ -338,6 +338,7 @@ export class ReportsService {
         JOIN orders o ON o.id = i."orderId" AND o."restaurantId" = ${rid}::uuid
         JOIN dishes d ON d.id = i."dishId" AND d."restaurantId" = ${rid}::uuid
         WHERE i."restaurantId" = ${rid}::uuid
+          AND i."parentItemId" IS NULL
           AND i.status <> 'CANCELADO'
           AND o.status = 'CERRADO'
           AND o."closedAt" >= ${b.start} AND o."closedAt" < ${b.end}
@@ -425,6 +426,7 @@ export class ReportsService {
       at: Date;
       number: number;
       table: string;
+      guest: string | null;
       dish: string;
       quantity: number;
       cents: number;
@@ -433,7 +435,7 @@ export class ReportsService {
       started: boolean;
     }>(
       (rid) => Prisma.sql`
-        SELECT i.id, i."cancelledAt" AS at, o.number, t.name AS "table", i."dishName" AS dish,
+        SELECT i.id, i."cancelledAt" AS at, o.number, t.name AS "table", o."guestName" AS guest, i."dishName" AS dish,
                i.quantity, i.quantity * i."unitPriceCents" AS cents, i."cancelReason" AS reason,
                u.name AS by, (i."preparingAt" IS NOT NULL) AS started
         FROM order_items i
@@ -441,6 +443,7 @@ export class ReportsService {
         JOIN dining_tables t ON t.id = o."tableId" AND t."restaurantId" = ${rid}::uuid
         LEFT JOIN users u ON u.id = i."cancelledById" AND u."restaurantId" = ${rid}::uuid
         WHERE i."restaurantId" = ${rid}::uuid
+          AND i."parentItemId" IS NULL
           AND i.status = 'CANCELADO'
           AND i."cancelledAt" >= ${b.start} AND i."cancelledAt" < ${b.end}
         ORDER BY i."cancelledAt" DESC`,
@@ -453,6 +456,7 @@ export class ReportsService {
         at: r.at.toISOString(),
         orderNumber: r.number,
         tableName: r.table,
+        guestName: r.guest,
         dishName: r.dish,
         quantity: r.quantity,
         amountCents: n(r.cents),
@@ -476,6 +480,7 @@ export class ReportsService {
       at: Date;
       number: number;
       table: string;
+      guest: string | null;
       type: DiscountType;
       value: number;
       cents: number;
@@ -484,7 +489,7 @@ export class ReportsService {
       paid: boolean;
     }>(
       (rid) => Prisma.sql`
-        SELECT b.id, COALESCE(b."paidAt", b."createdAt") AS at, o.number, t.name AS "table",
+        SELECT b.id, COALESCE(b."paidAt", b."createdAt") AS at, o.number, t.name AS "table", o."guestName" AS guest,
                b."discountType"::text AS type, b."discountValue" AS value,
                b."discountCents" AS cents, b."discountReason" AS reason, u.name AS by,
                (b.status = 'PAGADA') AS paid
@@ -506,6 +511,7 @@ export class ReportsService {
         at: r.at.toISOString(),
         orderNumber: r.number,
         tableName: r.table,
+        guestName: r.guest,
         type: r.type,
         value: r.value,
         discountCents: r.cents,

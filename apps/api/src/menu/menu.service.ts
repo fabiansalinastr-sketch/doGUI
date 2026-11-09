@@ -33,6 +33,7 @@ export function toDishDto(d: Dish): DishDto {
     id: d.id,
     categoryId: d.categoryId,
     stationId: d.stationId,
+    extraStationIds: d.extraStationIds,
     name: d.name,
     description: d.description,
     ingredients: d.ingredients,
@@ -114,7 +115,9 @@ export class MenuService {
   async updateStation(id: string, dto: UpdateStationDto): Promise<StationDto> {
     await this.findStation(id);
     if (dto.active === false) {
-      const dishes = await this.tp.db.dish.count({ where: { stationId: id, ...notArchived } });
+      const dishes = await this.tp.db.dish.count({
+        where: { OR: [{ stationId: id }, { extraStationIds: { has: id } }], ...notArchived },
+      });
       if (dishes > 0) {
         throw new ConflictException(
           `La estación tiene ${dishes} plato(s). Pásalos a otra estación antes de desactivarla.`,
@@ -198,6 +201,7 @@ export class MenuService {
 
   async createDish(dto: CreateDishDto): Promise<DishDto> {
     await this.assertReferences(dto.categoryId, dto.stationId);
+    const extraStationIds = await this.checkExtraStations(dto.stationId, dto.extraStationIds);
     const sortOrder =
       (await this.tp.db.dish.count({ where: { categoryId: dto.categoryId, ...notArchived } })) + 1;
     const d = await this.tp.db.dish.create({
@@ -205,6 +209,7 @@ export class MenuService {
         restaurantId: requireRestaurantId(),
         categoryId: dto.categoryId,
         stationId: dto.stationId,
+        extraStationIds,
         name: dto.name,
         description: dto.description ?? '',
         ingredients: dto.ingredients ?? [],
@@ -223,7 +228,18 @@ export class MenuService {
     if (current.archivedAt)
       throw new ConflictException('El plato está archivado. Restáuralo para editarlo.');
     await this.assertReferences(dto.categoryId, dto.stationId);
-    const d = await this.tp.db.dish.update({ where: { id }, data: dto });
+    // Al cambiar la estación principal se revisan de nuevo las adicionales (no pueden repetirla).
+    const extraStationIds =
+      dto.extraStationIds !== undefined || dto.stationId !== undefined
+        ? await this.checkExtraStations(
+            dto.stationId ?? current.stationId,
+            dto.extraStationIds ?? current.extraStationIds,
+          )
+        : undefined;
+    const d = await this.tp.db.dish.update({
+      where: { id },
+      data: { ...dto, ...(extraStationIds ? { extraStationIds } : {}) },
+    });
     if (dto.available !== undefined && dto.available !== current.available) {
       await this.events.record(DomainEventType.PLATO_DISPONIBILIDAD, {
         dishId: id,
@@ -304,6 +320,23 @@ export class MenuService {
       if (!s) throw new BadRequestException('La estación elegida no existe.');
       if (!s.active) throw new BadRequestException('La estación elegida está desactivada.');
     }
+  }
+
+  /**
+   * Estaciones adicionales de un plato: deben existir en ESTE restaurante, estar activas y no
+   * repetir la principal. Devuelve la lista sin duplicados y en el orden recibido.
+   */
+  private async checkExtraStations(mainStationId: string, ids: string[] = []): Promise<string[]> {
+    const unique = [...new Set(ids)].filter((id) => id !== mainStationId);
+    if (unique.length === 0) return [];
+    const found = await this.tp.db.station.findMany({
+      where: { id: { in: unique }, active: true },
+      select: { id: true },
+    });
+    if (found.length !== unique.length) {
+      throw new BadRequestException('Alguna estación adicional no existe o está desactivada.');
+    }
+    return unique;
   }
 
   private async assertAll(model: 'station' | 'category' | 'dish', ids: string[]): Promise<void> {

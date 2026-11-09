@@ -128,6 +128,7 @@ export interface BillingOverviewDto {
   orderStatus: string;
   tableId: string;
   tableName: string;
+  guestName: string | null;
   waiterName: string;
   /** Ítems cobrables (no cancelados). */
   items: (BillItemDto & { notDelivered: boolean })[];

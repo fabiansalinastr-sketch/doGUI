@@ -36,6 +36,7 @@ export interface KdsTicketDto {
   orderId: string;
   orderNumber: number;
   tableName: string;
+  guestName: string | null;
   waiterName: string;
   roundId: string;
   roundNumber: number;

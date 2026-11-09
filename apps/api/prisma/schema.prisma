@@ -134,28 +134,28 @@ model User {
   /// que el PIN sea único dentro del restaurante (bcrypt no sirve para eso por la sal).
   pinLookup    String?
 
-  active            Boolean   @default(true)
-  lastLoginAt       DateTime? @db.Timestamptz(3)
-  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+  active      Boolean   @default(true)
+  lastLoginAt DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
 
-  devicesLinked     Device[]       @relation("DeviceLinkedBy")
-  refreshTokens     RefreshToken[]
-  ordersAsWaiter    Order[]        @relation("OrderWaiter")
-  roundsSent        OrderRound[]   @relation("RoundSentBy")
-  itemsCreated      OrderItem[]    @relation("ItemCreatedBy")
-  itemsPreparing    OrderItem[]    @relation("ItemPreparingBy")
-  itemsReady        OrderItem[]    @relation("ItemReadyBy")
-  itemsDelivered    OrderItem[]    @relation("ItemDeliveredBy")
-  itemsCancelled    OrderItem[]    @relation("ItemCancelledBy")
-  discountsApplied  Bill[]         @relation("BillDiscountBy")
-  billsPaid         Bill[]         @relation("BillPaidBy")
-  payments          Payment[]
-  cashOpened        CashSession[]  @relation("CashOpenedBy")
-  cashClosed        CashSession[]  @relation("CashClosedBy")
-  events            DomainEvent[]
+  devicesLinked    Device[]       @relation("DeviceLinkedBy")
+  refreshTokens    RefreshToken[]
+  ordersAsWaiter   Order[]        @relation("OrderWaiter")
+  roundsSent       OrderRound[]   @relation("RoundSentBy")
+  itemsCreated     OrderItem[]    @relation("ItemCreatedBy")
+  itemsPreparing   OrderItem[]    @relation("ItemPreparingBy")
+  itemsReady       OrderItem[]    @relation("ItemReadyBy")
+  itemsDelivered   OrderItem[]    @relation("ItemDeliveredBy")
+  itemsCancelled   OrderItem[]    @relation("ItemCancelledBy")
+  discountsApplied Bill[]         @relation("BillDiscountBy")
+  billsPaid        Bill[]         @relation("BillPaidBy")
+  payments         Payment[]
+  cashOpened       CashSession[]  @relation("CashOpenedBy")
+  cashClosed       CashSession[]  @relation("CashClosedBy")
+  events           DomainEvent[]
 
   @@unique([restaurantId, pinLookup])
   @@index([restaurantId, role])
@@ -165,18 +165,18 @@ model User {
 /// Dispositivo compartido (tablet de cocina, celular de meseros) vinculado por el dueño.
 /// Con su token, los empleados entran solo con PIN.
 model Device {
-  id           String    @id @default(uuid()) @db.Uuid
-  restaurantId String    @db.Uuid
-  name         String
-  tokenHash    String    @unique
-  linkedById   String    @db.Uuid
-  lastSeenAt   DateTime? @db.Timestamptz(3)
-  revokedAt    DateTime? @db.Timestamptz(3)
+  id                String    @id @default(uuid()) @db.Uuid
+  restaurantId      String    @db.Uuid
+  name              String
+  tokenHash         String    @unique
+  linkedById        String    @db.Uuid
+  lastSeenAt        DateTime? @db.Timestamptz(3)
+  revokedAt         DateTime? @db.Timestamptz(3)
   /// Un PIN incorrecto no identifica a ningún usuario, así que los intentos fallidos se cuentan
   /// por dispositivo: tras varios fallos seguidos el dispositivo se bloquea unos minutos.
   pinFailedAttempts Int       @default(0)
   pinLockedUntil    DateTime? @db.Timestamptz(3)
-  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
 
   restaurant    Restaurant     @relation(fields: [restaurantId], references: [id])
   linkedBy      User           @relation("DeviceLinkedBy", fields: [linkedById], references: [id])
@@ -240,21 +240,24 @@ model Category {
 }
 
 model Dish {
-  id           String    @id @default(uuid()) @db.Uuid
-  restaurantId String    @db.Uuid
-  categoryId   String    @db.Uuid
-  stationId    String    @db.Uuid
-  name         String
-  description  String    @default("")
-  ingredients  String[]  @default([])
-  priceCents   Int
-  photoUrl     String?
-  available    Boolean   @default(true)
-  sortOrder    Int       @default(0)
+  id              String    @id @default(uuid()) @db.Uuid
+  restaurantId    String    @db.Uuid
+  categoryId      String    @db.Uuid
+  stationId       String    @db.Uuid
+  name            String
+  description     String    @default("")
+  ingredients     String[]  @default([])
+  priceCents      Int
+  photoUrl        String?
+  /// Estaciones adicionales donde también se prepara (además de stationId). Ej.: arroz con
+  /// carne asada → Cocina (principal) y Parrilla. Cada una recibe el plato en su pantalla.
+  extraStationIds String[]  @default([]) @db.Uuid
+  available       Boolean   @default(true)
+  sortOrder       Int       @default(0)
   /// Los platos no se borran (los pedidos históricos los referencian); se archivan.
-  archivedAt   DateTime? @db.Timestamptz(3)
-  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  archivedAt      DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 
   restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
   category   Category    @relation(fields: [categoryId], references: [id])
@@ -286,21 +289,23 @@ model DiningTable {
 // ─────────────────────────── Pedidos ───────────────────────────
 
 model Order {
-  id           String      @id @default(uuid()) @db.Uuid
-  restaurantId String      @db.Uuid
+  id              String      @id @default(uuid()) @db.Uuid
+  restaurantId    String      @db.Uuid
   /// UUID generado en el dispositivo: hace idempotente la sincronización offline.
-  clientId     String      @db.Uuid
+  clientId        String      @db.Uuid
   /// Número correlativo por restaurante, para mostrar en cocina y caja.
-  number       Int
-  tableId      String      @db.Uuid
-  waiterId     String      @db.Uuid
-  status       OrderStatus @default(ABIERTO)
-  guests       Int?
-  openedAt     DateTime    @default(now()) @db.Timestamptz(3)
-  billRequestedAt DateTime? @db.Timestamptz(3)
-  closedAt     DateTime?   @db.Timestamptz(3)
-  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
+  number          Int
+  tableId         String      @db.Uuid
+  waiterId        String      @db.Uuid
+  status          OrderStatus @default(ABIERTO)
+  guests          Int?
+  /// A nombre de quién está la mesa (opcional): "Sr. López", "Cumpleaños Andrea".
+  guestName       String?
+  openedAt        DateTime    @default(now()) @db.Timestamptz(3)
+  billRequestedAt DateTime?   @db.Timestamptz(3)
+  closedAt        DateTime?   @db.Timestamptz(3)
+  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @db.Timestamptz(3)
 
   restaurant Restaurant   @relation(fields: [restaurantId], references: [id])
   table      DiningTable  @relation(fields: [tableId], references: [id])
@@ -337,13 +342,13 @@ model OrderRound {
 }
 
 model OrderItem {
-  id           String     @id @default(uuid()) @db.Uuid
-  restaurantId String     @db.Uuid
-  orderId      String     @db.Uuid
-  roundId      String     @db.Uuid
-  clientId     String     @db.Uuid
-  dishId       String     @db.Uuid
-  stationId    String     @db.Uuid
+  id             String     @id @default(uuid()) @db.Uuid
+  restaurantId   String     @db.Uuid
+  orderId        String     @db.Uuid
+  roundId        String     @db.Uuid
+  clientId       String     @db.Uuid
+  dishId         String     @db.Uuid
+  stationId      String     @db.Uuid
   /// Copia del nombre y precio al momento de la venta: los reportes no cambian si se edita el menú.
   dishName       String
   unitPriceCents Int
@@ -352,6 +357,10 @@ model OrderItem {
   status         ItemStatus @default(PENDIENTE)
   /// Parte de la cuenta en la que se cobra (al dividir por ítems).
   billId         String?    @db.Uuid
+  /// Si el plato se prepara en varias estaciones, cada estación extra tiene su propia fila
+  /// ("parte") que apunta al ítem principal. Las partes no tienen precio ni se cobran: el
+  /// plato está listo cuando el principal y todas sus partes lo están.
+  parentItemId   String?    @db.Uuid
 
   createdAt     DateTime  @default(now()) @db.Timestamptz(3)
   createdById   String    @db.Uuid
@@ -366,22 +375,25 @@ model OrderItem {
   cancelReason  String?
   updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
 
-  restaurant  Restaurant @relation(fields: [restaurantId], references: [id])
-  order       Order      @relation(fields: [orderId], references: [id])
-  round       OrderRound @relation(fields: [roundId], references: [id])
-  dish        Dish       @relation(fields: [dishId], references: [id])
-  station     Station    @relation(fields: [stationId], references: [id])
-  bill        Bill?      @relation(fields: [billId], references: [id])
-  createdBy   User       @relation("ItemCreatedBy", fields: [createdById], references: [id])
-  preparingBy User?      @relation("ItemPreparingBy", fields: [preparingById], references: [id])
-  readyBy     User?      @relation("ItemReadyBy", fields: [readyById], references: [id])
-  deliveredBy User?      @relation("ItemDeliveredBy", fields: [deliveredById], references: [id])
-  cancelledBy User?      @relation("ItemCancelledBy", fields: [cancelledById], references: [id])
+  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id])
+  order       Order       @relation(fields: [orderId], references: [id])
+  round       OrderRound  @relation(fields: [roundId], references: [id])
+  dish        Dish        @relation(fields: [dishId], references: [id])
+  station     Station     @relation(fields: [stationId], references: [id])
+  bill        Bill?       @relation(fields: [billId], references: [id])
+  parent      OrderItem?  @relation("ItemParts", fields: [parentItemId], references: [id])
+  parts       OrderItem[] @relation("ItemParts")
+  createdBy   User        @relation("ItemCreatedBy", fields: [createdById], references: [id])
+  preparingBy User?       @relation("ItemPreparingBy", fields: [preparingById], references: [id])
+  readyBy     User?       @relation("ItemReadyBy", fields: [readyById], references: [id])
+  deliveredBy User?       @relation("ItemDeliveredBy", fields: [deliveredById], references: [id])
+  cancelledBy User?       @relation("ItemCancelledBy", fields: [cancelledById], references: [id])
 
   @@unique([restaurantId, clientId])
   @@index([restaurantId, stationId, status])
   @@index([restaurantId, createdAt])
   @@index([orderId])
+  @@index([parentItemId])
   @@map("order_items")
 }
 
@@ -455,9 +467,9 @@ model Bill {
   discountType   DiscountType?
   /// Centavos si es MONTO; puntos básicos si es PORCENTAJE.
   discountValue  Int?
-  discountCents  Int     @default(0)
+  discountCents  Int           @default(0)
   discountReason String?
-  discountById   String? @db.Uuid
+  discountById   String?       @db.Uuid
   baseCents      Int
   ivaCents       Int
   serviceCents   Int

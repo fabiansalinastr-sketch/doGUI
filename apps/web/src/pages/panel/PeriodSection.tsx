@@ -258,7 +258,9 @@ export function PeriodSection() {
                         <p className="tabular-nums">{formatCents(c.amountCents)}</p>
                       </div>
                       <p className="text-sm text-slate-400">
-                        {c.tableName} · #{c.orderNumber} · {dayTime(c.at)} · {c.byName}
+                        {c.tableName}
+                        {c.guestName ? ` (${c.guestName})` : ''} · #{c.orderNumber} ·{' '}
+                        {dayTime(c.at)} · {c.byName}
                         {c.started && ' · ya estaba en preparación'}
                       </p>
                       <p className="text-sm text-slate-300">«{c.reason}»</p>
@@ -280,7 +282,8 @@ export function PeriodSection() {
                     <li key={d.billId} className="flex flex-col gap-0.5 py-2">
                       <div className="flex items-baseline gap-2">
                         <p className="min-w-0 flex-1 truncate font-medium">
-                          {d.tableName} · #{d.orderNumber}
+                          {d.tableName}
+                          {d.guestName ? ` (${d.guestName})` : ''} · #{d.orderNumber}
                           {d.type === 'PORCENTAJE' && (
                             <span className="text-slate-400"> ({d.value / 100} %)</span>
                           )}

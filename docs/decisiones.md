@@ -360,3 +360,26 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   y se niega si un correo de prueba ya lo usa otro restaurante. El borrado por restaurante
   (`deleteRestaurants`) es una sola transacción y lo comparten el seed y los tests.
 - **2026-11-09 · Evento `plataforma.restaurante_creado`** en `DomainEvent`, para el historial.
+
+## Nombre en la mesa y platos en varias estaciones
+
+- **2026-11-09 · «A nombre de» opcional** en el pedido (`Order.guestName`, hasta 60 caracteres):
+  se escribe al abrir la mesa o después («Cambiar»). Se ve en las tarjetas de mesas, la pantalla
+  de la mesa, la tarjeta de cocina, la caja y el panel (anulaciones y descuentos). No reemplaza
+  la cédula/RUC del comprobante. Sin conexión, el nombre va en la cola como el resto del pedido.
+- **2026-11-09 · Platos con partes en varias estaciones.** El plato tiene su estación principal y
+  `extraStationIds`. Al pedirlo se crea el ítem principal (con precio) y una **parte** por cada
+  estación adicional: una fila de `order_items` con `parentItemId`, precio 0 (restricción en la
+  base) y el mismo nombre, cantidad y notas. Así la pantalla de cocina, sus estados, el deshacer y
+  los tiempos por estación funcionan sin cambios: cada estación ve el plato completo (decisión del
+  dueño: sin detallar qué parte le toca).
+- **2026-11-09 · Estado combinado** (`combinedStatus`): listo cuando TODAS las estaciones lo
+  terminaron; en preparación apenas una empieza. El mesero ve un solo plato con el avance
+  («Cocina + Parrilla ✓ (1 de 2 listo)») y recibe **un solo aviso** cuando la última estación
+  termina. Entregar o cancelar actúa sobre el plato completo.
+- **2026-11-09 · Las partes no se cobran ni se cuentan dos veces:** caja, comprobante, «platos más
+  vendidos» y anulaciones usan solo el ítem principal; el tiempo de preparación por estación sí
+  cuenta cada parte en su estación.
+- **2026-11-09 · Idempotencia:** el `clientId` de cada parte se deriva del del plato y la estación
+  (hash estable), así un reenvío sin conexión no duplica partes.
+- **2026-11-09 · Una estación usada como adicional no se puede desactivar** (igual que la principal).

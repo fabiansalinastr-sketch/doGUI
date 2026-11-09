@@ -123,7 +123,9 @@ export function BillPage() {
   const emptyPart = mode === 'ITEMS' && itemParts.some((p) => p.items.length === 0);
 
   return (
-    <AppShell title={`${data.tableName} · cuenta #${data.orderNumber}`}>
+    <AppShell
+      title={`${data.tableName}${data.guestName ? ` · ${data.guestName}` : ''} · cuenta #${data.orderNumber}`}
+    >
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4">
         <Link to="/caja" className="btn-secondary self-start text-base">
           <ArrowLeft className={ic} aria-hidden /> Caja

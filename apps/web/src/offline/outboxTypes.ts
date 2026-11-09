@@ -2,7 +2,8 @@ import { type AddRoundRequest, type CreateOrderRequest } from '@dogui/shared';
 
 /**
  * Operaciones del mesero guardadas en el dispositivo hasta poder enviarlas. Sin conexión se
- * permite: abrir mesa (primera ronda), agregar rondas y marcar platos entregados. Lo demás
+ * permite: abrir mesa (primera ronda), agregar rondas, marcar platos entregados y poner el
+ * nombre de la mesa. Lo demás
  * (cancelar, mover, pedir cuenta, caja) requiere conexión.
  */
 export type OutboxStatus = 'pendiente' | 'error';
@@ -43,10 +44,19 @@ export interface DeliverEntry extends Base {
   itemIds: string[];
 }
 
-export type OutboxEntry = CreateOrderEntry | AddRoundEntry | DeliverEntry;
+/** A nombre de quién está la mesa (cambio hecho sin conexión). */
+export interface GuestNameEntry extends Base {
+  kind: 'guestName';
+  orderId?: string;
+  orderClientId?: string;
+  guestName: string | null;
+}
+
+export type OutboxEntry = CreateOrderEntry | AddRoundEntry | DeliverEntry | GuestNameEntry;
 
 export const OUTBOX_KIND_LABELS: Record<OutboxEntry['kind'], string> = {
   createOrder: 'Pedido nuevo',
   addRound: 'Más platos',
   deliver: 'Entrega',
+  guestName: 'Nombre de la mesa',
 };

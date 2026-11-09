@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { splitByStation } from './orders';
+import { combinedStatus, normalizeGuestName } from './orders';
 
 describe('splitByStation (división del pedido por estación)', () => {
   const items = [
@@ -28,5 +29,29 @@ describe('splitByStation (división del pedido por estación)', () => {
 
   it('sin ítems → sin grupos', () => {
     expect(splitByStation([])).toEqual([]);
+  });
+});
+
+describe('combinedStatus (plato en varias estaciones)', () => {
+  it.each([
+    [['PENDIENTE', 'PENDIENTE'], 'PENDIENTE'],
+    [['EN_PREPARACION', 'PENDIENTE'], 'EN_PREPARACION'],
+    [['LISTO', 'PENDIENTE'], 'EN_PREPARACION'],
+    [['LISTO', 'LISTO'], 'LISTO'],
+    [['LISTO', 'ENTREGADO'], 'LISTO'],
+    [['ENTREGADO', 'ENTREGADO'], 'ENTREGADO'],
+    [['CANCELADO', 'CANCELADO'], 'CANCELADO'],
+    [['LISTO'], 'LISTO'],
+  ] as const)('%j → %s', (statuses, expected) => {
+    expect(combinedStatus(statuses)).toBe(expected);
+  });
+});
+
+describe('normalizeGuestName', () => {
+  it('quita espacios de más y deja null si está vacío', () => {
+    expect(normalizeGuestName('  Sr.   López ')).toBe('Sr. López');
+    expect(normalizeGuestName('   ')).toBeNull();
+    expect(normalizeGuestName(null)).toBeNull();
+    expect(normalizeGuestName('x'.repeat(80))).toHaveLength(60);
   });
 });

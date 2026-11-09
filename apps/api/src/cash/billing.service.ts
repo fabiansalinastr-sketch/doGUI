@@ -12,6 +12,7 @@ import {
   type BillTotals,
   BillingError,
   calculateBill,
+  combinedStatus,
   CONSUMIDOR_FINAL_ID,
   type CreateBillsRequest,
   type CustomerDto,
@@ -42,7 +43,10 @@ import { FacturacionService } from './facturacion.service';
 type Tx = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
 
 const BILL_INCLUDE = {
-  items: { where: { status: { not: 'CANCELADO' } }, orderBy: { createdAt: 'asc' } },
+  items: {
+    where: { status: { not: 'CANCELADO' }, parentItemId: null },
+    orderBy: { createdAt: 'asc' },
+  },
   payments: { orderBy: { createdAt: 'asc' } },
   invoice: { select: { id: true, number: true } },
   discountBy: { select: { name: true } },
@@ -101,7 +105,11 @@ export class BillingService {
       include: {
         table: true,
         waiter: { select: { name: true } },
-        items: { where: { status: { not: 'CANCELADO' } }, orderBy: { createdAt: 'asc' } },
+        items: {
+          where: { status: { not: 'CANCELADO' }, parentItemId: null },
+          orderBy: { createdAt: 'asc' },
+          include: { parts: { select: { status: true } } },
+        },
         bills: { include: BILL_INCLUDE, orderBy: { partNumber: 'asc' } },
       },
     });
@@ -113,7 +121,8 @@ export class BillingService {
       dishName: i.dishName,
       quantity: i.quantity,
       unitPriceCents: i.unitPriceCents,
-      status: i.status,
+      // Plato en varias estaciones: entregado cuando todas sus partes lo están.
+      status: combinedStatus([i.status, ...i.parts.map((p) => p.status)]),
     }));
     return {
       orderId: order.id,
@@ -121,6 +130,7 @@ export class BillingService {
       orderStatus: order.status,
       tableId: order.tableId,
       tableName: order.table.name,
+      guestName: order.guestName,
       waiterName: order.waiter.name,
       items: all.map((i) => ({ ...i, notDelivered: i.status !== 'ENTREGADO' })),
       totals: calculateBill(order.items, settingsOf(r)),
@@ -139,7 +149,10 @@ export class BillingService {
     const session = await this.cash.requireOpen();
     const order = await this.tp.db.order.findUnique({
       where: { id: orderId },
-      include: { items: { where: { status: { not: 'CANCELADO' } } }, bills: true },
+      include: {
+        items: { where: { status: { not: 'CANCELADO' }, parentItemId: null } },
+        bills: true,
+      },
     });
     if (!order) throw new NotFoundException('No se encontró el pedido.');
     if (order.status === 'CERRADO') throw new ConflictException('El pedido ya está cerrado.');
@@ -428,7 +441,12 @@ export class BillingService {
       const [pendingBills, unbilled] = await Promise.all([
         tx.bill.count({ where: { orderId: bill.orderId, status: 'ABIERTA' } }),
         tx.orderItem.count({
-          where: { orderId: bill.orderId, status: { not: 'CANCELADO' }, billId: null },
+          where: {
+            orderId: bill.orderId,
+            status: { not: 'CANCELADO' },
+            billId: null,
+            parentItemId: null,
+          },
         }),
       ]);
       if (pendingBills === 0 && unbilled === 0) {
@@ -616,7 +634,10 @@ export class BillingService {
             order: {
               include: {
                 table: true,
-                items: { where: { status: { not: 'CANCELADO' } }, orderBy: { createdAt: 'asc' } },
+                items: {
+                  where: { status: { not: 'CANCELADO' }, parentItemId: null },
+                  orderBy: { createdAt: 'asc' },
+                },
               },
             },
             paidBy: { select: { name: true } },

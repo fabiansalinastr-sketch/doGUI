@@ -5,6 +5,7 @@ import {
   type OrderDto,
   QUICK_NOTES,
   splitByStation,
+  normalizeGuestName,
 } from '@dogui/shared';
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -56,12 +57,17 @@ function saveCart(tableId: string, cart: Cart): void {
 
 /** Resumen "Cocina (3) · Parrilla (1)" de lo que se envió a cada estación. */
 function sentSummary(menu: MenuResponse | null, cart: Cart): string {
-  const stationOf = new Map(
-    (menu?.categories ?? []).flatMap((c) => c.dishes).map((d) => [d.id, d.stationId]),
+  // Un plato con estaciones adicionales llega a cada una de ellas.
+  const stationsOf = new Map(
+    (menu?.categories ?? [])
+      .flatMap((c) => c.dishes)
+      .map((d) => [d.id, [d.stationId, ...(d.extraStationIds ?? [])]]),
   );
   const names = new Map((menu?.stations ?? []).map((s) => [s.id, s.name]));
   return splitByStation(
-    cart.lines.map((l) => ({ ...l, stationId: stationOf.get(l.dishId) ?? '?' })),
+    cart.lines.flatMap((l) =>
+      (stationsOf.get(l.dishId) ?? ['?']).map((stationId) => ({ ...l, stationId })),
+    ),
   )
     .map(
       (g) =>
@@ -128,6 +134,7 @@ export function OrderComposerPage() {
       roundClientId: ready.roundClientId!,
       tableId,
       guests: Number(params.get('personas')) || null,
+      guestName: normalizeGuestName(params.get('nombre')),
       items,
     };
 

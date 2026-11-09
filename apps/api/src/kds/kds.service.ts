@@ -7,6 +7,7 @@ import {
 import {
   type AuthUser,
   canKdsTransition,
+  combinedStatus,
   DomainEventType,
   type KdsChange,
   type KdsTargetStatus,
@@ -71,6 +72,7 @@ export class KdsService {
           orderId: i.orderId,
           orderNumber: i.order.number,
           tableName: i.order.table.name,
+          guestName: i.order.guestName,
           waiterName: i.order.waiter.name,
           roundId: i.roundId,
           roundNumber: i.round.number,
@@ -155,7 +157,7 @@ export class KdsService {
       }
     });
 
-    this.notify(items, changes);
+    await this.notify(items, changes);
     return changes;
   }
 
@@ -199,7 +201,7 @@ export class KdsService {
     });
 
     const reverted = changes.map((c) => ({ itemId: c.itemId, from: c.to, to: c.from }));
-    this.notify(items, reverted);
+    await this.notify(items, reverted);
     return reverted;
   }
 
@@ -207,38 +209,50 @@ export class KdsService {
 
   /** Platos listos esperando ser llevados (de todo el restaurante; la web filtra "mis mesas"). */
   async readyItems(): Promise<ReadyItemDto[]> {
-    const items = await this.tp.db.orderItem.findMany({
+    const ready = await this.tp.db.orderItem.findMany({
       where: { status: 'LISTO', order: { status: { not: 'CERRADO' } } },
-      include: ITEM_WITH_ORDER,
-      orderBy: { readyAt: 'asc' },
+      select: { id: true, parentItemId: true },
     });
-    return items.map((i) => ({
-      id: i.id,
-      orderId: i.orderId,
-      orderNumber: i.order.number,
-      tableId: i.order.tableId,
-      tableName: i.order.table.name,
-      waiterId: i.order.waiterId,
-      dishName: i.dishName,
-      quantity: i.quantity,
-      notes: i.notes,
-      stationName: i.station.name,
-      readyAt: (i.readyAt ?? i.updatedAt).toISOString(),
-    }));
+    const groups = await this.loadGroups(ready.map((i) => i.parentItemId ?? i.id));
+    return groups
+      .filter((g) => combinedStatus(g.rows.map((r) => r.status)) === 'LISTO')
+      .map(({ main: i, rows }) => ({
+        id: i.id,
+        orderId: i.orderId,
+        orderNumber: i.order.number,
+        tableId: i.order.tableId,
+        tableName: i.order.table.name,
+        waiterId: i.order.waiterId,
+        dishName: i.dishName,
+        quantity: i.quantity,
+        notes: i.notes,
+        stationName: rows.map((r) => r.station.name).join(' y '),
+        readyAt: new Date(
+          Math.max(...rows.map((r) => (r.readyAt ?? r.updatedAt).getTime())),
+        ).toISOString(),
+      }))
+      .sort((a, b) => a.readyAt.localeCompare(b.readyAt));
   }
 
   /** El mesero llevó los platos a la mesa: LISTO → ENTREGADO. */
   async deliver(itemIds: string[], actor: AuthUser): Promise<number> {
-    const all = await this.loadItems(itemIds);
+    const asked = await this.loadItems(itemIds);
+    // Se entrega el plato completo aunque llegue el id de una de sus partes.
+    const groups = await this.loadGroups(asked.map((i) => i.parentItemId ?? i.id));
     // Idempotente: lo que ya estaba entregado (otro dispositivo, o un reenvío sin conexión) se
-    // ignora. Solo es error intentar entregar algo que todavía no está listo.
-    const notReady = all.filter((i) => i.status !== 'LISTO' && i.status !== 'ENTREGADO');
+    // ignora. Solo es error intentar entregar algo que todavía no está listo en todas sus
+    // estaciones.
+    const notReady = groups.filter((g) => {
+      const st = combinedStatus(g.rows.map((r) => r.status));
+      return st !== 'LISTO' && st !== 'ENTREGADO';
+    });
     if (notReady.length > 0) {
       throw new ConflictException(
-        `Solo se entregan platos listos: ${notReady.map((i) => i.dishName).join(', ')}.`,
+        `Solo se entregan platos listos: ${notReady.map((g) => g.main.dishName).join(', ')}.`,
       );
     }
-    const items = all.filter((i) => i.status === 'LISTO');
+    const pending = groups.filter((g) => g.rows.some((r) => r.status === 'LISTO'));
+    const items = pending.flatMap((g) => g.rows.filter((r) => r.status === 'LISTO'));
     if (items.length === 0) return 0;
     const now = new Date();
     await this.tp.db.$transaction(async (tx) => {
@@ -248,15 +262,14 @@ export class KdsService {
       });
       if (count !== items.length)
         throw new ConflictException('Algún plato cambió de estado. Actualiza.');
-      for (const i of items) {
+      for (const { main, rows } of pending) {
+        const readyAt = Math.max(...rows.map((r) => (r.readyAt ?? now).getTime()));
         await this.events.record(
           DomainEventType.ITEM_ENTREGADO,
           {
-            orderId: i.orderId,
-            itemId: i.id,
-            waitingSeconds: i.readyAt
-              ? Math.round((now.getTime() - i.readyAt.getTime()) / 1000)
-              : null,
+            orderId: main.orderId,
+            itemId: main.id,
+            waitingSeconds: Math.round((now.getTime() - readyAt) / 1000),
           },
           tx,
         );
@@ -267,7 +280,7 @@ export class KdsService {
       const payload: OrderUpdatedPayload = { orderId, tableId: o.tableId };
       this.realtime.toRestaurant(SocketEvents.ORDER_UPDATED, payload);
     }
-    return items.length;
+    return pending.length;
   }
 
   // ─────────────────────────── Auxiliares ───────────────────────────
@@ -284,8 +297,29 @@ export class KdsService {
     return items;
   }
 
-  /** Avisa a la estación, al restaurante y, si hay platos listos, al mesero del pedido. */
-  private notify(items: ItemWithOrder[], changes: KdsChange[]): void {
+  /** Platos completos (principal + partes en otras estaciones) a partir de los ids principales. */
+  private async loadGroups(
+    mainIds: string[],
+  ): Promise<{ main: ItemWithOrder; rows: ItemWithOrder[] }[]> {
+    const ids = [...new Set(mainIds)];
+    if (ids.length === 0) return [];
+    const rows = await this.tp.db.orderItem.findMany({
+      where: { OR: [{ id: { in: ids } }, { parentItemId: { in: ids } }] },
+      include: ITEM_WITH_ORDER,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return ids.flatMap((id) => {
+      const main = rows.find((r) => r.id === id);
+      if (!main) return [];
+      return [{ main, rows: [main, ...rows.filter((r) => r.parentItemId === id)] }];
+    });
+  }
+
+  /**
+   * Avisa a la estación, al restaurante y al mesero del pedido. Un plato que se prepara en
+   * varias estaciones se avisa como listo solo cuando la ÚLTIMA estación lo termina.
+   */
+  private async notify(items: ItemWithOrder[], changes: KdsChange[]): Promise<void> {
     const byId = new Map(items.map((i) => [i.id, i]));
 
     for (const stationId of new Set(items.map((i) => i.stationId))) {
@@ -305,21 +339,35 @@ export class KdsService {
       const noLongerReady = changes.filter((c) => ids.has(c.itemId) && c.from === 'LISTO');
 
       if (nowReady.length > 0) {
-        const ready = nowReady.map((c) => byId.get(c.itemId)!);
-        const payload: WaiterItemReadyPayload = {
-          orderId,
-          orderNumber: order.number,
-          tableId: order.tableId,
-          tableName: order.table.name,
-          stationName: ready[0]!.station.name,
-          items: ready.map((i) => ({ id: i.id, dishName: i.dishName, quantity: i.quantity })),
-        };
-        this.realtime.toWaiter(order.waiterId, SocketEvents.WAITER_ITEM_READY, payload);
+        const roots = nowReady.map((c) => byId.get(c.itemId)!).map((i) => i.parentItemId ?? i.id);
+        const complete = (await this.loadGroups(roots)).filter(
+          (g) => combinedStatus(g.rows.map((r) => r.status)) === 'LISTO',
+        );
+        if (complete.length > 0) {
+          const stations = [...new Set(complete.flatMap((g) => g.rows.map((r) => r.station.name)))];
+          const payload: WaiterItemReadyPayload = {
+            orderId,
+            orderNumber: order.number,
+            tableId: order.tableId,
+            tableName: order.table.name,
+            stationName: stations.join(' y '),
+            items: complete.map(({ main }) => ({
+              id: main.id,
+              dishName: main.dishName,
+              quantity: main.quantity,
+            })),
+          };
+          this.realtime.toWaiter(order.waiterId, SocketEvents.WAITER_ITEM_READY, payload);
+        }
       }
       if (noLongerReady.length > 0) {
+        // El mesero conoce el plato por su id principal.
+        const roots = noLongerReady
+          .map((c) => byId.get(c.itemId)!)
+          .map((i) => i.parentItemId ?? i.id);
         const payload: WaiterReadyUndonePayload = {
           orderId,
-          itemIds: noLongerReady.map((c) => c.itemId),
+          itemIds: [...new Set(roots)],
         };
         this.realtime.toWaiter(order.waiterId, SocketEvents.WAITER_READY_UNDONE, payload);
       }

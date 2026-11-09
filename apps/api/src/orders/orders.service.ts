@@ -5,12 +5,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   type AuthUser,
   calculateBill,
+  combinedStatus,
   DomainEventType,
   type KdsItemCancelledPayload,
   type KdsTicketPayload,
+  normalizeGuestName,
   type OrderDto,
   type OrderUpdatedPayload,
   SocketEvents,
@@ -69,7 +72,15 @@ export class OrdersService {
         where: OPEN,
         include: {
           waiter: { select: { name: true } },
-          items: { select: { status: true, unitPriceCents: true, quantity: true } },
+          items: {
+            select: {
+              id: true,
+              parentItemId: true,
+              status: true,
+              unitPriceCents: true,
+              quantity: true,
+            },
+          },
         },
       }),
     ]);
@@ -79,10 +90,11 @@ export class OrdersService {
       if (!o) return { id: t.id, name: t.name, capacity: t.capacity, status: 'LIBRE', order: null };
       const counts = { PENDIENTE: 0, EN_PREPARACION: 0, LISTO: 0, ENTREGADO: 0 };
       let totalCents = 0;
-      for (const i of o.items) {
-        if (i.status === 'CANCELADO') continue;
-        counts[i.status] += i.quantity;
-        totalCents += i.unitPriceCents * i.quantity;
+      for (const g of groupItems(o.items)) {
+        const status = combinedStatus(g.rows.map((r) => r.status));
+        if (status === 'CANCELADO') continue;
+        counts[status] += g.main.quantity;
+        totalCents += g.main.unitPriceCents * g.main.quantity;
       }
       return {
         id: t.id,
@@ -96,6 +108,7 @@ export class OrdersService {
           waiterId: o.waiterId,
           waiterName: o.waiter.name,
           guests: o.guests,
+          guestName: o.guestName,
           openedAt: o.openedAt.toISOString(),
           billRequestedAt: o.billRequestedAt?.toISOString() ?? null,
           counts,
@@ -149,6 +162,7 @@ export class OrdersService {
             tableId: table.id,
             waiterId: actor.id,
             guests: dto.guests ?? null,
+            guestName: normalizeGuestName(dto.guestName),
           },
         });
         const round = await tx.orderRound.create({
@@ -263,15 +277,19 @@ export class OrdersService {
    * EN_PREPARACION / LISTO / ENTREGADO: solo dueño o cajero, con motivo obligatorio.
    */
   async cancelItem(itemId: string, reason: string | undefined, actor: AuthUser): Promise<OrderDto> {
-    const item = await this.tp.db.orderItem.findUnique({
-      where: { id: itemId },
+    const found = await this.tp.db.orderItem.findUnique({ where: { id: itemId } });
+    if (!found) throw new NotFoundException('No se encontró el plato del pedido.');
+    // Si llega una parte (otra estación), se cancela el plato completo.
+    const mainId = found.parentItemId ?? found.id;
+    const rows = await this.tp.db.orderItem.findMany({
+      where: { OR: [{ id: mainId }, { parentItemId: mainId }] },
       include: { order: true },
     });
-    if (!item) throw new NotFoundException('No se encontró el plato del pedido.');
+    const item = rows.find((r) => r.id === mainId)!;
     if (item.order.status === 'CERRADO') throw new ConflictException('El pedido ya está cerrado.');
     if (item.status === 'CANCELADO') throw new ConflictException('Ese plato ya estaba cancelado.');
 
-    const started = STARTED.includes(item.status);
+    const started = rows.some((r) => STARTED.includes(r.status));
     if (started && actor.role !== 'DUENO' && actor.role !== 'CAJERO') {
       throw new ForbiddenException(
         'El plato ya está en preparación: solo el dueño o el cajero pueden cancelarlo.',
@@ -284,41 +302,47 @@ export class OrdersService {
 
     await this.tp.db.$transaction(async (tx) => {
       await this.invalidateOpenBills(item.orderId, tx);
-      // Solo se cancela si nadie cambió el estado mientras tanto.
-      const { count } = await tx.orderItem.updateMany({
-        where: { id: itemId, status: item.status },
-        data: {
-          status: 'CANCELADO',
-          cancelledAt: new Date(),
-          cancelledById: actor.id,
-          cancelReason: finalReason,
-          billId: null,
-        },
-      });
-      if (count === 0)
-        throw new ConflictException('El plato cambió de estado. Actualiza la pantalla.');
+      // Solo se cancela si nadie cambió el estado mientras tanto (en ninguna estación).
+      const now = new Date();
+      for (const r of rows) {
+        const { count } = await tx.orderItem.updateMany({
+          where: { id: r.id, status: r.status },
+          data: {
+            status: 'CANCELADO',
+            cancelledAt: now,
+            cancelledById: actor.id,
+            cancelReason: finalReason,
+            billId: null,
+          },
+        });
+        if (count === 0)
+          throw new ConflictException('El plato cambió de estado. Actualiza la pantalla.');
+      }
     });
 
     await this.events.record(DomainEventType.ITEM_CANCELADO, {
       orderId: item.orderId,
-      itemId,
+      itemId: mainId,
       dishName: item.dishName,
       quantity: item.quantity,
       unitPriceCents: item.unitPriceCents,
-      previousStatus: item.status,
+      previousStatus: combinedStatus(rows.map((r) => r.status)),
+      stations: rows.length,
       reason: finalReason,
     });
 
-    const payload: KdsItemCancelledPayload = {
-      orderId: item.orderId,
-      roundId: item.roundId,
-      stationId: item.stationId,
-      itemId,
-      dishName: item.dishName,
-      quantity: item.quantity,
-      reason: finalReason,
-    };
-    this.realtime.toStation(item.stationId, SocketEvents.KDS_ITEM_CANCELLED, payload);
+    for (const r of rows) {
+      const payload: KdsItemCancelledPayload = {
+        orderId: r.orderId,
+        roundId: r.roundId,
+        stationId: r.stationId,
+        itemId: r.id,
+        dishName: r.dishName,
+        quantity: r.quantity,
+        reason: finalReason,
+      };
+      this.realtime.toStation(r.stationId, SocketEvents.KDS_ITEM_CANCELLED, payload);
+    }
     const order = await this.detail(item.orderId);
     this.notifyOrder(order);
     return order;
@@ -354,6 +378,20 @@ export class OrdersService {
     });
     const updated = await this.detail(orderId);
     this.notifyOrder(updated, order.tableId);
+    return updated;
+  }
+
+  /** A nombre de quién está la mesa: se puede poner, cambiar o quitar mientras esté abierta. */
+  async setGuestName(orderId: string, guestName: string | null): Promise<OrderDto> {
+    const order = await this.tp.db.order.findUnique({ where: { id: orderId } });
+    if (!order) throw new NotFoundException('No se encontró el pedido.');
+    if (order.status === 'CERRADO') throw new ConflictException('El pedido ya está cerrado.');
+    const name = normalizeGuestName(guestName);
+    if (name !== order.guestName) {
+      await this.tp.db.order.update({ where: { id: orderId }, data: { guestName: name } });
+    }
+    const updated = await this.detail(orderId);
+    this.notifyOrder(updated);
     return updated;
   }
 
@@ -437,7 +475,13 @@ export class OrdersService {
     }
     return items.map((i) => {
       const d = byId.get(i.dishId)!;
-      return { ...i, dishName: d.name, unitPriceCents: d.priceCents, stationId: d.stationId };
+      return {
+        ...i,
+        dishName: d.name,
+        unitPriceCents: d.priceCents,
+        stationId: d.stationId,
+        extraStationIds: d.extraStationIds,
+      };
     });
   }
 
@@ -449,21 +493,34 @@ export class OrdersService {
   ): Prisma.OrderItemCreateManyInput[] {
     const restaurantId = requireRestaurantId();
     const now = Date.now();
-    return lines.map((l, i) => ({
-      restaurantId,
-      orderId,
-      roundId,
-      clientId: l.clientId,
-      dishId: l.dishId,
-      stationId: l.stationId,
-      dishName: l.dishName,
-      unitPriceCents: l.unitPriceCents,
-      quantity: l.quantity,
-      notes: l.notes ?? null,
-      createdById: actorId,
-      // Un milisegundo de diferencia conserva el orden en que se pidieron.
-      createdAt: new Date(now + i),
-    }));
+    return lines.flatMap((l, i) => {
+      const main: Prisma.OrderItemCreateManyInput = {
+        id: randomUUID(),
+        restaurantId,
+        orderId,
+        roundId,
+        clientId: l.clientId,
+        dishId: l.dishId,
+        stationId: l.stationId,
+        dishName: l.dishName,
+        unitPriceCents: l.unitPriceCents,
+        quantity: l.quantity,
+        notes: l.notes ?? null,
+        createdById: actorId,
+        // Un milisegundo de diferencia conserva el orden en que se pidieron.
+        createdAt: new Date(now + i),
+      };
+      // Una parte por cada estación adicional: mismo plato, sin precio, enlazada al principal.
+      const parts = l.extraStationIds.map((stationId) => ({
+        ...main,
+        id: randomUUID(),
+        clientId: partClientId(l.clientId, stationId),
+        stationId,
+        unitPriceCents: 0,
+        parentItemId: main.id,
+      }));
+      return [main, ...parts];
+    });
   }
 
   private notifyOrder(order: OrderDto, fromTableId?: string): void {
@@ -474,12 +531,23 @@ export class OrdersService {
   /** Envía a cada estación SOLO su parte de la ronda (la "división" del pedido). */
   private notifyStations(order: OrderDto, roundId: string): void {
     const round = order.rounds.find((r) => r.id === roundId)!;
-    const items = order.items.filter((i) => i.roundId === roundId);
+    // Cada plato aparece en todas sus estaciones, con el id de la fila de esa estación.
+    const items = order.items
+      .filter((i) => i.roundId === roundId)
+      .flatMap((i) =>
+        i.stations.map((st) => ({
+          ...i,
+          id: st.itemId,
+          stationId: st.stationId,
+          status: st.status,
+        })),
+      );
     for (const group of splitByStation(items)) {
       const ticket: KdsTicketPayload = {
         orderId: order.id,
         orderNumber: order.number,
         tableName: order.tableName,
+        guestName: order.guestName,
         waiterName: order.waiterName,
         roundId,
         roundNumber: round.number,
@@ -499,7 +567,8 @@ export class OrdersService {
 
   private async toDto(o: OrderWithRelations): Promise<OrderDto> {
     const r = await this.tp.db.restaurant.findFirstOrThrow();
-    const billable = o.items.filter((i) => i.status !== 'CANCELADO');
+    const groups = groupItems(o.items);
+    const billable = groups.map((g) => g.main).filter((i) => i.status !== 'CANCELADO');
     return {
       id: o.id,
       clientId: o.clientId,
@@ -510,6 +579,7 @@ export class OrdersService {
       waiterName: o.waiter.name,
       status: o.status,
       guests: o.guests,
+      guestName: o.guestName,
       openedAt: o.openedAt.toISOString(),
       billRequestedAt: o.billRequestedAt?.toISOString() ?? null,
       closedAt: o.closedAt?.toISOString() ?? null,
@@ -519,7 +589,7 @@ export class OrdersService {
         sentAt: rd.sentAt.toISOString(),
         sentByName: rd.sentBy.name,
       })),
-      items: o.items.map((i) => ({
+      items: groups.map(({ main: i, rows }) => ({
         id: i.id,
         clientId: i.clientId,
         roundId: i.roundId,
@@ -531,14 +601,21 @@ export class OrdersService {
         unitPriceCents: i.unitPriceCents,
         quantity: i.quantity,
         notes: i.notes,
-        status: i.status,
+        status: combinedStatus(rows.map((x) => x.status)),
         createdAt: i.createdAt.toISOString(),
-        preparingAt: i.preparingAt?.toISOString() ?? null,
-        readyAt: i.readyAt?.toISOString() ?? null,
-        deliveredAt: i.deliveredAt?.toISOString() ?? null,
+        preparingAt: earliest(rows.map((x) => x.preparingAt)),
+        // Listo / entregado: cuando la ÚLTIMA estación terminó.
+        readyAt: latest(rows.map((x) => x.readyAt)),
+        deliveredAt: latest(rows.map((x) => x.deliveredAt)),
         cancelledAt: i.cancelledAt?.toISOString() ?? null,
         cancelReason: i.cancelReason,
         cancelledByName: i.cancelledBy?.name ?? null,
+        stations: rows.map((x) => ({
+          itemId: x.id,
+          stationId: x.stationId,
+          stationName: x.station.name,
+          status: x.status,
+        })),
       })),
       totals: calculateBill(billable, {
         ivaRateBp: r.ivaRateBp,
@@ -548,4 +625,31 @@ export class OrdersService {
       }),
     };
   }
+}
+
+/** Agrupa las filas de un pedido por plato: el principal y sus partes (otras estaciones). */
+export function groupItems<T extends { id: string; parentItemId: string | null }>(
+  items: readonly T[],
+): { main: T; rows: T[] }[] {
+  const groups = new Map<string, { main: T; rows: T[] }>();
+  for (const i of items) if (!i.parentItemId) groups.set(i.id, { main: i, rows: [i] });
+  for (const i of items) if (i.parentItemId) groups.get(i.parentItemId)?.rows.push(i);
+  return [...groups.values()];
+}
+
+/** clientId de la parte de un plato en otra estación: derivado y estable (idempotencia). */
+export function partClientId(mainClientId: string, stationId: string): string {
+  const h = createHash('sha256').update(`${mainClientId}:${stationId}`).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+function earliest(dates: (Date | null)[]): string | null {
+  const ds = dates.filter((d): d is Date => d !== null);
+  return ds.length ? new Date(Math.min(...ds.map((d) => d.getTime()))).toISOString() : null;
+}
+
+/** El último instante, solo si TODAS las filas lo tienen (si no, aún no terminó). */
+function latest(dates: (Date | null)[]): string | null {
+  if (dates.some((d) => d === null)) return null;
+  return new Date(Math.max(...(dates as Date[]).map((d) => d.getTime()))).toISOString();
 }

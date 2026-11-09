@@ -6,6 +6,8 @@ import { type ItemStatus, type OrderStatus, type TableStatus } from './enums';
 export const MAX_ITEMS_PER_ROUND = 50;
 export const MAX_QUANTITY = 50;
 export const MAX_NOTES_LENGTH = 140;
+/** «A nombre de»: máximo de caracteres. */
+export const MAX_GUEST_NAME_LENGTH = 60;
 
 /** Notas rápidas sugeridas al mesero (además del texto libre). */
 export const QUICK_NOTES = [
@@ -31,7 +33,14 @@ export interface CreateOrderRequest {
   roundClientId: string;
   tableId: string;
   guests?: number | null;
+  /** A nombre de quién está la mesa (opcional). */
+  guestName?: string | null;
   items: NewItemInput[];
+}
+
+export interface SetGuestNameRequest {
+  /** null o vacío lo quita. */
+  guestName: string | null;
 }
 
 export interface AddRoundRequest {
@@ -59,6 +68,19 @@ export interface OrderItemDto {
   cancelledAt: string | null;
   cancelReason: string | null;
   cancelledByName: string | null;
+  /**
+   * Dónde se prepara: una entrada por estación (la principal primero). Con varias, el estado del
+   * plato (`status`) es el combinado: listo cuando todas lo están.
+   */
+  stations: ItemStationDto[];
+}
+
+export interface ItemStationDto {
+  /** Fila de esa estación (la del plato principal o una parte). */
+  itemId: string;
+  stationId: string;
+  stationName: string;
+  status: ItemStatus;
 }
 
 export interface OrderRoundDto {
@@ -78,6 +100,7 @@ export interface OrderDto {
   waiterName: string;
   status: OrderStatus;
   guests: number | null;
+  guestName: string | null;
   openedAt: string;
   billRequestedAt: string | null;
   closedAt: string | null;
@@ -94,6 +117,7 @@ export interface TableOrderSummary {
   waiterId: string;
   waiterName: string;
   guests: number | null;
+  guestName: string | null;
   openedAt: string;
   billRequestedAt: string | null;
   counts: Record<'PENDIENTE' | 'EN_PREPARACION' | 'LISTO' | 'ENTREGADO', number>;
@@ -113,6 +137,7 @@ export interface KdsTicketPayload {
   orderId: string;
   orderNumber: number;
   tableName: string;
+  guestName: string | null;
   waiterName: string;
   roundId: string;
   roundNumber: number;
@@ -158,4 +183,23 @@ export function splitByStation<T extends { stationId: string }>(
     else groups.set(item.stationId, [item]);
   }
   return [...groups.entries()].map(([stationId, list]) => ({ stationId, items: list }));
+}
+
+/**
+ * Estado combinado de un plato que se prepara en varias estaciones: está listo cuando TODAS sus
+ * partes lo están, entregado cuando todas se entregaron y "en preparación" apenas una empieza.
+ */
+export function combinedStatus(statuses: readonly ItemStatus[]): ItemStatus {
+  const live = statuses.filter((s) => s !== 'CANCELADO');
+  if (live.length === 0) return 'CANCELADO';
+  if (live.every((s) => s === 'ENTREGADO')) return 'ENTREGADO';
+  if (live.every((s) => s === 'LISTO' || s === 'ENTREGADO')) return 'LISTO';
+  if (live.some((s) => s !== 'PENDIENTE')) return 'EN_PREPARACION';
+  return 'PENDIENTE';
+}
+
+/** Normaliza el «a nombre de»: sin espacios de más; vacío → null. */
+export function normalizeGuestName(name: string | null | undefined): string | null {
+  const s = (name ?? '').replace(/\s+/g, ' ').trim();
+  return s ? s.slice(0, MAX_GUEST_NAME_LENGTH) : null;
 }

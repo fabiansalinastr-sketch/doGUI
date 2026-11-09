@@ -18,7 +18,9 @@ export function PendingPage() {
   const others = entries.filter((e) => e.userId !== myId);
 
   async function onDiscard(e: OutboxEntry) {
-    const what = e.lines.map((l) => `${l.quantity}× ${l.name}`).join(', ');
+    const what = e.lines
+      .map((l) => (l.quantity > 0 ? `${l.quantity}× ${l.name}` : l.name))
+      .join(', ');
     if (
       window.confirm(
         `¿Descartar "${OUTBOX_KIND_LABELS[e.kind]}" de ${e.tableName}?\n${what}\n\nNo llegará a cocina.`,
@@ -115,7 +117,8 @@ function EntryCard({
       <ul className="text-lg">
         {e.lines.map((l, i) => (
           <li key={i}>
-            <span className="font-bold">{l.quantity}×</span> {l.name}
+            {l.quantity > 0 && <span className="font-bold">{l.quantity}× </span>}
+            {l.name}
             {l.notes && <span className="text-amber-300"> “{l.notes}”</span>}
           </li>
         ))}

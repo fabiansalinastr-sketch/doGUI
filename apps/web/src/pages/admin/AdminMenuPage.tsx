@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import {
   type CategoryDto,
   type DishDto,
@@ -27,6 +28,7 @@ interface DishForm {
   price: string;
   categoryId: string;
   stationId: string;
+  extraStationIds: string[];
   photoUrl: string;
   available: boolean;
 }
@@ -38,6 +40,7 @@ const emptyForm = (categoryId: string, stationId: string): DishForm => ({
   price: '',
   categoryId,
   stationId,
+  extraStationIds: [],
   photoUrl: '',
   available: true,
 });
@@ -49,6 +52,7 @@ const toForm = (d: DishDto): DishForm => ({
   price: (d.priceCents / 100).toFixed(2).replace('.', ','),
   categoryId: d.categoryId,
   stationId: d.stationId,
+  extraStationIds: d.extraStationIds,
   photoUrl: d.photoUrl ?? '',
   available: d.available,
 });
@@ -141,6 +145,7 @@ export function AdminMenuPage() {
       priceCents,
       categoryId: form.categoryId,
       stationId: form.stationId,
+      extraStationIds: form.extraStationIds.filter((id) => id !== form.stationId),
       photoUrl: form.photoUrl.trim() || null,
       available: form.available,
     };
@@ -292,7 +297,8 @@ export function AdminMenuPage() {
               <div className="min-w-0 flex-1">
                 <p className="text-lg font-bold">{d.name}</p>
                 <p className="text-sm text-slate-400">
-                  {formatCents(d.priceCents)} · {stationName(d.stationId)}
+                  {formatCents(d.priceCents)} ·{' '}
+                  {[d.stationId, ...d.extraStationIds].map(stationName).join(' + ')}
                 </p>
               </div>
               <Toggle
@@ -429,6 +435,45 @@ export function AdminMenuPage() {
                 )}
               </Field>
             </div>
+            {activeStations.length > 1 && (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="font-semibold">También se prepara en</legend>
+                <p className="text-sm text-slate-400">
+                  Para platos con partes en otra estación (ej.: la carne en Parrilla). Cada estación
+                  lo ve en su pantalla y el mesero recibe el aviso cuando todas terminan.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {activeStations
+                    .filter((st) => st.id !== form.stationId)
+                    .map((st) => {
+                      const on = form.extraStationIds.includes(st.id);
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              extraStationIds: on
+                                ? form.extraStationIds.filter((x) => x !== st.id)
+                                : [...form.extraStationIds, st.id],
+                            })
+                          }
+                          className={`btn px-4 text-base ${
+                            on
+                              ? 'bg-brand-700 text-white hover:bg-brand-800'
+                              : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                          }`}
+                        >
+                          {on && <Check className="h-5 w-5" aria-hidden />}
+                          {st.name}
+                        </button>
+                      );
+                    })}
+                </div>
+              </fieldset>
+            )}
             <Field label="Categoría">
               {(id) => (
                 <Select

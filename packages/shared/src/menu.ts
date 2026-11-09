@@ -21,6 +21,8 @@ export interface DishDto {
   id: string;
   categoryId: string;
   stationId: string;
+  /** Estaciones adicionales donde también se prepara (cada una lo ve en su pantalla). */
+  extraStationIds: string[];
   name: string;
   description: string;
   ingredients: string[];

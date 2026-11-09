@@ -30,6 +30,7 @@ export interface SyncApi {
   addRound(orderId: string, body: AddRoundRequest): Promise<OrderDto>;
   getTableOrder(tableId: string): Promise<OrderDto | null>;
   deliver(itemIds: string[]): Promise<void>;
+  setGuestName(orderId: string, guestName: string | null): Promise<void>;
 }
 
 export interface SyncResult {
@@ -114,24 +115,16 @@ async function process(
     }
 
     case 'addRound': {
-      let orderId =
-        entry.orderId ??
-        (entry.orderClientId ? await store.getOrderId(entry.orderClientId) : undefined);
-      if (!orderId && entry.orderClientId) {
-        const parent = all.find(
-          (e) => e.kind === 'createOrder' && e.body.clientId === entry.orderClientId,
-        );
-        if (parent?.status === 'error') {
-          throw new Error(
-            'No se pudo abrir la mesa con el primer envío; revisa ese pedido primero.',
-          );
-        }
-        if (parent) return false; // aún no se envía el pedido del que depende
-        // El pedido se envió en otra pestaña o se perdió la relación: se busca el abierto en la mesa.
-        orderId = (await api.getTableOrder(entry.tableId))?.id;
-      }
-      if (!orderId) throw new Error('La mesa ya no tiene un pedido abierto. Revisa la mesa.');
+      const orderId = await resolveOrderId(entry, all, store, api);
+      if (orderId === null) return false;
       await api.addRound(orderId, entry.body);
+      return true;
+    }
+
+    case 'guestName': {
+      const orderId = await resolveOrderId(entry, all, store, api);
+      if (orderId === null) return false;
+      await api.setGuestName(orderId, entry.guestName);
       return true;
     }
 
@@ -140,6 +133,34 @@ async function process(
       await api.deliver(entry.itemIds);
       return true;
   }
+}
+
+/**
+ * Pedido al que va una operación: el ya existente, el creado sin conexión (si ya se envió) o el
+ * abierto en la mesa. null = todavía depende de un pedido sin enviar.
+ */
+async function resolveOrderId(
+  entry: { orderId?: string; orderClientId?: string; tableId: string },
+  all: OutboxEntry[],
+  store: SyncStore,
+  api: SyncApi,
+): Promise<string | null> {
+  let orderId =
+    entry.orderId ??
+    (entry.orderClientId ? await store.getOrderId(entry.orderClientId) : undefined);
+  if (!orderId && entry.orderClientId) {
+    const parent = all.find(
+      (e) => e.kind === 'createOrder' && e.body.clientId === entry.orderClientId,
+    );
+    if (parent?.status === 'error') {
+      throw new Error('No se pudo abrir la mesa con el primer envío; revisa ese pedido primero.');
+    }
+    if (parent) return null; // aún no se envía el pedido del que depende
+    // El pedido se envió en otra pestaña o se perdió la relación: se busca el abierto en la mesa.
+    orderId = (await api.getTableOrder(entry.tableId))?.id;
+  }
+  if (!orderId) throw new Error('La mesa ya no tiene un pedido abierto. Revisa la mesa.');
+  return orderId;
 }
 
 export { StopSync };

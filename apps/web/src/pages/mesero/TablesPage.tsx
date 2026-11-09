@@ -99,6 +99,9 @@ export function TablesPage() {
                 </div>
                 {t.order ? (
                   <div className="text-sm">
+                    {t.order.guestName && (
+                      <p className="truncate text-base font-bold">{t.order.guestName}</p>
+                    )}
                     <p className="font-bold">
                       {TABLE_STATUS_LABELS[t.status]} · #{t.order.number}
                     </p>
