@@ -16,9 +16,8 @@
 	}
 }
 
-# Accesible como https://localhost en este PC y como https://<LAN_IP> desde celulares y tablets.
-localhost, {$LAN_IP:127.0.0.1} {
-	tls internal
+# La app completa. {args[0]} = IP real del cliente que se pasa a la API (límites por IP).
+(app) {
 	encode gzip
 
 	# Ninguna petición legítima de doGui pesa más de 1 MB.
@@ -39,11 +38,15 @@ localhost, {$LAN_IP:127.0.0.1} {
 	}
 
 	handle /api/* {
-		reverse_proxy api:3000
+		reverse_proxy api:3000 {
+			header_up X-Forwarded-For {args[0]}
+		}
 	}
 
 	handle /socket.io/* {
-		reverse_proxy api:3000
+		reverse_proxy api:3000 {
+			header_up X-Forwarded-For {args[0]}
+		}
 	}
 
 	handle {
@@ -54,4 +57,17 @@ localhost, {$LAN_IP:127.0.0.1} {
 		try_files {path} /index.html
 		file_server
 	}
+}
+
+# Accesible como https://localhost en este PC y como https://<LAN_IP> desde celulares y tablets.
+localhost, {$LAN_IP:127.0.0.1} {
+	tls internal
+	import app {remote_host}
+}
+
+# Dominio propio por el túnel de Cloudflare (https://app.tudominio.com). Cloudflare pone el
+# certificado reconocido y entrega la petición aquí por HTTP dentro de Docker; la IP real del
+# cliente viene en CF-Connecting-IP. Sin dominio configurado este bloque no se usa.
+http://{$PUBLIC_DOMAIN:dominio-sin-configurar.invalid} {
+	import app {http.request.header.CF-Connecting-IP}
 }

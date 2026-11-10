@@ -496,3 +496,15 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **Carteles QR imprimibles** (Administrar → Mesas → Carteles QR): 4 por hoja A4, con la
   dirección pública del servidor (`PUBLIC_URL = https://<LAN_IP>` en Docker). Si se cambia de red
   o de IP hay que reimprimirlos.
+
+## Dominio propio (túnel de Cloudflare)
+
+- **2026-11-10 · Túnel de Cloudflare opcional** (servicio `tunel`, perfil de Compose que solo
+  arranca con `COMPOSE_PROFILES=tunel`). Cloudflare pone un certificado reconocido y entrega las
+  peticiones a Caddy por HTTP dentro de Docker; no se abre ningún puerto del router. Quita el
+  aviso de certificado, la dependencia de la IP y deja la carta QR accesible por 4G.
+- La IP real del cliente llega en `CF-Connecting-IP` y Caddy la pasa como `X-Forwarded-For`, así
+  los límites por IP (carta, ingreso, sockets) siguen siendo por cliente y no por el túnel.
+- Sigue funcionando en paralelo por `https://<IP>` en la red local. Si se cae internet, el
+  personal puede usar la IP; los clientes de la carta no (necesitan el dominio).
+- El token del túnel vive solo en `.env` (lo pide `scripts/configurar-tunel.ps1` sin mostrarlo).

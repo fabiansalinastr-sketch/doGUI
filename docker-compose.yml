@@ -32,8 +32,9 @@ services:
       NODE_ENV: production
       API_PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER:-dogui}:${POSTGRES_PASSWORD:-dogui_local}@postgres:5432/${POSTGRES_DB:-dogui}?schema=public
-      CORS_ORIGINS: https://localhost,https://${LAN_IP:-127.0.0.1}
-      PUBLIC_URL: https://${LAN_IP:-127.0.0.1}
+      CORS_ORIGINS: https://localhost,https://${LAN_IP:-127.0.0.1},https://${PUBLIC_DOMAIN:-dominio-sin-configurar.invalid}
+      # Dirección de los QR de las mesas: el dominio si hay túnel; si no, la IP del local.
+      PUBLIC_URL: ${PUBLIC_URL:-https://${LAN_IP:-127.0.0.1}}
       AUTH_PIN_PEPPER: ${AUTH_PIN_PEPPER:-dev-pepper-cambia-esto-en-produccion}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-jwt-secret-cambia-esto-en-produccion-0123456789}
     healthcheck:
@@ -53,12 +54,25 @@ services:
       - api
     environment:
       LAN_IP: ${LAN_IP:-127.0.0.1}
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-}
     ports:
       - '${HTTP_PORT:-80}:80'
       - '${HTTPS_PORT:-443}:443'
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+
+  # Túnel de Cloudflare: publica doGui en https://<PUBLIC_DOMAIN> sin abrir puertos del router.
+  # Solo arranca si .env tiene COMPOSE_PROFILES=tunel (lo pone scripts/configurar-tunel.ps1).
+  tunel:
+    image: cloudflare/cloudflared:2024.12.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - web
+    profiles: [tunel]
 
 volumes:
   pgdata:

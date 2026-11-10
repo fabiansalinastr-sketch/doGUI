@@ -278,7 +278,33 @@ Al cerrar:
 
 ---
 
-## 13. (Opcional) Llevar datos desde otra computadora
+## 13. (Recomendado) Dominio propio con túnel de Cloudflare
+
+Con un dominio (ej.: `https://app.tudominio.com`) no hay aviso de «conexión no segura», no hace
+falta instalar el certificado en los celulares, la IP deja de importar y la carta QR funciona
+también con datos móviles. Requiere internet en el local.
+
+1. En **dash.cloudflare.com**: compra el dominio (**Domain Registration**).
+2. **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, nombre `dogui-local`,
+   elige **Docker** y copia el **token** (el texto largo después de `--token`). No ejecutes ese
+   comando.
+3. En el túnel, **Public Hostname → Add**: subdominio `app`, tu dominio, servicio **HTTP**, URL
+   `web:80`.
+4. En `C:\doGui`:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\configurar-tunel.ps1
+   ```
+
+   Pide el dominio y el token (no se muestra al pegarlo), los guarda en `.env` y arranca el túnel.
+
+5. Vuelve a imprimir los **carteles QR** (ahora usan el dominio).
+
+Para volver a solo red local: `.\scripts\configurar-tunel.ps1 -Quitar`.
+
+---
+
+## 13b. (Opcional) Llevar datos desde otra computadora
 
 Normalmente el restaurante empieza vacío. Si necesitas llevar los datos de otra instalación:
 
