@@ -27,7 +27,9 @@ FROM node:22-alpine
 RUN apk add --no-cache openssl
 ENV NODE_ENV=production TZ=UTC
 WORKDIR /app
-COPY --from=build --chown=node:node /out .
+# Los archivos quedan de root y el proceso corre como "node": solo los lee (más rápido que
+# cambiarles el dueño y la app no puede modificarse a sí misma).
+COPY --from=build /out .
 USER node
 EXPOSE 3000
 # Aplica las migraciones pendientes y arranca la API.

@@ -441,7 +441,9 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **2026-11-09 · scrypt en lugar de bcryptjs.** bcryptjs calcula en el hilo principal: con 8
   ingresos a la vez el resto de la API se congelaba hasta 0,8 s. scrypt (incluido en Node) corre
   en segundo plano. Los hashes antiguos siguen funcionando y se convierten al entrar.
-- **2026-11-09 · Docker más rápido:** caché de paquetes de pnpm entre construcciones y fuera del
+- **2026-11-09 · Docker más rápido (de 8–10 min a 2,8 min al actualizar código):** caché de
+  paquetes de pnpm entre construcciones, sin cambiar el dueño de los archivos copiados (que
+  además quedan de solo lectura para la app) y fuera del
   contexto las carpetas de skills (83 MB) y los respaldos.
 - **Pendiente conocido:** una conexión en vivo abierta sigue activa hasta reconectarse aunque el
   usuario se desactive (las acciones sí se rechazan: el token de acceso dura 15 min). En modo
