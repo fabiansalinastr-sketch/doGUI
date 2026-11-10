@@ -6,6 +6,7 @@ import { AdminStationsPage } from './pages/admin/AdminStationsPage';
 import { AdminTablesPage } from './pages/admin/AdminTablesPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AuthProvider } from './auth/AuthProvider';
+import { AutoLock } from './auth/AutoLock';
 import { HomeRedirect, RequireAuth } from './auth/RequireAuth';
 import { useAuth } from './auth/useAuth';
 import { ConnectionBanner } from './components/ConnectionBanner';
@@ -33,6 +34,7 @@ export function App() {
       <div className="flex min-h-screen flex-col">
         <ConnectionBanner />
         <WaiterAlerts />
+        <AutoLock />
         <Routes>
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/login" element={<LoginPage />} />

@@ -101,6 +101,12 @@ export class UpdateSettingsDto {
   kitchenAlertMinutes?: number;
 
   @IsOptional()
+  @IsInt({ message: 'Los minutos deben ser un número entero.' })
+  @Min(0, { message: 'Usa 0 para no cerrar nunca la sesión.' })
+  @Max(120, { message: 'Máximo 120 minutos.' })
+  autoLockMinutes?: number;
+
+  @IsOptional()
   @IsInt({ message: 'El límite debe estar en centavos (número entero).' })
   @Min(0)
   @Max(1_000_000_00)
@@ -119,6 +125,7 @@ function toSettings(r: Restaurant): RestaurantSettingsDto {
     serviceEnabled: r.serviceEnabled,
     serviceRateBp: r.serviceRateBp,
     kitchenAlertMinutes: r.kitchenAlertMinutes,
+    autoLockMinutes: r.autoLockMinutes,
     consumidorFinalLimitCents: r.consumidorFinalLimitCents,
   };
 }

@@ -1,0 +1,120 @@
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Injectable,
+  Module,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { type MediaUploadResponse } from '@dogui/shared';
+import { type Response } from 'express';
+import { Public, Roles } from '../auth/decorators';
+import { PrismaService } from '../prisma/prisma.service';
+import { requireRestaurantId } from '../tenancy/tenant-context';
+import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
+
+/** Tamaño máximo de una foto ya achicada por la app (la foto original puede pesar más). */
+export const MAX_PHOTO_BYTES = 900 * 1024;
+
+interface UploadedPhoto {
+  buffer: Buffer;
+  size: number;
+}
+
+/** Tipo real de la imagen según sus primeros bytes (no se confía en el nombre ni en el tipo declarado). */
+export function sniffImage(b: Buffer): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (
+    b.length >= 8 &&
+    b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  )
+    return 'image/png';
+  if (
+    b.length >= 12 &&
+    b.toString('ascii', 0, 4) === 'RIFF' &&
+    b.toString('ascii', 8, 12) === 'WEBP'
+  )
+    return 'image/webp';
+  return null;
+}
+
+@Injectable()
+export class MediaService {
+  constructor(
+    private readonly tp: TenantPrismaService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  async upload(file: UploadedPhoto | undefined): Promise<MediaUploadResponse> {
+    if (!file?.buffer?.length) throw new BadRequestException('Elige una foto.');
+    const mimeType = sniffImage(file.buffer);
+    if (!mimeType) throw new BadRequestException('La foto debe ser JPG, PNG o WebP.');
+    const m = await this.tp.db.mediaFile.create({
+      data: {
+        restaurantId: requireRestaurantId(),
+        mimeType,
+        size: file.size,
+        bytes: file.buffer,
+      },
+      select: { id: true },
+    });
+    return { id: m.id, url: `/api/media/${m.id}` };
+  }
+
+  /**
+   * Las fotos se sirven sin sesión (las pide una etiqueta <img>). El identificador es aleatorio
+   * (UUID), así que no se pueden adivinar ni listar.
+   */
+  async read(id: string) {
+    const m = await this.prisma.mediaFile.findUnique({
+      where: { id },
+      select: { mimeType: true, bytes: true },
+    });
+    if (!m) throw new NotFoundException('No se encontró la foto.');
+    return m;
+  }
+}
+
+@Controller('media')
+export class MediaController {
+  constructor(private readonly media: MediaService) {}
+
+  @Roles('DUENO')
+  @Post()
+  @UseInterceptors(
+    FileInterceptor('foto', {
+      // Sin destino en disco: el archivo queda en memoria (es pequeño) y se guarda en la base.
+      limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 0 },
+    }),
+  )
+  upload(@UploadedFile() file: UploadedPhoto | undefined): Promise<MediaUploadResponse> {
+    return this.media.upload(file);
+  }
+
+  @Public()
+  @Get(':id')
+  async read(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const m = await this.media.read(id);
+    res.set({
+      'Content-Type': m.mimeType,
+      // El contenido de un id nunca cambia (una foto nueva es otro id).
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'",
+    });
+    res.end(Buffer.from(m.bytes));
+  }
+}
+
+@Module({ controllers: [MediaController], providers: [MediaService] })
+export class MediaModule {}

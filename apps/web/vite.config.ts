@@ -55,7 +55,10 @@ export default defineConfig({
         // otro dominio ocupa bastante espacio de almacenamiento.
         runtimeCaching: [
           {
-            urlPattern: ({ request, sameOrigin }) => request.destination === 'image' && !sameOrigin,
+            // Fotos de platos: subidas a doGui (/api/media/…) o de otros sitios.
+            urlPattern: ({ request, sameOrigin, url }) =>
+              request.destination === 'image' &&
+              (!sameOrigin || url.pathname.startsWith('/api/media/')),
             handler: 'CacheFirst',
             options: {
               cacheName: 'dogui-fotos',

@@ -30,6 +30,7 @@ export const TENANT_MODELS = new Set([
   'Payment',
   'Invoice',
   'DomainEvent',
+  'MediaFile',
 ]);
 
 const WHERE_OPERATIONS = new Set([

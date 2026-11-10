@@ -110,6 +110,8 @@ model Restaurant {
   serviceEnabled            Boolean @default(true)
   serviceRateBp             Int     @default(1000)
   kitchenAlertMinutes       Int     @default(15)
+  /// Dispositivos compartidos: vuelven a la pantalla de PIN tras estos minutos sin uso (0 = nunca).
+  autoLockMinutes           Int     @default(10)
   consumidorFinalLimitCents Int     @default(5000)
 
   // Numeración
@@ -137,6 +139,7 @@ model Restaurant {
   customers     Customer[]
   cashSessions  CashSession[]
   events        DomainEvent[]
+  media         MediaFile[]
 
   @@map("restaurants")
 }
@@ -585,4 +588,22 @@ model DomainEvent {
   @@index([restaurantId, createdAt])
   @@index([restaurantId, type, createdAt])
   @@map("domain_events")
+}
+
+// ─────────────────────────── Archivos ───────────────────────────
+
+/// Fotos subidas desde la app (platos). Se guardan en la base de datos: viajan en los respaldos y
+/// no dependen de otro servicio. La app las achica antes de subirlas (≈ 100–300 KB).
+model MediaFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  mimeType     String
+  size         Int
+  bytes        Bytes
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@index([restaurantId])
+  @@map("media_files")
 }

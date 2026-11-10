@@ -12,6 +12,8 @@ export const DEFAULT_SETTINGS = {
   /** Cargo por servicio en puntos básicos: 1000 = 10 %. */
   serviceRateBp: 1000,
   kitchenAlertMinutes: 15,
+  /** Volver al PIN tras estos minutos sin uso en dispositivos compartidos (0 = nunca). */
+  autoLockMinutes: 10,
   /** Límite para emitir a "Consumidor final", en centavos. */
   consumidorFinalLimitCents: 5000,
 } as const;

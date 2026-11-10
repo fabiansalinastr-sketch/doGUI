@@ -25,6 +25,7 @@ interface Form {
   serviceEnabled: boolean;
   service: string;
   kitchenAlertMinutes: string;
+  autoLockMinutes: string;
   consumidorFinalLimit: string;
 }
 
@@ -39,6 +40,7 @@ const toForm = (s: RestaurantSettingsDto): Form => ({
   serviceEnabled: s.serviceEnabled,
   service: bpToPercent(s.serviceRateBp),
   kitchenAlertMinutes: String(s.kitchenAlertMinutes),
+  autoLockMinutes: String(s.autoLockMinutes),
   consumidorFinalLimit: (s.consumidorFinalLimitCents / 100).toFixed(2).replace('.', ','),
 });
 
@@ -77,6 +79,7 @@ export function AdminSettingsPage() {
           serviceEnabled: form.serviceEnabled,
           serviceRateBp,
           kitchenAlertMinutes: Number(form.kitchenAlertMinutes),
+          autoLockMinutes: Number(form.autoLockMinutes),
           consumidorFinalLimitCents: limit,
         },
       }),
@@ -214,6 +217,22 @@ export function AdminSettingsPage() {
                 required
                 value={form.kitchenAlertMinutes}
                 onChange={(e) => set('kitchenAlertMinutes', e.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            label="Volver al PIN sin uso (minutos)"
+            hint="En celulares y cajas vinculados: si nadie toca la pantalla, se cierra la sesión. 0 = nunca. La cocina no se cierra."
+          >
+            {(id) => (
+              <TextInput
+                id={id}
+                type="number"
+                min={0}
+                max={120}
+                required
+                value={form.autoLockMinutes}
+                onChange={(e) => set('autoLockMinutes', e.target.value)}
               />
             )}
           </Field>

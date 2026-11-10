@@ -46,11 +46,14 @@ async function send(path: string, opts: ApiOptions, token: string | null): Promi
       ...init,
       signal: controller.signal,
       headers: {
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        // FormData (fotos): el navegador pone el tipo con su separador.
+        ...(body !== undefined && !(body instanceof FormData)
+          ? { 'Content-Type': 'application/json' }
+          : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
     });
     // 502-504: el proxy respondió pero la API no; para el usuario es "sin conexión".
     setServerReachable(res.status < 502 || res.status > 504);

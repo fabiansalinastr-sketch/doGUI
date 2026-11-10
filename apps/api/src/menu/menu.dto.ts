@@ -1,4 +1,4 @@
-import { MAX_PRICE_CENTS } from '@dogui/shared';
+import { MAX_PRICE_CENTS, UPLOADED_PHOTO_RE } from '@dogui/shared';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -7,14 +7,32 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  IsUrl,
+  isURL,
   IsUUID,
   Length,
   Max,
   MaxLength,
   Min,
+  ValidateBy,
   ValidateIf,
 } from 'class-validator';
+
+/**
+ * Foto del plato: subida a doGui (/api/media/<id>) o un enlace https. Solo https porque la app
+ * se sirve por https y el navegador bloquea imágenes http (contenido mixto).
+ */
+function IsPhotoUrl() {
+  return ValidateBy({
+    name: 'isPhotoUrl',
+    validator: {
+      validate: (v: unknown) =>
+        typeof v === 'string' &&
+        (UPLOADED_PHOTO_RE.test(v) || isURL(v, { protocols: ['https'], require_protocol: true })),
+      defaultMessage: () =>
+        'La foto debe subirse desde la app o ser un enlace que empiece con https://.',
+    },
+  });
+}
 import { trim } from '../common/dto';
 
 const BOOL_MSG = { message: 'Debe ser verdadero o falso.' };
@@ -84,10 +102,7 @@ export class CreateDishDto {
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
-  @IsUrl(
-    { protocols: ['http', 'https'], require_protocol: true },
-    { message: 'La foto debe ser una URL que empiece con http:// o https://.' },
-  )
+  @IsPhotoUrl()
   @MaxLength(500)
   photoUrl?: string | null;
 
@@ -138,10 +153,7 @@ export class UpdateDishDto {
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
-  @IsUrl(
-    { protocols: ['http', 'https'], require_protocol: true },
-    { message: 'La foto debe ser una URL que empiece con http:// o https://.' },
-  )
+  @IsPhotoUrl()
   @MaxLength(500)
   photoUrl?: string | null;
 

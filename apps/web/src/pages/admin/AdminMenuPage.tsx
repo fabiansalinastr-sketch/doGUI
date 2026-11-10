@@ -20,6 +20,7 @@ import {
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { moveItem } from '@/lib/text';
 import { DishPhoto } from '@/components/DishPhoto';
+import { PhotoPicker } from '@/components/PhotoPicker';
 import { apiFetch } from '@/lib/api';
 
 interface DishForm {
@@ -491,24 +492,11 @@ export function AdminMenuPage() {
                 </Select>
               )}
             </Field>
-            <div className="flex items-end gap-3">
-              <div className="min-w-0 flex-1">
-                <Field
-                  label="Foto (URL)"
-                  hint="Opcional. Debe empezar con https:// — mejor una foto cuadrada."
-                >
-                  {(id) => (
-                    <TextInput
-                      id={id}
-                      type="url"
-                      value={form.photoUrl}
-                      onChange={(e) => setForm({ ...form, photoUrl: e.target.value })}
-                    />
-                  )}
-                </Field>
-              </div>
-              <DishPhoto url={form.photoUrl.trim() || null} name={form.name || 'el plato'} />
-            </div>
+            <PhotoPicker
+              value={form.photoUrl}
+              name={form.name}
+              onChange={(photoUrl) => setForm({ ...form, photoUrl })}
+            />
             <div className="flex items-center justify-between">
               <span className="font-semibold">Disponible</span>
               <Toggle

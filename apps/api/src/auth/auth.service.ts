@@ -169,6 +169,7 @@ export class AuthService {
         serviceEnabled: r.serviceEnabled,
         serviceRateBp: r.serviceRateBp,
         kitchenAlertMinutes: r.kitchenAlertMinutes,
+        autoLockMinutes: r.autoLockMinutes,
         consumidorFinalLimitCents: r.consumidorFinalLimitCents,
       },
     };

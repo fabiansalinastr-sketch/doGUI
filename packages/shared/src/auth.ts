@@ -45,6 +45,7 @@ export interface RestaurantSummary {
   serviceEnabled: boolean;
   serviceRateBp: number;
   kitchenAlertMinutes: number;
+  autoLockMinutes: number;
   consumidorFinalLimitCents: number;
 }
 

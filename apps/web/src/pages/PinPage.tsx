@@ -1,6 +1,6 @@
 import { ROLE_HOME } from '@dogui/shared';
 import { useCallback, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { PinPad } from '@/components/PinPad';
 import { Wordmark } from '@/components/Brand';
@@ -10,6 +10,8 @@ import { ApiError } from '@/lib/api';
 export function PinPage() {
   const { status, me, device, pinLogin } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const lockedForIdle = (location.state as { reason?: string } | null)?.reason === 'inactividad';
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -46,6 +48,12 @@ export function PinPage() {
           </p>
         </div>
       </header>
+
+      {lockedForIdle && !error && (
+        <p className="rounded-xl bg-slate-900 px-4 py-2 text-center text-slate-300" role="status">
+          Se cerró la sesión por inactividad. Ingresa tu PIN para continuar.
+        </p>
+      )}
 
       <PinPad disabled={busy} onComplete={submit} />
 

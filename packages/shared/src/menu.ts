@@ -66,6 +66,7 @@ export interface RestaurantSettingsDto {
   serviceEnabled: boolean;
   serviceRateBp: number;
   kitchenAlertMinutes: number;
+  autoLockMinutes: number;
   consumidorFinalLimitCents: number;
 }
 
@@ -74,3 +75,12 @@ export interface ReorderRequest {
 }
 
 export const MAX_PRICE_CENTS = 100_000_00;
+
+export interface MediaUploadResponse {
+  id: string;
+  /** Ruta relativa para usar como foto del plato: /api/media/<id>. */
+  url: string;
+}
+
+/** Foto subida a doGui (ruta relativa) o un enlace https externo. */
+export const UPLOADED_PHOTO_RE = /^\/api\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
