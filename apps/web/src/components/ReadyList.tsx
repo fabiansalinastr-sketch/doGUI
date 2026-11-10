@@ -64,13 +64,13 @@ export function ReadyList({ onlyMine }: { onlyMine: boolean }) {
 
   return (
     <section className="flex flex-col gap-2 rounded-2xl bg-emerald-950/60 p-3 ring-2 ring-emerald-500">
-      <h2 className="text-lg font-black text-emerald-300">Listos para llevar</h2>
+      <h2 className="text-lg font-extrabold text-emerald-300">Listos para llevar</h2>
       <ErrorText>{error}</ErrorText>
       <ul className="flex flex-col gap-2">
         {groupReadyByTable(items).map((g) => (
           <li key={g.tableId} className="flex items-center gap-3 rounded-xl bg-slate-900 p-3">
             <Link to={`/mesero/mesa/${g.tableId}`} className="min-w-0 flex-1">
-              <p className="text-xl font-black">{g.tableName}</p>
+              <p className="text-xl font-extrabold">{g.tableName}</p>
               <p className="text-slate-200">
                 {g.items.map((i) => `${i.quantity}× ${i.dishName}`).join(', ')}
               </p>

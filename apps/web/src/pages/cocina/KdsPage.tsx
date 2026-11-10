@@ -77,7 +77,7 @@ export function KdsPage() {
     return (
       <AppShell title="Cocina">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10">
-          <h2 className="text-3xl font-black">¿Qué estación es esta pantalla?</h2>
+          <h2 className="text-3xl font-extrabold">¿Qué estación es esta pantalla?</h2>
           <ErrorText>{stations.error}</ErrorText>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {active.map((s) => (
@@ -253,7 +253,7 @@ function Tickets({ station }: { station: StationDto }) {
         <p className="p-6 text-xl text-slate-400">Cargando pedidos…</p>
       ) : ordered.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10 text-center">
-          <p className="text-4xl font-black text-slate-300">Sin pedidos pendientes</p>
+          <p className="text-4xl font-extrabold text-slate-300">Sin pedidos pendientes</p>
           <p className="text-xl text-slate-500">
             Los nuevos pedidos de {station.name} aparecerán aquí.
           </p>
@@ -330,7 +330,7 @@ function TicketCard({
     <li className={`flex flex-col rounded-2xl ${frame} ${isNew ? 'animate-pulse-once' : ''}`}>
       <header className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
         <div className="min-w-0">
-          <p className="truncate text-3xl font-black leading-tight">{ticket.tableName}</p>
+          <p className="truncate text-3xl font-extrabold leading-tight">{ticket.tableName}</p>
           {ticket.guestName && (
             <p className="truncate text-lg font-bold text-amber-200">{ticket.guestName}</p>
           )}
@@ -341,16 +341,16 @@ function TicketCard({
         </div>
         <div className="text-right">
           <p
-            className={`font-mono text-3xl font-black tabular-nums ${late ? 'text-red-300' : warning ? 'text-amber-300' : 'text-slate-100'}`}
+            className={`font-mono text-3xl font-extrabold tabular-nums ${late ? 'text-red-300' : warning ? 'text-amber-300' : 'text-slate-100'}`}
             aria-label="Tiempo desde que llegó el pedido"
           >
             {formatClock(elapsed)}
           </p>
           {late && (
-            <p className="text-sm font-black uppercase tracking-wide text-red-300">Atrasado</p>
+            <p className="text-sm font-extrabold uppercase tracking-wide text-red-300">Atrasado</p>
           )}
           {isNew && !late && (
-            <p className="text-sm font-black uppercase tracking-wide text-brand-500">Nuevo</p>
+            <p className="text-sm font-extrabold uppercase tracking-wide text-brand-500">Nuevo</p>
           )}
         </div>
       </header>
@@ -359,7 +359,7 @@ function TicketCard({
         {ticket.items.map((i) => (
           <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
             <span
-              className={`w-12 shrink-0 text-center text-3xl font-black ${i.status === 'CANCELADO' ? 'text-red-400 line-through' : ''}`}
+              className={`w-12 shrink-0 text-center text-3xl font-extrabold ${i.status === 'CANCELADO' ? 'text-red-400 line-through' : ''}`}
             >
               {i.quantity}
             </span>
@@ -377,12 +377,12 @@ function TicketCard({
                 {i.dishName}
               </p>
               {i.notes && i.status !== 'CANCELADO' && (
-                <p className="mt-1 inline-block rounded-lg bg-yellow-300 px-2 py-0.5 text-lg font-black text-slate-950">
+                <p className="mt-1 inline-block rounded-lg bg-yellow-300 px-2 py-0.5 text-lg font-extrabold text-slate-950">
                   {i.notes}
                 </p>
               )}
               {i.status === 'CANCELADO' && (
-                <p className="text-lg font-black uppercase text-red-400">
+                <p className="text-lg font-extrabold uppercase text-red-400">
                   Cancelado{i.cancelReason ? ` · ${i.cancelReason}` : ''}
                 </p>
               )}
@@ -419,7 +419,7 @@ function ItemAction({
 }) {
   if (item.status === 'LISTO') {
     return (
-      <span className="shrink-0 text-xl font-black text-emerald-400">
+      <span className="shrink-0 text-xl font-extrabold text-emerald-400">
         <Check className={ic} aria-hidden /> Listo
       </span>
     );
@@ -437,7 +437,7 @@ function ItemAction({
           Preparar
         </button>
       ) : (
-        <span className="flex h-14 flex-1 items-center justify-center rounded-xl bg-amber-500/15 text-lg font-black text-amber-300">
+        <span className="flex h-14 flex-1 items-center justify-center rounded-xl bg-amber-500/15 text-lg font-extrabold text-amber-300">
           En preparación
         </span>
       )}

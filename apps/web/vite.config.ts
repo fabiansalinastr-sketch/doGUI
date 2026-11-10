@@ -50,6 +50,20 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp3}'],
+        // Fotos de los platos (de otros sitios): la primera vez que se ven quedan guardadas en el
+        // dispositivo, así el menú sigue mostrándolas sin conexión. Pocas, porque una imagen de
+        // otro dominio ocupa bastante espacio de almacenamiento.
+        runtimeCaching: [
+          {
+            urlPattern: ({ request, sameOrigin }) => request.destination === 'image' && !sameOrigin,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'dogui-fotos',
+              expiration: { maxEntries: 60, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
     }),
   ],

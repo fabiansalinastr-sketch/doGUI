@@ -237,7 +237,7 @@ export function TablePage() {
           <BackLink />
           {notice && <Notice text={notice} />}
           <div className="rounded-2xl bg-slate-900 p-4">
-            <p className="text-3xl font-black">{table.name}</p>
+            <p className="text-3xl font-extrabold">{table.name}</p>
             <p className="text-lg text-sky-300">Pedido guardado en este dispositivo</p>
           </div>
           <QueuedRounds entries={queuedRounds} />
@@ -264,7 +264,7 @@ export function TablePage() {
           <BackLink />
           {notice && <Notice text={notice} />}
           <div className="rounded-2xl bg-slate-900 p-5">
-            <p className="text-3xl font-black">{table.name}</p>
+            <p className="text-3xl font-extrabold">{table.name}</p>
             <p className="text-lg text-slate-400">Libre · capacidad {table.capacity}</p>
           </div>
           <div className="flex flex-col gap-3">
@@ -383,7 +383,7 @@ export function TablePage() {
                     key={i.id}
                     className={`flex items-start gap-3 rounded-2xl bg-slate-900 p-3 ${i.status === 'CANCELADO' ? 'opacity-60' : ''}`}
                   >
-                    <span className="w-10 shrink-0 text-center text-2xl font-black">
+                    <span className="w-10 shrink-0 text-center text-2xl font-extrabold">
                       {i.quantity}×
                     </span>
                     <div className="min-w-0 flex-1">
@@ -447,7 +447,7 @@ export function TablePage() {
 
         <div className="flex items-center justify-between rounded-2xl bg-slate-900 p-4 text-lg">
           <span className="text-slate-300">Consumo (sin servicio)</span>
-          <span className="font-black">{formatCents(order.totals.grossCents)}</span>
+          <span className="font-extrabold">{formatCents(order.totals.grossCents)}</span>
         </div>
         {needsConnection && (
           <p className="text-center text-slate-400">
@@ -525,7 +525,7 @@ export function TablePage() {
         {cancelling && (
           <>
             <p className="text-lg">
-              <span className="font-black">
+              <span className="font-extrabold">
                 {cancelling.quantity}× {cancelling.dishName}
               </span>{' '}
               ({cancelling.stationName})
@@ -630,7 +630,7 @@ function QueuedRounds({ entries }: { entries: OutboxEntry[] }) {
             className={`flex flex-col gap-2 rounded-2xl border-2 border-dashed p-3 ${failed ? 'border-red-500 bg-red-950/40' : 'border-sky-500 bg-sky-950/30'}`}
           >
             <h2
-              className={`text-sm font-black uppercase tracking-wide ${failed ? 'text-red-300' : 'text-sky-300'}`}
+              className={`text-sm font-extrabold uppercase tracking-wide ${failed ? 'text-red-300' : 'text-sky-300'}`}
             >
               {failed ? (
                 'No se pudo enviar'
@@ -644,7 +644,7 @@ function QueuedRounds({ entries }: { entries: OutboxEntry[] }) {
             <ul className="flex flex-col gap-1 text-lg">
               {e.lines.map((l, i) => (
                 <li key={i}>
-                  <span className="font-black">{l.quantity}×</span> {l.name}
+                  <span className="font-extrabold">{l.quantity}×</span> {l.name}
                   {l.notes && <span className="font-semibold text-amber-300"> “{l.notes}”</span>}
                 </li>
               ))}

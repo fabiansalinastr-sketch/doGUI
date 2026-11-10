@@ -112,7 +112,7 @@ export function PanelPage() {
             <Link
               key={to}
               to={to}
-              className="btn-secondary h-16 flex-col gap-1 px-1 text-sm sm:h-auto sm:flex-row sm:gap-2 sm:px-4 sm:text-base"
+              className="btn-secondary h-16 flex-col gap-1 px-1 text-[13px] tracking-tight sm:h-auto sm:flex-row sm:gap-2 sm:px-4 sm:text-base"
             >
               <Icon className="h-5 w-5 shrink-0 text-slate-300" aria-hidden />
               {label}

@@ -47,7 +47,7 @@ export function CashOpenPage() {
               autoFocus
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="text-3xl font-black"
+              className="text-3xl font-extrabold"
             />
           )}
         </Field>
@@ -91,7 +91,7 @@ export function CashClosePage() {
     return (
       <AppShell title="Caja cerrada">
         <div className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 py-8">
-          <p className="rounded-2xl bg-emerald-950/60 p-5 text-2xl font-black text-emerald-300 ring-2 ring-emerald-500">
+          <p className="rounded-2xl bg-emerald-950/60 p-5 text-2xl font-extrabold text-emerald-300 ring-2 ring-emerald-500">
             <Check className={ic} aria-hidden /> Caja cerrada
           </p>
           <Summary s={closed} />
@@ -133,13 +133,13 @@ export function CashClosePage() {
                   autoFocus
                   value={counted}
                   onChange={(e) => setCounted(e.target.value)}
-                  className="text-3xl font-black"
+                  className="text-3xl font-extrabold"
                 />
               )}
             </Field>
             {diff !== null && (
               <p
-                className={`rounded-xl p-4 text-xl font-black ${
+                className={`rounded-xl p-4 text-xl font-extrabold ${
                   diff === 0
                     ? 'bg-emerald-950/60 text-emerald-300'
                     : diff < 0
@@ -194,7 +194,9 @@ export function CashClosePage() {
 
 function Summary({ s }: { s: CashSessionDto }) {
   const row = (label: string, value: string, strong?: boolean) => (
-    <div className={`flex justify-between gap-4 py-1 ${strong ? 'text-xl font-black' : 'text-lg'}`}>
+    <div
+      className={`flex justify-between gap-4 py-1 ${strong ? 'text-xl font-extrabold' : 'text-lg'}`}
+    >
       <span className={strong ? '' : 'text-slate-300'}>{label}</span>
       <span>{value}</span>
     </div>

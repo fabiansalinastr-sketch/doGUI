@@ -1,5 +1,6 @@
 import { type DishDto, formatCents, type MenuResponse } from '@dogui/shared';
 import { useMemo, useState } from 'react';
+import { DishPhoto } from './DishPhoto';
 import { normalize } from '@/lib/text';
 
 interface Props {
@@ -16,6 +17,12 @@ export function MenuBrowser({ menu, renderAction }: Props) {
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
 
+  // Si ningún plato tiene foto no se reservan cuadros vacíos; si alguno tiene, todos llevan su
+  // cuadro (con ícono cuando falta) para que los nombres queden alineados.
+  const withPhotos = useMemo(
+    () => menu.categories.some((c) => c.dishes.some((d) => d.photoUrl)),
+    [menu],
+  );
   const sections = useMemo(() => {
     const q = normalize(query.trim());
     return menu.categories
@@ -70,7 +77,8 @@ export function MenuBrowser({ menu, renderAction }: Props) {
           <h2 className="text-sm font-bold uppercase tracking-wide text-slate-400">{c.name}</h2>
           <ul className="flex flex-col gap-2">
             {c.dishes.map((d) => (
-              <li key={d.id} className="flex items-start gap-3 rounded-2xl bg-slate-900 p-4">
+              <li key={d.id} className="flex items-start gap-3 rounded-2xl bg-slate-900 p-3 sm:p-4">
+                {withPhotos && <DishPhoto url={d.photoUrl} name={d.name} />}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="text-lg font-bold leading-tight">{d.name}</p>

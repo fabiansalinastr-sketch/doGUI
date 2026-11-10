@@ -25,7 +25,9 @@ export function CashBar({ session }: { session: CashSessionDto | null | undefine
   if (session === null) {
     return (
       <section className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-950/60 p-4 ring-2 ring-red-600">
-        <p className="flex-1 text-xl font-black text-red-200">Caja cerrada: no se puede cobrar.</p>
+        <p className="flex-1 text-xl font-extrabold text-red-200">
+          Caja cerrada: no se puede cobrar.
+        </p>
         <Link to="/caja/apertura" className="btn-primary h-14 text-xl">
           Abrir caja
         </Link>
@@ -46,12 +48,12 @@ export function CashBar({ session }: { session: CashSessionDto | null | undefine
       {(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'] as const).map((m) => (
         <div key={m}>
           <p className="text-sm text-slate-400">{PAY_METHOD_LABELS[m]}</p>
-          <p className="text-xl font-black">{formatCents(session.totalsByMethod[m])}</p>
+          <p className="text-xl font-extrabold">{formatCents(session.totalsByMethod[m])}</p>
         </div>
       ))}
       <div>
         <p className="text-sm text-slate-400">Efectivo en caja</p>
-        <p className="text-xl font-black text-emerald-300">
+        <p className="text-xl font-extrabold text-emerald-300">
           {formatCents(session.expectedCashCents)}
         </p>
       </div>
@@ -79,7 +81,7 @@ export function CajaPage() {
         <ErrorText>{session.error ?? tables.error}</ErrorText>
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-black text-amber-300">Por cobrar ({toCharge.length})</h2>
+          <h2 className="text-lg font-extrabold text-amber-300">Por cobrar ({toCharge.length})</h2>
           {toCharge.length === 0 && (
             <p className="rounded-2xl bg-slate-900 p-4 text-slate-400">
               Ninguna mesa pidió la cuenta.
@@ -89,7 +91,7 @@ export function CajaPage() {
         </section>
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-black text-sky-300">Ocupadas ({occupied.length})</h2>
+          <h2 className="text-lg font-extrabold text-sky-300">Ocupadas ({occupied.length})</h2>
           <TableList tables={occupied} now={now} />
         </section>
       </div>
@@ -119,7 +121,7 @@ function TableList({
             }`}
           >
             <div className="min-w-0 flex-1">
-              <p className="text-2xl font-black">{t.name}</p>
+              <p className="text-2xl font-extrabold">{t.name}</p>
               {t.order?.guestName && (
                 <p className="truncate text-lg font-bold">{t.order.guestName}</p>
               )}
@@ -128,7 +130,7 @@ function TableList({
                 {formatElapsed(t.order!.openedAt, now)}
               </p>
             </div>
-            <p className="text-xl font-black">{formatCents(t.order!.totalCents)}</p>
+            <p className="text-xl font-extrabold">{formatCents(t.order!.totalCents)}</p>
           </Link>
         </li>
       ))}

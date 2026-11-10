@@ -1,3 +1,13 @@
+/* Nunito (la letra del logo), variable 200–1000, solo latín: un archivo de 39 KB que viaja con
+   la app y funciona sin conexión. Licencia SIL OFL en assets/fonts/NUNITO-LICENSE.txt. */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('./assets/fonts/nunito-latin-wght.woff2') format('woff2');
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,12 +19,11 @@
     min-height: 100%;
   }
   body {
-    font-family:
-      system-ui,
-      -apple-system,
-      'Segoe UI',
-      Roboto,
-      sans-serif;
+    font-family: theme(fontFamily.sans);
+    /* Texto claro sobre fondo oscuro: un poco más de aire entre letras. */
+    letter-spacing: 0.005em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
     caret-color: theme(colors.brand.400);
     accent-color: theme(colors.brand.600);
@@ -22,6 +31,14 @@
   html {
     color-scheme: dark;
     scrollbar-color: theme(colors.slate.700) transparent;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   ::selection {
     background: rgb(212 105 43 / 0.45);

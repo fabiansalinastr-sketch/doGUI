@@ -106,7 +106,7 @@ function EntryCard({
       className={`flex flex-col gap-2 rounded-2xl p-4 ${failed ? 'bg-red-950/60 ring-2 ring-red-600' : 'bg-slate-900 ring-1 ring-sky-700'}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xl font-black">
+        <p className="text-xl font-extrabold">
           {e.tableName} · {OUTBOX_KIND_LABELS[e.kind]}
         </p>
         <p className="text-sm text-slate-400">

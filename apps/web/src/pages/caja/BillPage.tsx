@@ -38,7 +38,11 @@ export function TotalsTable({ t, big }: { t: BillTotals; big?: boolean }) {
       {row('Base sin IVA', t.baseCents)}
       {row('IVA', t.ivaCents)}
       {t.serviceCents > 0 && row('Servicio', t.serviceCents)}
-      {row('Total', t.totalCents, `mt-1 font-black text-slate-50 ${big ? 'text-3xl' : 'text-xl'}`)}
+      {row(
+        'Total',
+        t.totalCents,
+        `mt-1 font-extrabold text-slate-50 ${big ? 'text-3xl' : 'text-xl'}`,
+      )}
     </div>
   );
 }
@@ -134,7 +138,7 @@ export function BillPage() {
 
         {closed && (
           <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-950/60 p-5 ring-2 ring-emerald-500">
-            <p className="flex-1 text-2xl font-black text-emerald-300">
+            <p className="flex-1 text-2xl font-extrabold text-emerald-300">
               <Check className={ic} aria-hidden /> Cuenta cobrada · {data.tableName} quedó libre
             </p>
             <Link to="/caja" className="btn-primary">
@@ -146,7 +150,9 @@ export function BillPage() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.2fr]">
           {/* Consumo */}
           <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-4">
-            <h2 className="text-lg font-black">Consumo · mesero {data.waiterName.split(' ')[0]}</h2>
+            <h2 className="text-lg font-extrabold">
+              Consumo · mesero {data.waiterName.split(' ')[0]}
+            </h2>
             {notDelivered > 0 && !closed && (
               <p className="rounded-xl bg-amber-500/15 p-2 font-semibold text-amber-200">
                 <TriangleAlert className={ic} aria-hidden /> {notDelivered} plato(s) aún no
@@ -156,7 +162,7 @@ export function BillPage() {
             <ul className="flex flex-col divide-y divide-slate-800">
               {data.items.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 py-2">
-                  <span className="w-8 text-center text-lg font-black">{i.quantity}×</span>
+                  <span className="w-8 text-center text-lg font-extrabold">{i.quantity}×</span>
                   <span className="flex-1">
                     {i.dishName}
                     {i.notDelivered && (
@@ -172,7 +178,7 @@ export function BillPage() {
                           type="button"
                           onClick={() => setAssign({ ...assign, [i.id]: p })}
                           aria-label={`Parte ${p + 1}`}
-                          className={`h-11 w-11 rounded-lg font-black ${(assign[i.id] ?? 0) === p ? 'bg-brand-700 text-white' : 'bg-slate-700'}`}
+                          className={`h-11 w-11 rounded-lg font-extrabold ${(assign[i.id] ?? 0) === p ? 'bg-brand-700 text-white' : 'bg-slate-700'}`}
                         >
                           {p + 1}
                         </button>
@@ -189,7 +195,7 @@ export function BillPage() {
           <section className="flex flex-col gap-3">
             {data.bills.length === 0 && !closed && (
               <div className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-4">
-                <h2 className="text-lg font-black">¿Cómo se cobra?</h2>
+                <h2 className="text-lg font-extrabold">¿Cómo se cobra?</h2>
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
@@ -218,7 +224,7 @@ export function BillPage() {
                     >
                       −
                     </button>
-                    <span className="w-8 text-center text-2xl font-black">{parts}</span>
+                    <span className="w-8 text-center text-2xl font-extrabold">{parts}</span>
                     <button
                       type="button"
                       className="btn-secondary w-14"
@@ -241,13 +247,13 @@ export function BillPage() {
                         key={idx}
                         className={`rounded-xl p-2 ${p.items.length ? 'bg-slate-800' : 'bg-red-950/50'}`}
                       >
-                        <p className="font-black">Parte {idx + 1}</p>
+                        <p className="font-extrabold">Parte {idx + 1}</p>
                         <p className="text-sm text-slate-400">
                           {p.items.length
                             ? `${p.items.length} plato(s)`
                             : 'Sin platos: asígnale alguno'}
                         </p>
-                        <p className="text-lg font-black">{formatCents(p.totals.totalCents)}</p>
+                        <p className="text-lg font-extrabold">{formatCents(p.totals.totalCents)}</p>
                       </div>
                     ))}
                   </div>
@@ -271,11 +277,11 @@ export function BillPage() {
                 className={`flex flex-col gap-3 rounded-2xl p-4 ${b.status === 'PAGADA' ? 'bg-emerald-950/40 ring-1 ring-emerald-700' : 'bg-slate-900 ring-2 ring-brand-600'}`}
               >
                 <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="text-xl font-black">
+                  <h3 className="text-xl font-extrabold">
                     {b.partsCount > 1 ? `Parte ${b.partNumber} de ${b.partsCount}` : 'Cuenta'}
                   </h3>
                   {b.status === 'PAGADA' && (
-                    <span className="font-black text-emerald-300">
+                    <span className="font-extrabold text-emerald-300">
                       <Check className={ic} aria-hidden /> Cobrada
                     </span>
                   )}

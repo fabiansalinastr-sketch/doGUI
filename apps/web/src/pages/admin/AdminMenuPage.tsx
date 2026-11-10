@@ -19,6 +19,7 @@ import {
 } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { moveItem } from '@/lib/text';
+import { DishPhoto } from '@/components/DishPhoto';
 import { apiFetch } from '@/lib/api';
 
 interface DishForm {
@@ -294,6 +295,7 @@ export function AdminMenuPage() {
                 onMove={moveDish}
                 disabled={action.busy}
               />
+              <DishPhoto url={d.photoUrl} name={d.name} size="sm" />
               <div className="min-w-0 flex-1">
                 <p className="text-lg font-bold">{d.name}</p>
                 <p className="text-sm text-slate-400">
@@ -489,16 +491,24 @@ export function AdminMenuPage() {
                 </Select>
               )}
             </Field>
-            <Field label="Foto (URL)" hint="Opcional. Debe empezar con https://">
-              {(id) => (
-                <TextInput
-                  id={id}
-                  type="url"
-                  value={form.photoUrl}
-                  onChange={(e) => setForm({ ...form, photoUrl: e.target.value })}
-                />
-              )}
-            </Field>
+            <div className="flex items-end gap-3">
+              <div className="min-w-0 flex-1">
+                <Field
+                  label="Foto (URL)"
+                  hint="Opcional. Debe empezar con https:// — mejor una foto cuadrada."
+                >
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="url"
+                      value={form.photoUrl}
+                      onChange={(e) => setForm({ ...form, photoUrl: e.target.value })}
+                    />
+                  )}
+                </Field>
+              </div>
+              <DishPhoto url={form.photoUrl.trim() || null} name={form.name || 'el plato'} />
+            </div>
             <div className="flex items-center justify-between">
               <span className="font-semibold">Disponible</span>
               <Toggle

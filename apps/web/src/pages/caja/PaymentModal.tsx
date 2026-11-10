@@ -175,11 +175,11 @@ export function PaymentModal({
   if (result) {
     return (
       <Modal open title="Cobro registrado" onClose={onClose}>
-        <p className="text-3xl font-black text-emerald-300">
+        <p className="text-3xl font-extrabold text-emerald-300">
           <Check className={ic} aria-hidden /> {formatCents(total)}
         </p>
         {result.changeCents > 0 && (
-          <p className="rounded-2xl bg-amber-500 p-4 text-center text-3xl font-black text-slate-950">
+          <p className="rounded-2xl bg-amber-500 p-4 text-center text-3xl font-extrabold text-slate-950">
             Vuelto: {formatCents(result.changeCents)}
           </p>
         )}
@@ -226,7 +226,7 @@ export function PaymentModal({
     >
       {/* ───── Cliente ───── */}
       <section className="flex flex-col gap-3">
-        <h3 className="font-black">Comprobante a nombre de</h3>
+        <h3 className="font-extrabold">Comprobante a nombre de</h3>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(Object.keys(ID_LABELS) as IdType[]).map((t) => {
             const blocked = overLimit && (t === 'CONSUMIDOR_FINAL' || t === 'TELEFONO');
@@ -315,7 +315,7 @@ export function PaymentModal({
       {/* ───── Pagos ───── */}
       {total > 0 && (
         <section className="flex flex-col gap-3">
-          <h3 className="font-black">Pago</h3>
+          <h3 className="font-extrabold">Pago</h3>
           {lines.map((l, idx) => {
             const p = parsed[idx]!;
             return (
@@ -340,7 +340,7 @@ export function PaymentModal({
                         inputMode="decimal"
                         value={l.amount}
                         onChange={(e) => update(l.key, { amount: e.target.value })}
-                        className="text-xl font-black"
+                        className="text-xl font-extrabold"
                       />
                     )}
                   </Field>
@@ -353,7 +353,7 @@ export function PaymentModal({
                           placeholder="Exacto"
                           value={l.received}
                           onChange={(e) => update(l.key, { received: e.target.value })}
-                          className="text-xl font-black"
+                          className="text-xl font-extrabold"
                         />
                       )}
                     </Field>
@@ -410,7 +410,7 @@ export function PaymentModal({
             </button>
           )}
           {change > 0 && (
-            <p className="rounded-2xl bg-amber-500 p-3 text-center text-2xl font-black text-slate-950">
+            <p className="rounded-2xl bg-amber-500 p-3 text-center text-2xl font-extrabold text-slate-950">
               Vuelto: {formatCents(change)}
             </p>
           )}

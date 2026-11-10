@@ -74,7 +74,7 @@ export function ReadyNotifier() {
               navigate(`/mesero/mesa/${t.tableId}`);
             }}
           >
-            <p className="text-lg font-black leading-tight">
+            <p className="text-lg font-extrabold leading-tight">
               {t.tableName} · listo en {t.stationName}
             </p>
             <p className="truncate font-semibold">

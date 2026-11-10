@@ -40,7 +40,8 @@ export default {
       },
       minHeight: { touch: '48px' },
       fontFamily: {
-        // Solo para el logotipo «doGui» (autoalojada, funciona sin conexión).
+        // Nunito en toda la app (la letra del logo); respaldo: la del sistema.
+        sans: ['Nunito', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
         brand: ['Nunito', 'system-ui', 'sans-serif'],
       },
       minWidth: { touch: '48px' },

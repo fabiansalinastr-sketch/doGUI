@@ -83,7 +83,7 @@ export function DiscountModal({
             inputMode="decimal"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            className="text-2xl font-black"
+            className="text-2xl font-extrabold"
           />
         )}
       </Field>

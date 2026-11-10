@@ -79,10 +79,10 @@ export function TablesPage() {
                 className={`flex min-h-[120px] flex-col justify-between rounded-2xl p-4 transition active:scale-[0.98] ${TABLE_STATUS_STYLES[t.status]}`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-2xl font-black leading-none">{t.name}</span>
+                  <span className="text-2xl font-extrabold leading-none">{t.name}</span>
                   {queued.has(t.id) && (
                     <span
-                      className="rounded-full bg-sky-400 px-2 py-0.5 text-sm font-black text-slate-950"
+                      className="rounded-full bg-sky-400 px-2 py-0.5 text-sm font-extrabold text-slate-950"
                       title="Envíos guardados en este dispositivo"
                     >
                       <Hourglass className={ic} aria-hidden /> {queued.get(t.id)} por enviar
@@ -90,7 +90,7 @@ export function TablesPage() {
                   )}
                   {t.order && t.order.counts.LISTO > 0 && (
                     <span
-                      className="rounded-full bg-emerald-500 px-2 py-0.5 text-sm font-black text-slate-950"
+                      className="rounded-full bg-emerald-500 px-2 py-0.5 text-sm font-extrabold text-slate-950"
                       title="Platos listos para llevar"
                     >
                       {t.order.counts.LISTO} listo{t.order.counts.LISTO > 1 ? 's' : ''}

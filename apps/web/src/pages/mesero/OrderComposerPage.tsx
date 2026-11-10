@@ -220,7 +220,7 @@ export function OrderComposerPage() {
                   type="button"
                   onClick={() => setCart(addDish(cart, d))}
                   aria-label={`Agregar ${d.name}`}
-                  className={`flex h-14 min-w-14 shrink-0 items-center justify-center rounded-2xl px-3 text-2xl font-black transition active:scale-95 ${
+                  className={`flex h-14 min-w-14 shrink-0 items-center justify-center rounded-2xl px-3 text-2xl font-extrabold transition active:scale-95 ${
                     q > 0 ? 'bg-brand-700 text-white' : 'bg-slate-800 text-slate-100'
                   }`}
                 >
@@ -290,7 +290,7 @@ export function OrderComposerPage() {
                   >
                     −
                   </button>
-                  <span className="w-8 text-center text-2xl font-black" aria-label="Cantidad">
+                  <span className="w-8 text-center text-2xl font-extrabold" aria-label="Cantidad">
                     {l.quantity}
                   </span>
                   <button

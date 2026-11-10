@@ -409,3 +409,18 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   comando `usuario:clave`. No se puede "recuperar" (está cifrada): se reemplaza por una temporal
   que se muestra una sola vez, se cierran las sesiones abiertas de ese dueño y queda en el
   historial del restaurante con el correo del administrador.
+
+## Tipografía e imágenes
+
+- **2026-11-09 · Nunito en toda la app** (antes, la letra del sistema, distinta en cada celular).
+  Es la del logo; versión variable solo latín, un archivo de 39 KB incluido en la app (funciona sin
+  conexión, licencia SIL OFL en `apps/web/src/assets/fonts`). Sus cifras ya son de ancho fijo, así
+  los montos se alinean en columnas.
+- **2026-11-09 · Pesos más livianos:** el peso 900 («black») pasa a 800 en toda la app; en Nunito
+  el 900 se ve apretado. Títulos con `text-wrap: balance` y párrafos con `pretty`.
+- **2026-11-09 · Fotos de los platos** (antes se guardaban pero no se mostraban): miniatura
+  cuadrada en el menú del mesero, en Administrar → Menú y como vista previa en el formulario. Espacio
+  reservado (nada salta al cargar), fundido de 200 ms y un ícono si no hay foto o no carga. Si ningún
+  plato tiene foto, el menú no reserva cuadros vacíos.
+- **2026-11-09 · Fotos sin conexión:** el service worker guarda las fotos ya vistas (hasta 60, 30
+  días), porque vienen de otros sitios y sin internet no cargarían.
