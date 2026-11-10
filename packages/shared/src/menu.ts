@@ -26,6 +26,8 @@ export interface DishDto {
   name: string;
   description: string;
   ingredients: string[];
+  /** Opciones rápidas de este plato para el mesero. */
+  quickNotes: string[];
   priceCents: number;
   photoUrl: string | null;
   available: boolean;
@@ -84,3 +86,8 @@ export interface MediaUploadResponse {
 
 /** Foto subida a doGui (ruta relativa) o un enlace https externo. */
 export const UPLOADED_PHOTO_RE = /^\/api\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Platos más pedidos del restaurante (últimos 30 días), del más pedido al menos. */
+export interface PopularDishesResponse {
+  dishIds: string[];
+}

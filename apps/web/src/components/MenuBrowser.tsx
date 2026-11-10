@@ -1,3 +1,4 @@
+import { Flame } from 'lucide-react';
 import { type DishDto, formatCents, type MenuResponse } from '@dogui/shared';
 import { useMemo, useState } from 'react';
 import { DishPhoto } from './DishPhoto';
@@ -7,13 +8,15 @@ interface Props {
   menu: MenuResponse;
   /** Acción opcional por plato (en la etapa 5: agregar al pedido). */
   renderAction?(dish: DishDto): React.ReactNode;
+  /** Platos más pedidos (se muestran arriba, en su propia sección). */
+  popularIds?: string[];
 }
 
 /**
  * Menú navegable para el mesero: buscador + filtro por categoría.
  * Solo muestra platos disponibles; si cocina agota uno, desaparece al instante.
  */
-export function MenuBrowser({ menu, renderAction }: Props) {
+export function MenuBrowser({ menu, renderAction, popularIds }: Props) {
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
 
@@ -40,6 +43,14 @@ export function MenuBrowser({ menu, renderAction }: Props) {
       }))
       .filter((c) => c.dishes.length > 0);
   }, [menu, query, categoryId]);
+
+  // "Más pedidos": arriba de todo cuando no se está buscando ni filtrando.
+  const popular = useMemo(() => {
+    if (!popularIds?.length) return [];
+    const byId = new Map(menu.categories.flatMap((c) => c.dishes).map((d) => [d.id, d]));
+    return popularIds.map((id) => byId.get(id)).filter((d): d is DishDto => Boolean(d?.available));
+  }, [menu, popularIds]);
+  const showPopular = popular.length > 0 && !query.trim() && categoryId === null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -72,27 +83,26 @@ export function MenuBrowser({ menu, renderAction }: Props) {
         <p className="py-10 text-center text-lg text-slate-400">No hay platos que coincidan.</p>
       )}
 
+      {showPopular && (
+        <section className="flex flex-col gap-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-slate-400">
+            <Flame className="h-4 w-4 text-brand-400" aria-hidden />
+            Más pedidos
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {popular.map((d) => (
+              <DishCard key={d.id} d={d} withPhotos={withPhotos} renderAction={renderAction} />
+            ))}
+          </ul>
+        </section>
+      )}
+
       {sections.map((c) => (
         <section key={c.id} className="flex flex-col gap-2">
           <h2 className="text-sm font-bold uppercase tracking-wide text-slate-400">{c.name}</h2>
           <ul className="flex flex-col gap-2">
             {c.dishes.map((d) => (
-              <li key={d.id} className="flex items-start gap-3 rounded-2xl bg-slate-900 p-3 sm:p-4">
-                {withPhotos && <DishPhoto url={d.photoUrl} name={d.name} />}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="text-lg font-bold leading-tight">{d.name}</p>
-                    <p className="shrink-0 text-lg font-bold text-brand-500">
-                      {formatCents(d.priceCents)}
-                    </p>
-                  </div>
-                  {d.description && <p className="mt-1 text-slate-300">{d.description}</p>}
-                  {d.ingredients.length > 0 && (
-                    <p className="mt-1 text-sm text-slate-500">{d.ingredients.join(' · ')}</p>
-                  )}
-                </div>
-                {renderAction?.(d)}
-              </li>
+              <DishCard key={d.id} d={d} withPhotos={withPhotos} renderAction={renderAction} />
             ))}
           </ul>
         </section>
@@ -122,5 +132,32 @@ function CategoryChip({
     >
       {children}
     </button>
+  );
+}
+
+function DishCard({
+  d,
+  withPhotos,
+  renderAction,
+}: {
+  d: DishDto;
+  withPhotos: boolean;
+  renderAction?(dish: DishDto): React.ReactNode;
+}) {
+  return (
+    <li className="flex items-start gap-3 rounded-2xl bg-slate-900 p-3 sm:p-4">
+      {withPhotos && <DishPhoto url={d.photoUrl} name={d.name} />}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-lg font-bold leading-tight">{d.name}</p>
+          <p className="shrink-0 text-lg font-bold text-brand-500">{formatCents(d.priceCents)}</p>
+        </div>
+        {d.description && <p className="mt-1 text-slate-300">{d.description}</p>}
+        {d.ingredients.length > 0 && (
+          <p className="mt-1 text-sm text-slate-500">{d.ingredients.join(' · ')}</p>
+        )}
+      </div>
+      {renderAction?.(d)}
+    </li>
   );
 }

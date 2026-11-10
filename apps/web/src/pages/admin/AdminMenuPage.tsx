@@ -27,6 +27,7 @@ interface DishForm {
   name: string;
   description: string;
   ingredients: string;
+  quickNotes: string;
   price: string;
   categoryId: string;
   stationId: string;
@@ -39,6 +40,7 @@ const emptyForm = (categoryId: string, stationId: string): DishForm => ({
   name: '',
   description: '',
   ingredients: '',
+  quickNotes: '',
   price: '',
   categoryId,
   stationId,
@@ -51,6 +53,7 @@ const toForm = (d: DishDto): DishForm => ({
   name: d.name,
   description: d.description,
   ingredients: d.ingredients.join(', '),
+  quickNotes: d.quickNotes.join(', '),
   price: (d.priceCents / 100).toFixed(2).replace('.', ','),
   categoryId: d.categoryId,
   stationId: d.stationId,
@@ -141,6 +144,10 @@ export function AdminMenuPage() {
       name: form.name,
       description: form.description,
       ingredients: form.ingredients
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      quickNotes: form.quickNotes
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
@@ -407,6 +414,18 @@ export function AdminMenuPage() {
                   id={id}
                   value={form.ingredients}
                   onChange={(e) => setForm({ ...form, ingredients: e.target.value })}
+                />
+              )}
+            </Field>
+            <Field
+              label="Opciones rápidas para el mesero"
+              hint="Sepáralas con comas. Ej.: Término medio, Bien cocido, Sin cebolla"
+            >
+              {(id) => (
+                <TextInput
+                  id={id}
+                  value={form.quickNotes}
+                  onChange={(e) => setForm({ ...form, quickNotes: e.target.value })}
                 />
               )}
             </Field>

@@ -118,3 +118,50 @@ export function toggleQuickNote(notes: string, note: string): string {
     has ? parts.filter((p) => p.toLowerCase() !== note.toLowerCase()) : [...parts, note]
   ).join(', ');
 }
+
+const cartKey = (tableId: string) => `dogui.cart.${tableId}`;
+
+/** Carrito de una mesa (vive en la pestaña: sessionStorage). */
+export function loadCart(tableId: string): Cart {
+  try {
+    const raw = sessionStorage.getItem(cartKey(tableId));
+    return raw ? (JSON.parse(raw) as Cart) : emptyCart();
+  } catch {
+    return emptyCart();
+  }
+}
+
+export function saveCart(tableId: string, cart: Cart): void {
+  try {
+    if (cart.lines.length === 0) sessionStorage.removeItem(cartKey(tableId));
+    else sessionStorage.setItem(cartKey(tableId), JSON.stringify(cart));
+  } catch {
+    // sin almacenamiento: el carrito vive solo en memoria
+  }
+}
+
+/**
+ * "Repetir ronda": agrega al carrito los platos de una ronda (con sus notas). Si ya hay una línea
+ * igual sin enviar, suma la cantidad en vez de duplicarla.
+ */
+export function addLines(
+  cart: Cart,
+  items: readonly {
+    dishId: string;
+    name: string;
+    priceCents: number;
+    quantity: number;
+    notes: string;
+  }[],
+): Cart {
+  let lines = [...cart.lines];
+  for (const it of items) {
+    const same = lines.findIndex((l) => l.dishId === it.dishId && l.notes === it.notes);
+    if (same >= 0) {
+      lines = lines.map((l, k) => (k === same ? { ...l, quantity: l.quantity + it.quantity } : l));
+    } else {
+      lines.push({ clientId: uuid(), ...it });
+    }
+  }
+  return edited(cart, lines);
+}

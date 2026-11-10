@@ -95,6 +95,13 @@ export class CreateDishDto {
   @Length(1, 60, { each: true, message: 'Cada ingrediente debe tener hasta 60 caracteres.' })
   ingredients?: string[];
 
+  @IsOptional()
+  @Transform(cleanIngredients)
+  @ArrayMaxSize(8, { message: 'Hasta 8 opciones rápidas.' })
+  @IsString({ each: true })
+  @Length(1, 40, { each: true, message: 'Cada opción debe tener hasta 40 caracteres.' })
+  quickNotes?: string[];
+
   @IsInt({ message: 'El precio debe estar en centavos (número entero).' })
   @Min(0, { message: 'El precio no puede ser negativo.' })
   @Max(MAX_PRICE_CENTS, { message: 'El precio es demasiado alto.' })
@@ -144,6 +151,13 @@ export class UpdateDishDto {
   @IsString({ each: true })
   @Length(1, 60, { each: true, message: 'Cada ingrediente debe tener hasta 60 caracteres.' })
   ingredients?: string[];
+
+  @IsOptional()
+  @Transform(cleanIngredients)
+  @ArrayMaxSize(8, { message: 'Hasta 8 opciones rápidas.' })
+  @IsString({ each: true })
+  @Length(1, 40, { each: true, message: 'Cada opción debe tener hasta 40 caracteres.' })
+  quickNotes?: string[];
 
   @IsOptional()
   @IsInt({ message: 'El precio debe estar en centavos (número entero).' })

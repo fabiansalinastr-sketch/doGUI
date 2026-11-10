@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Hourglass, Pencil, UserRound } from 'lucide-react';
+import { ArrowLeft, Check, Hourglass, Pencil, RotateCcw, UserRound } from 'lucide-react';
 import {
   formatCents,
   MAX_GUEST_NAME_LENGTH,
@@ -22,6 +22,7 @@ import { formatElapsed, useNow } from '@/hooks/useNow';
 import { apiFetch, isNetworkError } from '@/lib/api';
 import { isOnline, useOnline } from '@/lib/network';
 import { formatTime } from '@/lib/orderLabels';
+import { addLines, loadCart, saveCart } from '@/lib/cart';
 import { enqueue, useOutbox } from '@/offline/outbox';
 import { type OutboxEntry } from '@/offline/outboxTypes';
 import { ic } from '@/lib/icon';
@@ -169,6 +170,21 @@ export function TablePage() {
         setNaming(false);
       } else action.setError(errorMessage(e));
     }
+  }
+
+  /** Pone en el carrito los mismos platos de una ronda y abre el pedido para revisarlo y enviarlo. */
+  function repeatRound(items: OrderItemDto[]) {
+    const lines = items
+      .filter((i) => i.status !== 'CANCELADO')
+      .map((i) => ({
+        dishId: i.dishId,
+        name: i.dishName,
+        priceCents: i.unitPriceCents,
+        quantity: i.quantity,
+        notes: i.notes ?? '',
+      }));
+    saveCart(tableId, addLines(loadCart(tableId), lines));
+    navigate(`/mesero/mesa/${tableId}/agregar`);
   }
 
   async function requestBill() {
@@ -374,9 +390,21 @@ export function TablePage() {
           const items = order.items.filter((i) => i.roundId === r.id);
           return (
             <section key={r.id} className="flex flex-col gap-2">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-400">
-                Ronda {r.number} · {formatTime(r.sentAt)} · {r.sentByName.split(' ')[0]}
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold uppercase tracking-wide text-slate-400">
+                  Ronda {r.number} · {formatTime(r.sentAt)} · {r.sentByName.split(' ')[0]}
+                </h2>
+                {order.status !== 'CERRADO' && items.some((i) => i.status !== 'CANCELADO') && (
+                  <button
+                    type="button"
+                    className="btn min-h-touch px-3 text-sm text-brand-400 hover:bg-slate-800"
+                    onClick={() => repeatRound(items)}
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden />
+                    Repetir
+                  </button>
+                )}
+              </div>
               <ul className="flex flex-col gap-2">
                 {items.map((i) => (
                   <li

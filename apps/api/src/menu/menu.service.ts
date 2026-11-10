@@ -12,6 +12,7 @@ import {
   type MenuResponse,
   SocketEvents,
   type StationDto,
+  type PopularDishesResponse,
 } from '@dogui/shared';
 import { type Dish } from '@prisma/client';
 import { withUniqueName } from '../common/prisma-errors';
@@ -37,6 +38,7 @@ export function toDishDto(d: Dish): DishDto {
     name: d.name,
     description: d.description,
     ingredients: d.ingredients,
+    quickNotes: d.quickNotes,
     priceCents: d.priceCents,
     photoUrl: d.photoUrl,
     available: d.available,
@@ -213,6 +215,7 @@ export class MenuService {
         name: dto.name,
         description: dto.description ?? '',
         ingredients: dto.ingredients ?? [],
+        quickNotes: dto.quickNotes ?? [],
         priceCents: dto.priceCents,
         photoUrl: dto.photoUrl ?? null,
         available: dto.available ?? true,
@@ -308,6 +311,33 @@ export class MenuService {
     const d = await this.tp.db.dish.findUnique({ where: { id } });
     if (!d) throw new NotFoundException('No se encontró el plato.');
     return d;
+  }
+
+  /** Los platos más pedidos de los últimos 30 días (para ponerlos arriba en el menú del mesero). */
+  async popular(limit = 8): Promise<PopularDishesResponse> {
+    const since = new Date(Date.now() - 30 * 86_400_000);
+    const rows = await this.tp.db.orderItem.groupBy({
+      by: ['dishId'],
+      where: { parentItemId: null, status: { not: 'CANCELADO' }, createdAt: { gte: since } },
+      _sum: { quantity: true },
+      orderBy: { _sum: { quantity: 'desc' } },
+      take: limit * 2,
+    });
+    // Solo platos que siguen en el menú (no archivados).
+    const alive = new Set(
+      (
+        await this.tp.db.dish.findMany({
+          where: { id: { in: rows.map((r) => r.dishId) }, archivedAt: null },
+          select: { id: true },
+        })
+      ).map((d) => d.id),
+    );
+    return {
+      dishIds: rows
+        .map((r) => r.dishId)
+        .filter((id) => alive.has(id))
+        .slice(0, limit),
+    };
   }
 
   /** La categoría y la estación deben existir en ESTE restaurante (y la estación estar activa). */

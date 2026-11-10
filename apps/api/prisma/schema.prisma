@@ -271,6 +271,8 @@ model Dish {
   name            String
   description     String    @default("")
   ingredients     String[]  @default([])
+  /// Opciones rápidas que el mesero agrega con un toque (ej.: "Término medio", "Sin cebolla").
+  quickNotes      String[]  @default([])
   priceCents      Int
   photoUrl        String?
   /// Estaciones adicionales donde también se prepara (además de stationId). Ej.: arroz con

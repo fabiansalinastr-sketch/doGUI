@@ -11,7 +11,13 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { type CategoryDto, type DishDto, type MenuResponse, type StationDto } from '@dogui/shared';
+import {
+  type CategoryDto,
+  type DishDto,
+  type MenuResponse,
+  type StationDto,
+  type PopularDishesResponse,
+} from '@dogui/shared';
 import { Roles } from '../auth/decorators';
 import { ReorderDto } from '../common/dto';
 import {
@@ -35,6 +41,11 @@ export class MenuController {
   @Get('menu')
   getMenu(): Promise<MenuResponse> {
     return this.menu.menu();
+  }
+
+  @Get('menu/popular')
+  popular(): Promise<PopularDishesResponse> {
+    return this.menu.popular();
   }
 
   // Estaciones

@@ -6,6 +6,7 @@ import {
   QUICK_NOTES,
   splitByStation,
   normalizeGuestName,
+  type PopularDishesResponse,
 } from '@dogui/shared';
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -22,38 +23,20 @@ import { isOnline } from '@/lib/network';
 import { enqueue, useOutbox } from '@/offline/outbox';
 import {
   addDish,
-  type Cart,
   cartTotals,
   emptyCart,
+  loadCart,
   prepareSend,
   removeLine,
+  saveCart,
   setNotes,
   setQuantity,
   splitOne,
-  toggleQuickNote,
   toItems,
+  toggleQuickNote,
+  type Cart,
 } from '@/lib/cart';
 import { ic } from '@/lib/icon';
-
-const cartKey = (tableId: string) => `dogui.cart.${tableId}`;
-
-function loadCart(tableId: string): Cart {
-  try {
-    const raw = sessionStorage.getItem(cartKey(tableId));
-    return raw ? (JSON.parse(raw) as Cart) : emptyCart();
-  } catch {
-    return emptyCart();
-  }
-}
-
-function saveCart(tableId: string, cart: Cart): void {
-  try {
-    if (cart.lines.length === 0) sessionStorage.removeItem(cartKey(tableId));
-    else sessionStorage.setItem(cartKey(tableId), JSON.stringify(cart));
-  } catch {
-    // sin almacenamiento: el carrito vive solo en memoria
-  }
-}
 
 /** Resumen "Cocina (3) · Parrilla (1)" de lo que se envió a cada estación. */
 function sentSummary(menu: MenuResponse | null, cart: Cart): string {
@@ -81,6 +64,7 @@ export function OrderComposerPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { menu, error: menuError } = useMenu();
+  const popular = useCachedGet<PopularDishesResponse>('/menu/popular', 'popular');
   const action = useAction();
   const { setError } = action;
 
@@ -213,6 +197,7 @@ export function OrderComposerPage() {
         {menu ? (
           <MenuBrowser
             menu={menu}
+            popularIds={popular.data?.dishIds}
             renderAction={(d) => {
               const q = qtyByDish.get(d.id) ?? 0;
               return (
@@ -310,7 +295,9 @@ export function OrderComposerPage() {
                 {editingNotes === l.clientId ? (
                   <div className="flex flex-col gap-2">
                     <div className="flex flex-wrap gap-2">
-                      {QUICK_NOTES.map((n) => {
+                      {[
+                        ...new Set([...(dishes.get(l.dishId)?.quickNotes ?? []), ...QUICK_NOTES]),
+                      ].map((n) => {
                         const on = l.notes.toLowerCase().includes(n.toLowerCase());
                         return (
                           <button
