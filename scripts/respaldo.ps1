@@ -37,6 +37,17 @@ try {
 
 $size = [math]::Round((Get-Item $file).Length / 1KB)
 Write-Host "Respaldo creado: $file ($size KB)" -ForegroundColor Green
+# Registro del respaldo: el panel de la plataforma muestra cuándo fue el último.
+$bytes = (Get-Item $file).Length
+$name = Split-Path $file -Leaf
+Push-Location $root
+try {
+  "INSERT INTO backup_runs (id, file, size_bytes) VALUES (gen_random_uuid(), '$name', $bytes);" |
+    docker compose exec -T postgres sh -c 'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"' | Out-Null
+  if ($LASTEXITCODE -ne 0) { Write-Warning 'El respaldo se hizo, pero no se pudo registrar en el panel.' }
+} finally {
+  Pop-Location
+}
 
 # Limpieza: solo los respaldos de doGui de esta carpeta.
 $old = Get-ChildItem $Carpeta -Filter 'dogui-*.dump' |

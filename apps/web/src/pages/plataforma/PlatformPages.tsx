@@ -10,7 +10,18 @@ import {
   type Role,
   TIMEZONE,
 } from '@dogui/shared';
-import { Ban, Check, Copy, KeyRound, LogOut, Monitor, Plus, RotateCcw, Search } from 'lucide-react';
+import {
+  Ban,
+  Check,
+  Copy,
+  DatabaseBackup,
+  KeyRound,
+  LogOut,
+  Monitor,
+  Plus,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { LogoMark, Wordmark } from '@/components/Brand';
@@ -191,6 +202,8 @@ export function PlatformPage() {
                 <p className="text-sm text-slate-400">todos los restaurantes · {data.month}</p>
               </StatTile>
             </div>
+
+            <BackupStatus last={data.lastBackup} />
 
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="mr-auto text-xl font-bold">Restaurantes</h2>
@@ -761,5 +774,40 @@ function ResetPasswordModal({
         </>
       )}
     </Modal>
+  );
+}
+
+/** Último respaldo de la base de datos, con alerta si pasó más de un día. */
+function BackupStatus({ last }: { last: PlatformOverviewDto['lastBackup'] }) {
+  const ageHours = last ? (Date.now() - new Date(last.at).getTime()) / 3_600_000 : null;
+  const stale = ageHours === null || ageHours > 26;
+  return (
+    <div
+      role={stale ? 'alert' : 'status'}
+      className={`flex items-start gap-3 rounded-2xl p-4 ${
+        stale ? 'bg-amber-500/10 ring-1 ring-amber-500/40' : 'bg-slate-900'
+      }`}
+    >
+      <DatabaseBackup
+        className={`mt-0.5 h-5 w-5 shrink-0 ${stale ? 'text-amber-300' : 'text-[var(--viz-good)]'}`}
+        aria-hidden
+      />
+      <div className="text-sm">
+        {last ? (
+          <p className={stale ? 'font-semibold text-amber-200' : 'text-slate-200'}>
+            Último respaldo: {when(last.at)} · {(last.sizeBytes / 1024 / 1024).toFixed(1)} MB
+            {stale && ' — hace más de un día'}
+          </p>
+        ) : (
+          <p className="font-semibold text-amber-200">Aún no hay respaldos registrados.</p>
+        )}
+        {stale && (
+          <p className="text-slate-300">
+            Ejecuta <code>scripts\respaldo.ps1</code> y prográmalo a diario (guía de instalación,
+            paso 11).
+          </p>
+        )}
+      </div>
+    </div>
   );
 }

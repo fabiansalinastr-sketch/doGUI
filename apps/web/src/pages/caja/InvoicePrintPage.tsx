@@ -40,8 +40,16 @@ export function InvoicePrintPage() {
   // ?imprimir=1 abre el diálogo de impresión apenas carga.
   useEffect(() => {
     if (!inv || params.get('imprimir') !== '1') return;
+    // Abierto por "Imprimir al cobrar": la pestaña se cierra sola al terminar de imprimir.
+    const close = () => {
+      if (params.get('cerrar') === '1') window.close();
+    };
+    window.addEventListener('afterprint', close);
     const t = window.setTimeout(() => window.print(), 300);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('afterprint', close);
+    };
   }, [inv, params]);
 
   if (error) return <p className="p-6 text-red-300">{error}</p>;

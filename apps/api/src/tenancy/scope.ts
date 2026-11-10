@@ -104,7 +104,7 @@ export function scopeArgs(
   }
 
   // Las cuentas de la plataforma nunca se leen desde el contexto de un restaurante.
-  if (model === 'PlatformAdmin') {
+  if (model === 'PlatformAdmin' || model === 'BackupRun') {
     throw new TenantViolationError(
       'Los datos de la plataforma no son accesibles desde un restaurante',
     );

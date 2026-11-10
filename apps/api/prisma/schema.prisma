@@ -609,3 +609,15 @@ model MediaFile {
   @@index([restaurantId])
   @@map("media_files")
 }
+
+/// Respaldos hechos con scripts/respaldo.ps1 (los registra el propio script). No pertenece a un
+/// restaurante: es de la instalación. El panel de la plataforma muestra el último.
+model BackupRun {
+  id        String   @id @default(uuid()) @db.Uuid
+  file      String
+  sizeBytes BigInt   @map("size_bytes")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("backup_runs")
+}

@@ -1,3 +1,4 @@
+import { FileSpreadsheet } from 'lucide-react';
 import {
   formatCents,
   localDateKey,
@@ -16,6 +17,8 @@ import { ErrorText } from '@/components/ui';
 import { formatAxisMoney } from '@/lib/chartScale';
 import { useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
+import { useAuth } from '@/auth/useAuth';
+import { downloadText, periodReportToCsv } from '@/lib/reportCsv';
 import { dayTime, minutes, plural, shortDay } from './format';
 
 const PERIOD_EVENTS = [SocketEvents.BILL_PAID, SocketEvents.ORDER_UPDATED] as const;
@@ -34,6 +37,7 @@ function readPreset(): ReportPreset {
 const ID_LABEL = { CEDULA: 'Cédula', RUC: 'RUC', TELEFONO: 'Teléfono', CONSUMIDOR_FINAL: '' };
 
 export function PeriodSection() {
+  const { me } = useAuth();
   const [preset, setPreset] = useState<ReportPreset>(readPreset);
   const today = localDateKey(new Date());
   const range = presetRange(preset, today);
@@ -57,9 +61,27 @@ export function PeriodSection() {
   return (
     <section aria-labelledby="periodo" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="periodo" className="text-xl font-bold">
-          Ventas del periodo
-        </h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id="periodo" className="text-xl font-bold">
+            Ventas del periodo
+          </h2>
+          {data && (
+            <button
+              type="button"
+              className="btn-secondary min-h-touch px-3 text-base"
+              onClick={() =>
+                downloadText(
+                  periodReportToCsv(data, me?.restaurant.name ?? 'doGui'),
+                  `doGui-ventas-${data.from}-a-${data.to}.csv`,
+                  'text/csv;charset=utf-8',
+                )
+              }
+            >
+              <FileSpreadsheet className="h-5 w-5" aria-hidden />
+              Exportar a Excel
+            </button>
+          )}
+        </div>
         <div role="group" aria-label="Periodo" className="flex flex-wrap gap-2">
           {Object.values(ReportPreset).map((p) => (
             <button

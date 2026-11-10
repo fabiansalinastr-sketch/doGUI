@@ -16,6 +16,7 @@ import { ErrorText, Field, Modal, TextInput } from '@/components/ui';
 import { useAction } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
 import { uuid } from '@/lib/uuid';
+import { getAutoPrint, openReceiptToPrint, setAutoPrint } from '@/lib/autoPrint';
 import { ic } from '@/lib/icon';
 
 type IdType = 'CONSUMIDOR_FINAL' | 'CEDULA' | 'RUC' | 'TELEFONO';
@@ -75,6 +76,8 @@ export function PaymentModal({
     { key: uuid(), method: 'EFECTIVO', amount: money(total), received: '', reference: '' },
   ]);
   const [result, setResult] = useState<PayBillResponse | null>(null);
+  const [autoPrint, setAutoPrintState] = useState(getAutoPrint);
+  const [printBlocked, setPrintBlocked] = useState(false);
 
   const idOk = idType === 'CONSUMIDOR_FINAL' || validId(idType, idNumber);
 
@@ -169,6 +172,7 @@ export function PaymentModal({
     if (r) {
       setResult(r);
       onPaid();
+      if (autoPrint && !openReceiptToPrint(r.invoiceId)) setPrintBlocked(true);
     }
   }
 
@@ -185,6 +189,12 @@ export function PaymentModal({
         )}
         <p className="text-slate-300">Comprobante {result.invoiceNumber}</p>
         {result.orderClosed && <p className="font-bold text-emerald-300">La mesa quedó libre.</p>}
+        {printBlocked && (
+          <p className="text-sm text-amber-300">
+            El navegador bloqueó la impresión automática: permite las ventanas emergentes de doGui o
+            usa el botón Imprimir.
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <a
             href={`/comprobante/${result.invoiceId}?imprimir=1`}
@@ -208,20 +218,34 @@ export function PaymentModal({
       title={`Cobrar ${bill.partsCount > 1 ? `parte ${bill.partNumber} de ${bill.partsCount} · ` : ''}${formatCents(total)}`}
       onClose={onClose}
       footer={
-        <button
-          type="button"
-          className="btn-primary h-14 flex-1 text-xl"
-          disabled={!canPay || action.busy}
-          onClick={pay}
-        >
-          {action.busy
-            ? 'Cobrando…'
-            : remaining > 0
-              ? `Faltan ${formatCents(remaining)}`
-              : remaining < 0
-                ? `Sobran ${formatCents(-remaining)}`
-                : 'Confirmar cobro'}
-        </button>
+        <div className="flex w-full flex-col gap-2">
+          <label className="flex min-h-touch cursor-pointer items-center gap-3 text-slate-300">
+            <input
+              type="checkbox"
+              className="h-5 w-5"
+              checked={autoPrint}
+              onChange={(e) => {
+                setAutoPrint(e.target.checked);
+                setAutoPrintState(e.target.checked);
+              }}
+            />
+            Imprimir el comprobante al cobrar (en este equipo)
+          </label>
+          <button
+            type="button"
+            className="btn-primary h-14 flex-1 text-xl"
+            disabled={!canPay || action.busy}
+            onClick={pay}
+          >
+            {action.busy
+              ? 'Cobrando…'
+              : remaining > 0
+                ? `Faltan ${formatCents(remaining)}`
+                : remaining < 0
+                  ? `Sobran ${formatCents(-remaining)}`
+                  : 'Confirmar cobro'}
+          </button>
+        </div>
       }
     >
       {/* ───── Cliente ───── */}

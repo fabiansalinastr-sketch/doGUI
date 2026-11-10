@@ -86,7 +86,7 @@ export class PlatformService {
 
   async overview(): Promise<PlatformOverviewDto> {
     const month = localDateKey(new Date(), TIMEZONE).slice(0, 7);
-    const [restaurants, users, devices, sales, lastOrders] = await Promise.all([
+    const [restaurants, users, devices, sales, lastOrders, lastBackup] = await Promise.all([
       this.prisma.restaurant.findMany({ orderBy: { createdAt: 'asc' } }),
       this.prisma.user.findMany({
         select: {
@@ -118,6 +118,7 @@ export class PlatformService {
           GROUP BY b."restaurantId"`,
       ),
       this.prisma.order.groupBy({ by: ['restaurantId'], _max: { openedAt: true } }),
+      this.prisma.backupRun.findFirst({ orderBy: { createdAt: 'desc' } }),
     ]);
 
     const list: PlatformRestaurantDto[] = restaurants.map((r) => {
@@ -164,6 +165,13 @@ export class PlatformService {
     const owners = list.flatMap((r) => r.owners).filter((o) => o.active);
     return {
       month,
+      lastBackup: lastBackup
+        ? {
+            at: lastBackup.createdAt.toISOString(),
+            file: lastBackup.file,
+            sizeBytes: Number(lastBackup.sizeBytes),
+          }
+        : null,
       totals: {
         restaurants: list.length,
         active: list.filter((r) => !r.suspendedAt).length,

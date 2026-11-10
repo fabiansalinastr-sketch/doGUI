@@ -59,6 +59,8 @@ export interface PlatformRestaurantDto {
 export interface PlatformOverviewDto {
   /** Mes de la actividad, YYYY-MM. */
   month: string;
+  /** Último respaldo de la base de datos (scripts/respaldo.ps1), o null si nunca se hizo. */
+  lastBackup: { at: string; file: string; sizeBytes: number } | null;
   totals: {
     restaurants: number;
     active: number;

@@ -203,4 +203,17 @@ describe('Plataforma doGui (e2e)', () => {
       /No existe ningún usuario/,
     );
   });
+
+  it('muestra el último respaldo registrado', async () => {
+    const run = await prisma.backupRun.create({
+      data: { file: 'dogui-prueba.dump', sizeBytes: BigInt(2_500_000) },
+    });
+    try {
+      const body = (await http().get('/api/plataforma/resumen').set(asAdmin()).expect(200))
+        .body as PlatformOverviewDto;
+      expect(body.lastBackup).toMatchObject({ file: 'dogui-prueba.dump', sizeBytes: 2_500_000 });
+    } finally {
+      await prisma.backupRun.delete({ where: { id: run.id } });
+    }
+  });
 });
