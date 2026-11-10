@@ -13,7 +13,13 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
-import { type RestaurantSettingsDto, SocketEvents, type TableDto, TaxRegime } from '@dogui/shared';
+import {
+  QrMode,
+  type RestaurantSettingsDto,
+  SocketEvents,
+  type TableDto,
+  TaxRegime,
+} from '@dogui/shared';
 import { type DiningTable, type Restaurant } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
@@ -108,6 +114,10 @@ export class UpdateSettingsDto {
   autoLockMinutes?: number;
 
   @IsOptional()
+  @IsIn(Object.values(QrMode), { message: 'Modo de la carta QR no válido.' })
+  qrMode?: QrMode;
+
+  @IsOptional()
   @IsIn(Object.values(TaxRegime), { message: 'Régimen tributario no válido.' })
   taxRegime?: TaxRegime;
 
@@ -150,6 +160,7 @@ function toSettings(r: Restaurant): RestaurantSettingsDto {
     kitchenAlertMinutes: r.kitchenAlertMinutes,
     autoLockMinutes: r.autoLockMinutes,
     consumidorFinalLimitCents: r.consumidorFinalLimitCents,
+    qrMode: r.qrMode as RestaurantSettingsDto['qrMode'],
     taxRegime: r.taxRegime as TaxRegime,
     keepsAccounting: r.keepsAccounting,
     specialTaxpayer: r.specialTaxpayer,
@@ -186,14 +197,16 @@ export class RestaurantService {
   }
 
   async tables(): Promise<TableDto[]> {
+    // Las mesas internas de "para llevar" no se administran ni aparecen como destino.
     const rows = await this.tp.db.diningTable.findMany({
+      where: { kind: 'MESA' },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
     return rows.map(toTableDto);
   }
 
   async createTable(dto: CreateTableDto): Promise<TableDto> {
-    const sortOrder = (await this.tp.db.diningTable.count()) + 1;
+    const sortOrder = (await this.tp.db.diningTable.count({ where: { kind: 'MESA' } })) + 1;
     const t = await withUniqueName(
       () =>
         this.tp.db.diningTable.create({
@@ -207,7 +220,7 @@ export class RestaurantService {
 
   async updateTable(id: string, dto: UpdateTableDto): Promise<TableDto> {
     const current = await this.tp.db.diningTable.findUnique({ where: { id } });
-    if (!current) throw new NotFoundException('No se encontró la mesa.');
+    if (!current || current.kind !== 'MESA') throw new NotFoundException('No se encontró la mesa.');
     if (dto.active === false && current.active) {
       const open = await this.tp.db.order.count({
         where: { tableId: id, status: { not: 'CERRADO' } },
@@ -226,7 +239,7 @@ export class RestaurantService {
   }
 
   async reorderTables(ids: string[]): Promise<TableDto[]> {
-    const found = await this.tp.db.diningTable.count({ where: { id: { in: ids } } });
+    const found = await this.tp.db.diningTable.count({ where: { id: { in: ids }, kind: 'MESA' } });
     if (found !== ids.length)
       throw new BadRequestException('La lista incluye mesas que no existen.');
     await this.tp.db.$transaction(

@@ -154,3 +154,22 @@
     padding: 3mm;
   }
 }
+
+/* ───── Carteles QR de las mesas: hoja A4 con 4 carteles ───── */
+@page carteles {
+  size: A4;
+  margin: 8mm;
+}
+@media print {
+  .qr-sheet {
+    page: carteles;
+  }
+  .qr-card {
+    height: 138mm;
+    justify-content: center;
+    break-inside: avoid;
+    border: 1px dashed #94a3b8;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

@@ -1,0 +1,404 @@
+import { BellRing, ClipboardList, Receipt, Search, ShoppingBag, X } from 'lucide-react';
+import {
+  type CartaDishDto,
+  type CartaDto,
+  type CartaRequestDto,
+  formatCents,
+  MAX_CARTA_UNITS,
+  type TableRequestKind,
+} from '@dogui/shared';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import {
+  addToCart,
+  type CartaLine,
+  cartaFetch,
+  deviceKey,
+  loadCartaCart,
+  loadGuestName,
+  saveCartaCart,
+  saveGuestName,
+} from '@/lib/carta';
+import { CartSheet, DishSheet, OrdersSheet } from './CartaSheets';
+import { CartaPhoto } from './CartaPhoto';
+
+type Sheet = { kind: 'dish'; dish: CartaDishDto } | { kind: 'cart' } | { kind: 'orders' } | null;
+
+const isFinal = (r: CartaRequestDto) =>
+  r.status === 'RECHAZADA' ||
+  r.status === 'ATENDIDA' ||
+  r.stage === 'ENTREGADO' ||
+  r.stage === 'CANCELADO';
+
+/**
+ * Carta para el cliente (se abre al escanear el QR de la mesa). Sin cuenta ni app: mira los
+ * platos, arma su pedido y lo envía; el mesero lo confirma y lo sigue en vivo.
+ */
+export function CartaPage() {
+  const { token = '' } = useParams();
+  const [carta, setCarta] = useState<CartaDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [lines, setLines] = useState<CartaLine[]>(() => loadCartaCart(token));
+  const [requests, setRequests] = useState<CartaRequestDto[]>([]);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [query, setQuery] = useState('');
+  const [toast, setToast] = useState<string | null>(null);
+  const [busy, setBusy] = useState<TableRequestKind | null>(null);
+  const device = useMemo(() => deviceKey(), []);
+
+  useEffect(() => {
+    cartaFetch<CartaDto>(token)
+      .then((c) => {
+        setCarta(c);
+        document.title = `${c.restaurantName} · Carta`;
+      })
+      .catch((e: Error) => setError(e.message));
+  }, [token]);
+
+  useEffect(() => saveCartaCart(token, lines), [token, lines]);
+
+  const loadRequests = useCallback(
+    () =>
+      cartaFetch<CartaRequestDto[]>(`${token}/solicitudes?dispositivo=${device}`)
+        .then(setRequests)
+        .catch(() => undefined),
+    [token, device],
+  );
+
+  // Seguimiento: más seguido mientras haya algo en curso.
+  const active = requests.some((r) => !isFinal(r));
+  useEffect(() => {
+    void loadRequests();
+    const id = window.setInterval(() => void loadRequests(), active ? 6000 : 30_000);
+    return () => window.clearInterval(id);
+  }, [loadRequests, active]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3500);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  // Con un panel abierto, la página de atrás no se desplaza.
+  useEffect(() => {
+    document.body.style.overflow = sheet ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [sheet]);
+
+  const dishById = useMemo(
+    () => new Map(carta?.categories.flatMap((c) => c.dishes.map((d) => [d.id, d] as const)) ?? []),
+    [carta],
+  );
+  const cartLines = lines.filter((l) => dishById.get(l.dishId)?.available);
+  const units = cartLines.reduce((s, l) => s + l.quantity, 0);
+  const total = cartLines.reduce(
+    (s, l) => s + (dishById.get(l.dishId)?.priceCents ?? 0) * l.quantity,
+    0,
+  );
+
+  async function call(kind: 'MOZO' | 'CUENTA') {
+    setBusy(kind);
+    try {
+      await cartaFetch(`${token}/solicitudes`, {
+        clientId: crypto.randomUUID(),
+        deviceKey: device,
+        kind,
+      });
+      setToast(kind === 'MOZO' ? 'Listo, ya avisamos al mesero.' : 'Listo, ya pedimos tu cuenta.');
+      void loadRequests();
+    } catch (e) {
+      setToast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function sendOrder(guestName: string) {
+    saveGuestName(guestName);
+    await cartaFetch(`${token}/solicitudes`, {
+      clientId: crypto.randomUUID(),
+      deviceKey: device,
+      kind: 'PEDIDO',
+      guestName: guestName.trim() || null,
+      items: cartLines.map(({ dishId, quantity, notes }) => ({ dishId, quantity, notes })),
+    });
+    setLines([]);
+    await loadRequests();
+    setSheet({ kind: 'orders' });
+  }
+
+  if (error) {
+    return (
+      <Shell>
+        <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-8 text-center">
+          <ClipboardList className="h-12 w-12 text-brand-400" aria-hidden />
+          <p className="text-xl font-extrabold">No pudimos abrir la carta</p>
+          <p className="text-[#a9b1c7]">{error}</p>
+          <button type="button" className="btn-secondary mt-2" onClick={() => location.reload()}>
+            Intentar de nuevo
+          </button>
+        </div>
+      </Shell>
+    );
+  }
+  if (!carta) {
+    return (
+      <Shell>
+        <div className="flex min-h-screen items-center justify-center text-[#a9b1c7]">
+          Abriendo la carta…
+        </div>
+      </Shell>
+    );
+  }
+
+  const canOrder = carta.mode === 'PEDIR';
+  const q = query.trim().toLocaleLowerCase('es');
+  const categories = carta.categories
+    .map((c) => ({
+      ...c,
+      dishes: q
+        ? c.dishes.filter((d) => `${d.name} ${d.description}`.toLocaleLowerCase('es').includes(q))
+        : c.dishes,
+    }))
+    .filter((c) => c.dishes.length > 0);
+  const compact = canOrder && units > 0;
+  const inProgress = requests.filter((r) => r.kind === 'PEDIDO' && !isFinal(r)).length;
+
+  return (
+    <Shell>
+      <header className="px-5 pb-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-400">
+              {carta.tableName}
+            </p>
+            <h1 className="break-words text-[28px] font-extrabold leading-tight">
+              {carta.restaurantName}
+            </h1>
+          </div>
+          {requests.some((r) => r.kind === 'PEDIDO') && (
+            <button
+              type="button"
+              onClick={() => setSheet({ kind: 'orders' })}
+              className="relative flex h-12 shrink-0 items-center gap-2 rounded-full bg-white/[0.06] px-4 font-bold ring-1 ring-inset ring-white/10 active:scale-[0.97]"
+            >
+              <ClipboardList className="h-5 w-5 text-brand-400" aria-hidden />
+              Mis pedidos
+              {inProgress > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1 text-xs font-extrabold text-[#0b1020]">
+                  {inProgress}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+        <label className="relative mt-4 block">
+          <span className="sr-only">Buscar en la carta</span>
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#7d86a0]"
+            aria-hidden
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar un plato"
+            className="h-12 w-full rounded-2xl bg-white/[0.06] pl-12 pr-4 text-base text-white ring-1 ring-inset ring-white/10 placeholder:text-[#7d86a0] focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
+        </label>
+      </header>
+
+      <CategoryTabs categories={categories} />
+
+      <main className="flex flex-col gap-8 px-5 pb-40 pt-4">
+        {categories.length === 0 && (
+          <p className="py-16 text-center text-[#a9b1c7]">
+            {q ? 'No encontramos ese plato.' : 'La carta está vacía por ahora.'}
+          </p>
+        )}
+        {categories.map((c) => (
+          <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-20">
+            <h2 className="mb-3 text-xl font-extrabold">{c.name}</h2>
+            <ul className="flex flex-col gap-3">
+              {c.dishes.map((d) => (
+                <li key={d.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSheet({ kind: 'dish', dish: d })}
+                    className={`flex w-full gap-4 rounded-3xl bg-[#121a2e] p-3 pl-4 text-left ring-1 ring-inset ring-white/[0.06] transition-transform duration-150 active:scale-[0.98] ${
+                      d.available ? '' : 'opacity-60'
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col py-1">
+                      <span className="text-[17px] font-extrabold leading-snug">{d.name}</span>
+                      {d.description && (
+                        <span className="mt-1 line-clamp-2 text-sm text-[#a9b1c7]">
+                          {d.description}
+                        </span>
+                      )}
+                      <span className="mt-auto pt-2 text-lg font-extrabold text-brand-300">
+                        {d.available ? formatCents(d.priceCents) : 'Agotado'}
+                      </span>
+                    </div>
+                    <CartaPhoto
+                      url={d.photoUrl}
+                      name={d.name}
+                      className="h-28 w-28 rounded-2xl"
+                      muted={!d.available}
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {!carta.pricesIncludeIva && (
+          <p className="text-center text-sm text-[#7d86a0]">Precios sin IVA.</p>
+        )}
+      </main>
+
+      {/* Barra inferior: llamar al mozo, pedir la cuenta y el pedido en curso. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#0b1020] via-[#0b1020]/95 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
+        <div className="mx-auto flex max-w-xl gap-2">
+          {/* Con un pedido armado, los avisos quedan como íconos para dar lugar al pedido. */}
+          {(
+            [
+              ['MOZO', BellRing, 'Mesero', 'Avisando…', 'Llamar al mesero'],
+              ['CUENTA', Receipt, 'Cuenta', 'Pidiendo…', 'Pedir la cuenta'],
+            ] as const
+          ).map(([kind, Icon, label, working, aria]) => (
+            <button
+              key={kind}
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void call(kind)}
+              aria-label={compact ? aria : undefined}
+              className={`flex h-14 items-center justify-center gap-2 rounded-2xl bg-white/[0.08] font-bold ring-1 ring-inset ring-white/10 backdrop-blur active:scale-[0.97] disabled:opacity-60 ${
+                compact ? 'w-14 shrink-0' : 'flex-1'
+              }`}
+            >
+              <Icon className="h-5 w-5 text-brand-400" aria-hidden />
+              {!compact && (busy === kind ? working : label)}
+            </button>
+          ))}
+          {compact && (
+            <button
+              type="button"
+              onClick={() => setSheet({ kind: 'cart' })}
+              className="flex h-14 flex-1 items-center justify-between gap-2 rounded-2xl bg-brand-600 px-4 font-extrabold text-white shadow-lg shadow-brand-900/40 active:scale-[0.97]"
+            >
+              <span className="flex items-center gap-2">
+                <ShoppingBag className="h-5 w-5" aria-hidden />
+                Ver pedido · {units}
+              </span>
+              <span>{formatCents(total)}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {toast && (
+        <div
+          role="status"
+          className="toast-in fixed inset-x-4 top-[max(1rem,env(safe-area-inset-top))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-emerald-500 px-4 py-3 font-bold text-[#06210f] shadow-xl"
+        >
+          {toast}
+          <button type="button" onClick={() => setToast(null)} aria-label="Cerrar aviso">
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+      )}
+
+      {sheet?.kind === 'dish' && (
+        <DishSheet
+          dish={sheet.dish}
+          canOrder={canOrder}
+          maxUnits={MAX_CARTA_UNITS - units}
+          onClose={() => setSheet(null)}
+          onAdd={(item) => {
+            setLines((ls) => addToCart(ls, item));
+            setSheet(null);
+            setToast(`Agregado: ${sheet.dish.name}`);
+          }}
+        />
+      )}
+      {sheet?.kind === 'cart' && (
+        <CartSheet
+          lines={cartLines}
+          dishById={dishById}
+          total={total}
+          pricesIncludeIva={carta.pricesIncludeIva}
+          serviceRateBp={carta.serviceRateBp}
+          initialName={loadGuestName()}
+          onChange={setLines}
+          onClose={() => setSheet(null)}
+          onSend={sendOrder}
+        />
+      )}
+      {sheet?.kind === 'orders' && (
+        <OrdersSheet requests={requests} onClose={() => setSheet(null)} />
+      )}
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return <div className="min-h-screen bg-[#0b1020] text-[#f4f1ea]">{children}</div>;
+}
+
+/** Pestañas de categorías: fijas arriba, marcan la sección visible y llevan a ella. */
+function CategoryTabs({ categories }: { categories: { id: string; name: string }[] }) {
+  const [current, setCurrent] = useState<string | null>(categories[0]?.id ?? null);
+  const bar = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const els = categories
+      .map((c) => document.getElementById(`cat-${c.id}`))
+      .filter((e): e is HTMLElement => !!e);
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const top = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (top) setCurrent(top.target.id.slice(4));
+      },
+      { rootMargin: '-80px 0px -60% 0px' },
+    );
+    els.forEach((e) => obs.observe(e));
+    return () => obs.disconnect();
+  }, [categories]);
+
+  // La pestaña activa queda a la vista dentro de la barra.
+  useEffect(() => {
+    bar.current
+      ?.querySelector(`[data-cat="${current}"]`)
+      ?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [current]);
+
+  if (categories.length < 2) return null;
+  return (
+    <nav
+      ref={bar}
+      aria-label="Categorías"
+      className="sticky top-0 z-20 flex gap-1 overflow-x-auto bg-[#0b1020]/90 px-3 py-2 backdrop-blur-md [scrollbar-width:none]"
+    >
+      {categories.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          data-cat={c.id}
+          onClick={() =>
+            document.getElementById(`cat-${c.id}`)?.scrollIntoView({ behavior: 'smooth' })
+          }
+          className={`h-10 shrink-0 rounded-full px-4 text-[15px] font-bold transition-colors duration-150 ${
+            current === c.id ? 'bg-brand-600 text-white' : 'text-[#a9b1c7]'
+          }`}
+        >
+          {c.name}
+        </button>
+      ))}
+    </nav>
+  );
+}

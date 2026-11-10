@@ -2,6 +2,8 @@ import { Check } from 'lucide-react';
 import {
   formatCents,
   parseToCents,
+  QR_MODE_LABELS,
+  QrMode,
   type RestaurantSettingsDto,
   TAX_REGIME_LABELS,
   TaxRegime,
@@ -37,6 +39,7 @@ interface Form {
   keepsAccounting: boolean;
   specialTaxpayer: string;
   mainAddress: string;
+  qrMode: QrMode;
 }
 
 const toForm = (s: RestaurantSettingsDto): Form => ({
@@ -56,6 +59,7 @@ const toForm = (s: RestaurantSettingsDto): Form => ({
   keepsAccounting: s.keepsAccounting,
   specialTaxpayer: s.specialTaxpayer ?? '',
   mainAddress: s.mainAddress ?? '',
+  qrMode: s.qrMode,
 });
 
 export function AdminSettingsPage() {
@@ -99,6 +103,7 @@ export function AdminSettingsPage() {
           keepsAccounting: form.keepsAccounting,
           specialTaxpayer: form.specialTaxpayer.trim() || null,
           mainAddress: form.mainAddress.trim() || null,
+          qrMode: form.qrMode,
         },
       }),
     );
@@ -282,6 +287,24 @@ export function AdminSettingsPage() {
       <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
         <h2 className="text-xl font-bold">Operación</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field
+            label="Carta QR de las mesas"
+            hint="Los pedidos desde la carta llegan a los meseros para confirmar antes de ir a cocina."
+          >
+            {(id) => (
+              <Select
+                id={id}
+                value={form.qrMode}
+                onChange={(e) => set('qrMode', e.target.value as QrMode)}
+              >
+                {Object.values(QrMode).map((m) => (
+                  <option key={m} value={m}>
+                    {QR_MODE_LABELS[m]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
           <Field
             label="Alerta en cocina (minutos)"
             hint="La tarjeta cambia de color al superarlos."

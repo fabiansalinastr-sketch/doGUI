@@ -471,3 +471,28 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   dígitos, XML firmado (XAdES-BES), envío a los servicios del SRI y el RIDE. Se puede hacer con un
   proveedor intermediario implementando `FacturacionService` (y lo mismo para la nota de crédito)
   sin tocar el resto del sistema.
+
+## Carta QR y pedidos para llevar
+
+- **2026-11-10 · Carta QR por mesa** (`/m/<código>`): el cliente la abre sin cuenta ni app. Cada
+  mesa tiene un código aleatorio de 24 caracteres (`DiningTable.qrToken`), que el dueño puede
+  cambiar si se filtra. La carta muestra solo nombre, descripción, precio, foto y disponibilidad
+  (nada interno). Modo por restaurante (`qrMode`): apagada, solo ver (y llamar) o pedir.
+- **2026-11-10 · El mesero confirma los pedidos del cliente.** Llegan como solicitudes
+  (`TableRequest`) y no tocan la cocina hasta que alguien toca «Enviar a cocina»: así un QR
+  fotografiado no puede mandar pedidos falsos. Al confirmar se reutiliza el flujo normal (abre la
+  mesa o agrega una ronda, con el mesero como responsable). La solicitud se «toma» antes de
+  enviar, así dos meseros no la envían dos veces; si falla (plato agotado) vuelve a pendiente.
+- **Límites contra abuso:** 15 envíos por minuto por IP, hasta 30 platos por pedido, máximo 3
+  pedidos sin confirmar por mesa, y «llamar al mesero» / «pedir la cuenta» no se repiten mientras
+  no se atienden.
+- **Seguimiento para el cliente:** recibido → confirmado → en preparación → va en camino →
+  entregado, calculado del estado real de los platos de su ronda. La página consulta cada 6 s
+  mientras haya algo en curso (sin socket: el cliente no tiene sesión).
+- **2026-11-10 · Pedidos para llevar como mesas internas** («Para llevar 1, 2…», `kind = LLEVAR`):
+  se reutiliza una libre o se crea otra. Caja, cocina, cuentas y comprobantes funcionan sin
+  cambios. No aparecen en Administrar → Mesas, ni como destino al mover, ni cuentan como mesas
+  ocupadas; en la pantalla del mesero salen aparte solo mientras tienen pedido.
+- **Carteles QR imprimibles** (Administrar → Mesas → Carteles QR): 4 por hoja A4, con la
+  dirección pública del servidor (`PUBLIC_URL = https://<LAN_IP>` en Docker). Si se cambia de red
+  o de IP hay que reimprimirlos.

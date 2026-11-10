@@ -85,37 +85,51 @@ export class OrdersService {
       }),
     ]);
     const byTable = new Map(orders.map((o) => [o.tableId, o]));
-    return tables.map((t) => {
-      const o = byTable.get(t.id);
-      if (!o) return { id: t.id, name: t.name, capacity: t.capacity, status: 'LIBRE', order: null };
-      const counts = { PENDIENTE: 0, EN_PREPARACION: 0, LISTO: 0, ENTREGADO: 0 };
-      let totalCents = 0;
-      for (const g of groupItems(o.items)) {
-        const status = combinedStatus(g.rows.map((r) => r.status));
-        if (status === 'CANCELADO') continue;
-        counts[status] += g.main.quantity;
-        totalCents += g.main.unitPriceCents * g.main.quantity;
-      }
-      return {
-        id: t.id,
-        name: t.name,
-        capacity: t.capacity,
-        status: o.status === 'POR_COBRAR' ? 'POR_COBRAR' : 'OCUPADA',
-        order: {
-          id: o.id,
-          number: o.number,
-          status: o.status,
-          waiterId: o.waiterId,
-          waiterName: o.waiter.name,
-          guests: o.guests,
-          guestName: o.guestName,
-          openedAt: o.openedAt.toISOString(),
-          billRequestedAt: o.billRequestedAt?.toISOString() ?? null,
-          counts,
-          totalCents,
-        },
-      };
-    });
+    const kindOf = (t: { kind: string }) =>
+      (t.kind === 'LLEVAR' ? 'LLEVAR' : 'MESA') as 'MESA' | 'LLEVAR';
+    // Las mesas "para llevar" solo aparecen mientras tienen un pedido.
+    return tables
+      .filter((t) => t.kind === 'MESA' || byTable.has(t.id))
+      .map((t) => {
+        const o = byTable.get(t.id);
+        if (!o)
+          return {
+            id: t.id,
+            name: t.name,
+            capacity: t.capacity,
+            status: 'LIBRE',
+            kind: kindOf(t),
+            order: null,
+          };
+        const counts = { PENDIENTE: 0, EN_PREPARACION: 0, LISTO: 0, ENTREGADO: 0 };
+        let totalCents = 0;
+        for (const g of groupItems(o.items)) {
+          const status = combinedStatus(g.rows.map((r) => r.status));
+          if (status === 'CANCELADO') continue;
+          counts[status] += g.main.quantity;
+          totalCents += g.main.unitPriceCents * g.main.quantity;
+        }
+        return {
+          id: t.id,
+          name: t.name,
+          capacity: t.capacity,
+          status: o.status === 'POR_COBRAR' ? 'POR_COBRAR' : 'OCUPADA',
+          kind: kindOf(t),
+          order: {
+            id: o.id,
+            number: o.number,
+            status: o.status,
+            waiterId: o.waiterId,
+            waiterName: o.waiter.name,
+            guests: o.guests,
+            guestName: o.guestName,
+            openedAt: o.openedAt.toISOString(),
+            billRequestedAt: o.billRequestedAt?.toISOString() ?? null,
+            counts,
+            totalCents,
+          },
+        };
+      });
   }
 
   async detail(id: string): Promise<OrderDto> {

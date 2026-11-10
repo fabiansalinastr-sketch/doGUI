@@ -1,13 +1,22 @@
-import { Hourglass } from 'lucide-react';
-import { formatCents, SocketEvents, type TableOverviewDto } from '@dogui/shared';
+import { Hourglass, ShoppingBag } from 'lucide-react';
+import {
+  formatCents,
+  MAX_GUEST_NAME_LENGTH,
+  SocketEvents,
+  type TableOverviewDto,
+  type TakeawayResponse,
+} from '@dogui/shared';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { EnableAlerts } from '@/components/EnableAlerts';
 import { ReadyList } from '@/components/ReadyList';
 import { TABLE_STATUS_LABELS, TABLE_STATUS_STYLES } from '@/lib/orderLabels';
-import { ErrorText } from '@/components/ui';
+import { ErrorText, Field, Modal, TextInput } from '@/components/ui';
+import { TableRequests } from '@/components/TableRequests';
+import { useAction } from '@/hooks/useApi';
+import { apiFetch } from '@/lib/api';
 import { useCachedGet } from '@/hooks/useCachedGet';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { formatElapsed, useNow } from '@/hooks/useNow';
@@ -32,10 +41,15 @@ export function TablesPage() {
   const list = (tables.data ?? []).filter(
     (t) => !mine || t.status === 'LIBRE' || t.order?.waiterId === me?.user.id,
   );
-  const counts = (tables.data ?? []).reduce(
-    (acc, t) => ({ ...acc, [t.status]: acc[t.status] + 1 }),
-    { LIBRE: 0, OCUPADA: 0, POR_COBRAR: 0 },
-  );
+  const salon = list.filter((t) => t.kind !== 'LLEVAR');
+  const takeaway = list.filter((t) => t.kind === 'LLEVAR');
+  const counts = (tables.data ?? [])
+    .filter((t) => t.kind !== 'LLEVAR')
+    .reduce((acc, t) => ({ ...acc, [t.status]: acc[t.status] + 1 }), {
+      LIBRE: 0,
+      OCUPADA: 0,
+      POR_COBRAR: 0,
+    });
 
   return (
     <AppShell title="Mesas">
@@ -55,10 +69,13 @@ export function TablesPage() {
             {mine ? 'Mis mesas' : 'Todas'}
           </button>
           <EnableAlerts />
+          <TakeawayButton />
           <Link to="/mesero/menu" className="btn-secondary text-base">
             Menú
           </Link>
         </div>
+
+        <TableRequests />
 
         <ReadyList onlyMine={mine} />
 
@@ -71,57 +88,140 @@ export function TablesPage() {
         <ErrorText>{tables.error}</ErrorText>
         {!tables.data && !tables.error && <p className="text-slate-400">Cargando mesas…</p>}
 
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {list.map((t) => (
-            <li key={t.id}>
-              <Link
-                to={`/mesero/mesa/${t.id}`}
-                className={`flex min-h-[120px] flex-col justify-between rounded-2xl p-4 transition active:scale-[0.98] ${TABLE_STATUS_STYLES[t.status]}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-2xl font-extrabold leading-none">{t.name}</span>
-                  {queued.has(t.id) && (
-                    <span
-                      className="rounded-full bg-sky-400 px-2 py-0.5 text-sm font-extrabold text-slate-950"
-                      title="Envíos guardados en este dispositivo"
-                    >
-                      <Hourglass className={ic} aria-hidden /> {queued.get(t.id)} por enviar
-                    </span>
-                  )}
-                  {t.order && t.order.counts.LISTO > 0 && (
-                    <span
-                      className="rounded-full bg-emerald-500 px-2 py-0.5 text-sm font-extrabold text-slate-950"
-                      title="Platos listos para llevar"
-                    >
-                      {t.order.counts.LISTO} listo{t.order.counts.LISTO > 1 ? 's' : ''}
-                    </span>
-                  )}
-                </div>
-                {t.order ? (
-                  <div className="text-sm">
-                    {t.order.guestName && (
-                      <p className="truncate text-base font-bold">{t.order.guestName}</p>
-                    )}
-                    <p className="font-bold">
-                      {TABLE_STATUS_LABELS[t.status]} · #{t.order.number}
-                    </p>
-                    <p className="opacity-80">
-                      {t.order.waiterName.split(' ')[0]} · {formatElapsed(t.order.openedAt, now)}
-                    </p>
-                    <p className="font-semibold">{formatCents(t.order.totalCents)}</p>
-                  </div>
-                ) : (
-                  <p className="text-sm text-slate-400">
-                    {queued.has(t.id)
-                      ? 'Pedido guardado, por enviar'
-                      : `Libre · ${t.capacity} personas`}
-                  </p>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {takeaway.length > 0 && (
+          <h2 className="-mb-1 text-lg font-extrabold text-slate-300">Salón</h2>
+        )}
+        <TableGrid tables={salon} queued={queued} now={now} />
+        {takeaway.length > 0 && (
+          <>
+            <h2 className="-mb-1 flex items-center gap-2 text-lg font-extrabold text-slate-300">
+              <ShoppingBag className="h-5 w-5" aria-hidden /> Para llevar
+            </h2>
+            <TableGrid tables={takeaway} queued={queued} now={now} />
+          </>
+        )}
       </div>
     </AppShell>
+  );
+}
+
+function TableGrid({
+  tables,
+  queued,
+  now,
+}: {
+  tables: TableOverviewDto[];
+  queued: Map<string, number>;
+  now: number;
+}) {
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {tables.map((t) => (
+        <li key={t.id}>
+          <Link
+            to={`/mesero/mesa/${t.id}`}
+            className={`flex min-h-[120px] flex-col justify-between rounded-2xl p-4 transition active:scale-[0.98] ${TABLE_STATUS_STYLES[t.status]}`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-2xl font-extrabold leading-none">{t.name}</span>
+              {queued.has(t.id) && (
+                <span
+                  className="rounded-full bg-sky-400 px-2 py-0.5 text-sm font-extrabold text-slate-950"
+                  title="Envíos guardados en este dispositivo"
+                >
+                  <Hourglass className={ic} aria-hidden /> {queued.get(t.id)} por enviar
+                </span>
+              )}
+              {t.order && t.order.counts.LISTO > 0 && (
+                <span
+                  className="rounded-full bg-emerald-500 px-2 py-0.5 text-sm font-extrabold text-slate-950"
+                  title="Platos listos para llevar"
+                >
+                  {t.order.counts.LISTO} listo{t.order.counts.LISTO > 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+            {t.order ? (
+              <div className="text-sm">
+                {t.order.guestName && (
+                  <p className="truncate text-base font-bold">{t.order.guestName}</p>
+                )}
+                <p className="font-bold">
+                  {TABLE_STATUS_LABELS[t.status]} · #{t.order.number}
+                </p>
+                <p className="opacity-80">
+                  {t.order.waiterName.split(' ')[0]} · {formatElapsed(t.order.openedAt, now)}
+                </p>
+                <p className="font-semibold">{formatCents(t.order.totalCents)}</p>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-400">
+                {queued.has(t.id)
+                  ? 'Pedido guardado, por enviar'
+                  : `Libre · ${t.capacity} personas`}
+              </p>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Pedido para llevar: pide un nombre y abre una mesa interna "Para llevar N". */
+function TakeawayButton() {
+  const navigate = useNavigate();
+  const action = useAction();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+
+  async function start() {
+    const t = await action.run(() =>
+      apiFetch<TakeawayResponse>('/tables/takeaway', { method: 'POST' }),
+    );
+    if (!t) return;
+    const q = name.trim() ? `?nombre=${encodeURIComponent(name.trim())}` : '';
+    navigate(`/mesero/mesa/${t.tableId}/agregar${q}`);
+  }
+
+  return (
+    <>
+      <button type="button" className="btn-secondary text-base" onClick={() => setOpen(true)}>
+        <ShoppingBag className={ic} aria-hidden /> Para llevar
+      </button>
+      <Modal
+        open={open}
+        title="Pedido para llevar"
+        onClose={() => setOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={action.busy}
+              onClick={() => void start()}
+            >
+              Elegir platos
+            </button>
+          </>
+        }
+      >
+        <Field label="¿A nombre de quién?" hint="Para llamarlo cuando esté listo.">
+          {(id) => (
+            <TextInput
+              id={id}
+              autoFocus
+              maxLength={MAX_GUEST_NAME_LENGTH}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
+        </Field>
+        <ErrorText>{action.error}</ErrorText>
+      </Modal>
+    </>
   );
 }

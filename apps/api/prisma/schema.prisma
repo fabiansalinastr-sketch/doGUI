@@ -128,6 +128,9 @@ model Restaurant {
   invoiceEmissionPoint String @default("001")
   invoiceSeq           Int    @default(0)
   creditNoteSeq        Int    @default(0)
+
+  /// Carta QR de las mesas: APAGADA | VER (solo ver y llamar) | PEDIR (también pedir).
+  qrMode String @default("PEDIR")
   orderSeq             Int    @default(0)
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
@@ -147,6 +150,7 @@ model Restaurant {
   payments      Payment[]
   invoices      Invoice[]
   creditNotes   CreditNote[]
+  tableRequests TableRequest[]
   customers     Customer[]
   cashSessions  CashSession[]
   events        DomainEvent[]
@@ -191,6 +195,7 @@ model User {
   cashOpened       CashSession[]  @relation("CashOpenedBy")
   cashClosed       CashSession[]  @relation("CashClosedBy")
   creditNotes      CreditNote[]
+  tableRequests    TableRequest[]
   events           DomainEvent[]
 
   @@unique([restaurantId, pinLookup])
@@ -316,11 +321,16 @@ model DiningTable {
   capacity     Int      @default(4)
   sortOrder    Int      @default(0)
   active       Boolean  @default(true)
+  /// MESA = mesa del salón; LLEVAR = mesa interna para pedidos para llevar (no se muestra en el salón).
+  kind         String   @default("MESA")
+  /// Código secreto del QR de la mesa (carta para el cliente). Se puede regenerar.
+  qrToken      String?  @unique
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id])
   orders     Order[]
+  requests   TableRequest[]
 
   @@unique([restaurantId, name])
   @@map("dining_tables")
@@ -666,4 +676,40 @@ model BackupRun {
 
   @@index([createdAt])
   @@map("backup_runs")
+}
+
+// ─────────────────────────── Carta QR ───────────────────────────
+
+/// Lo que piden los clientes desde la carta QR de su mesa: un pedido (que el mesero confirma
+/// antes de ir a cocina), llamar al mozo o pedir la cuenta.
+model TableRequest {
+  id           String    @id @default(uuid()) @db.Uuid
+  restaurantId String    @db.Uuid
+  tableId      String    @db.Uuid
+  /// UUID generado en el celular del cliente: evita duplicados si reintenta.
+  clientId     String    @db.Uuid
+  /// Identifica el celular del cliente (para mostrarle sus pedidos); no es un usuario.
+  deviceKey    String    @db.Uuid
+  /// PEDIDO | MOZO | CUENTA
+  kind         String
+  /// PENDIENTE | CONFIRMADA | RECHAZADA | ATENDIDA
+  status       String    @default("PENDIENTE")
+  /// Solo PEDIDO: [{dishId, quantity, notes}]
+  items        Json?
+  guestName    String?
+  rejectReason String?
+  orderId      String?   @db.Uuid
+  roundId      String?   @db.Uuid
+  resolvedById String?   @db.Uuid
+  resolvedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
+  table      DiningTable @relation(fields: [tableId], references: [id])
+  resolvedBy User?       @relation(fields: [resolvedById], references: [id])
+
+  @@unique([restaurantId, clientId])
+  @@index([restaurantId, status, createdAt])
+  @@index([tableId, deviceKey])
+  @@map("table_requests")
 }

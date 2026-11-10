@@ -72,6 +72,8 @@ export interface RestaurantSettingsDto {
   kitchenAlertMinutes: number;
   autoLockMinutes: number;
   consumidorFinalLimitCents: number;
+  /** Carta QR de las mesas: APAGADA | VER | PEDIR. */
+  qrMode: 'APAGADA' | 'VER' | 'PEDIR';
   taxRegime: TaxRegime;
   keepsAccounting: boolean;
   specialTaxpayer: string | null;

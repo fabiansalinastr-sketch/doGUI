@@ -129,6 +129,8 @@ export interface TableOverviewDto {
   name: string;
   capacity: number;
   status: TableStatus;
+  /** LLEVAR: pedido para llevar (solo aparece mientras está ocupada). */
+  kind: 'MESA' | 'LLEVAR';
   order: TableOrderSummary | null;
 }
 

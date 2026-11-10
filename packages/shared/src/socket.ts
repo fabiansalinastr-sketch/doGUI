@@ -23,6 +23,8 @@ export const SocketEvents = {
   CASH_UPDATED: 'cash.sessionUpdated',
   /** A caja y dueño: se cobró una cuenta (para el panel en vivo). */
   BILL_PAID: 'bill.paid',
+  /** Al personal: llegó, se confirmó o se atendió una solicitud de la carta QR. */
+  TABLE_REQUESTS_CHANGED: 'tableRequests.changed',
   /** El servidor rechazó la conexión (token inválido o vencido). */
   AUTH_ERROR: 'auth.error',
 } as const;

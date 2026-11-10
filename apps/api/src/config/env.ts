@@ -52,6 +52,11 @@ export class Env {
   )
   @IsString({ each: true })
   CORS_ORIGINS: string[] = ['http://localhost:5173'];
+
+  /** Dirección con la que los celulares abren doGui (https://<IP>), para los QR de las mesas. */
+  @Transform(({ value }) => (typeof value === 'string' && value.trim() ? value.trim() : ''))
+  @IsString()
+  PUBLIC_URL = '';
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {

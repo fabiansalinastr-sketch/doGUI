@@ -210,6 +210,10 @@ Con el certificado instalado no sale el aviso y funciona mejor el modo sin conex
 4. **Instalar como app:** en el celular, Chrome → menú ⋮ → **Agregar a la pantalla principal**;
    iPhone → Safari → **Compartir → Agregar a inicio**.
 
+- **Carteles QR:** en **Administrar → Mesas → Carteles QR** revisa que la dirección sea
+  `https://<IP>` (no `localhost`) e imprímelos. Si cambias de Wi-Fi o de IP, vuelve a
+  imprimirlos.
+
 ---
 
 ## 11. Respaldos diarios (no lo saltes)

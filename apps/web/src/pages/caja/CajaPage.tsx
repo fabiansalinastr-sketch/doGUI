@@ -8,6 +8,7 @@ import {
 import { Link } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { ErrorText } from '@/components/ui';
+import { TableRequests } from '@/components/TableRequests';
 import { useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { formatElapsed, useNow } from '@/hooks/useNow';
@@ -84,6 +85,7 @@ export function CajaPage() {
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-4">
         <CashBar session={current} />
         <ErrorText>{session.error ?? tables.error}</ErrorText>
+        <TableRequests kinds={['CUENTA']} />
 
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-extrabold text-amber-300">Por cobrar ({toCharge.length})</h2>

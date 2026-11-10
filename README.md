@@ -381,6 +381,17 @@ pnpm docker:usuario:clave -- --correo dueno@restaurante.ec --clave "Nueva-2026"
   puede **Anular** con nota de crédito: motivo y forma de devolución. La venta sale de los reportes
   y lo devuelto se descuenta de la caja abierta.
 
+## Carta QR y pedidos para llevar
+
+- **Administrar → Mesas → Carteles QR:** un cartel por mesa para imprimir. El cliente escanea y ve
+  la carta en su celular (sin descargar nada).
+- **Desde la carta** el cliente puede **pedir**, **llamar al mesero** o **pedir la cuenta**. Los
+  pedidos llegan a los meseros («Desde las mesas») y van a cocina solo cuando el mesero toca
+  **Enviar a cocina**. El cliente ve el avance de su pedido.
+- **Administrar → Ajustes → Carta QR:** apagada, solo ver o ver y pedir.
+- **Para llevar** (pantalla de mesas del mesero): pide un nombre y abre un pedido sin mesa; se
+  cobra en caja como cualquier otro.
+
 ## Modelo de datos
 
 Esquema en [apps/api/prisma/schema.prisma](apps/api/prisma/schema.prisma). Dinero en centavos

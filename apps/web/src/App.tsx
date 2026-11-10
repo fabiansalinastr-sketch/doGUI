@@ -1,9 +1,11 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { CartaPage } from './pages/carta/CartaPage';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminMenuPage } from './pages/admin/AdminMenuPage';
 import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { AdminStationsPage } from './pages/admin/AdminStationsPage';
 import { AdminTablesPage } from './pages/admin/AdminTablesPage';
+import { QrPostersPage } from './pages/admin/QrPostersPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AuthProvider } from './auth/AuthProvider';
 import { AutoLock } from './auth/AutoLock';
@@ -30,6 +32,15 @@ import { MenuPage } from './pages/RolePages';
 import { VincularPage } from './pages/VincularPage';
 
 export function App() {
+  const { pathname } = useLocation();
+  // Carta QR del cliente: sin sesión, sin avisos del personal ni bloqueo por inactividad.
+  if (pathname.startsWith('/m/')) {
+    return (
+      <Routes>
+        <Route path="/m/:token" element={<CartaPage />} />
+      </Routes>
+    );
+  }
   return (
     <AuthProvider>
       <div className="flex min-h-screen flex-col">
@@ -56,6 +67,14 @@ export function App() {
             element={
               <RequireAuth roles={['DUENO']}>
                 <PanelPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/carteles-qr"
+            element={
+              <RequireAuth roles={['DUENO']}>
+                <QrPostersPage />
               </RequireAuth>
             }
           />

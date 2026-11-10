@@ -1,5 +1,7 @@
 import { type TableDto } from '@dogui/shared';
+import { QrCode } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ErrorText, Field, Modal, MoveButtons, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { moveItem } from '@/lib/text';
@@ -65,6 +67,9 @@ export function AdminTablesPage() {
           <h2 className="text-2xl font-bold">Mesas</h2>
           <p className="text-slate-400">{tables.data.filter((t) => t.active).length} activas</p>
         </div>
+        <Link to="/admin/carteles-qr" className="btn-secondary">
+          <QrCode className="h-5 w-5" aria-hidden /> Carteles QR
+        </Link>
         <button type="button" className="btn-primary" onClick={() => open('nueva')}>
           + Nueva mesa
         </button>

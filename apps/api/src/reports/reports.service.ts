@@ -68,33 +68,46 @@ export class ReportsService {
     const lastWeek = await this.bounds({ from: addDaysKey(today, -7), to: addDaysKey(today, -7) });
     const lastWeekNow = new Date(now.getTime() - 7 * 86_400_000);
 
-    const [restaurant, sales, prev, byMethod, openOrders, openAmount, totalTables, stations] =
-      await Promise.all([
-        this.tp.db.restaurant.findFirstOrThrow({ select: { kitchenAlertMinutes: true } }),
-        this.sales(day),
-        this.sales({ start: lastWeek.start, end: lastWeekNow }),
-        this.byMethod(day),
-        this.tp.db.order.groupBy({
-          by: ['status'],
-          where: { status: { in: ['ABIERTO', 'POR_COBRAR'] } },
-          _count: { _all: true },
-        }),
-        this.tp.raw<{ cents: bigint | null }>(
-          (rid) => Prisma.sql`
+    const [
+      restaurant,
+      sales,
+      prev,
+      byMethod,
+      openOrders,
+      openAmount,
+      totalTables,
+      stations,
+      busyTables,
+    ] = await Promise.all([
+      this.tp.db.restaurant.findFirstOrThrow({ select: { kitchenAlertMinutes: true } }),
+      this.sales(day),
+      this.sales({ start: lastWeek.start, end: lastWeekNow }),
+      this.byMethod(day),
+      this.tp.db.order.groupBy({
+        by: ['status'],
+        where: { status: { in: ['ABIERTO', 'POR_COBRAR'] } },
+        _count: { _all: true },
+      }),
+      this.tp.raw<{ cents: bigint | null }>(
+        (rid) => Prisma.sql`
             SELECT SUM(i.quantity * i."unitPriceCents") AS cents
             FROM order_items i
             JOIN orders o ON o.id = i."orderId" AND o."restaurantId" = ${rid}::uuid
             WHERE i."restaurantId" = ${rid}::uuid
               AND o.status IN ('ABIERTO', 'POR_COBRAR')
               AND i.status <> 'CANCELADO'`,
-        ),
-        this.tp.db.diningTable.count({ where: { active: true } }),
-        this.tp.db.station.findMany({
-          where: { active: true },
-          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-          select: { id: true, name: true },
-        }),
-      ]);
+      ),
+      this.tp.db.diningTable.count({ where: { active: true, kind: 'MESA' } }),
+      this.tp.db.station.findMany({
+        where: { active: true },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        select: { id: true, name: true },
+      }),
+      // Mesas del salón ocupadas (los pedidos para llevar no ocupan mesa).
+      this.tp.db.order.count({
+        where: { status: { in: ['ABIERTO', 'POR_COBRAR'] }, table: { kind: 'MESA' } },
+      }),
+    ]);
 
     const alertMinutes = restaurant.kitchenAlertMinutes;
     const stationLive = await this.stationsLive(stations, day, now, alertMinutes);
@@ -111,8 +124,7 @@ export class ReportsService {
       byMethod,
       openOrders: count('ABIERTO') + count('POR_COBRAR'),
       awaitingPayment: count('POR_COBRAR'),
-      // Un pedido abierto por mesa (índice único parcial), así que pedidos abiertos = mesas ocupadas.
-      occupiedTables: count('ABIERTO') + count('POR_COBRAR'),
+      occupiedTables: busyTables,
       totalTables,
       openAmountCents: n(openAmount[0]?.cents),
       kitchenAlertMinutes: alertMinutes,
