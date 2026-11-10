@@ -13,7 +13,8 @@ param(
   [switch]$InstalarEnWindows
 )
 
-$ErrorActionPreference = 'Stop'
+# docker informa progreso por stderr: se revisa el resultado, no los mensajes.
+$ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 $outDir = Join-Path $root 'docker\certs'
 $outFile = Join-Path $outDir 'dogui-ca.crt'

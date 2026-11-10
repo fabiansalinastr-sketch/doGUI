@@ -5,6 +5,8 @@ cocina por estación en tiempo real, caja y panel del dueño.
 
 > Estado: **Fase 1 completa (etapa 9 — panel del dueño)**.
 
+> **¿Vas a instalarlo en un restaurante?** Sigue la [guía de instalación](docs/guia-instalacion.md).
+
 ## Requisitos
 
 - Windows 10/11 con **Docker Desktop** abierto
