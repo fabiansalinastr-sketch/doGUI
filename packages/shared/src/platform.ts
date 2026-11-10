@@ -95,3 +95,13 @@ export interface PlatformCreateRestaurantResponse {
 export interface PlatformSuspendRequest {
   reason: string;
 }
+
+/** Contraseña nueva de un dueño (se muestra una sola vez). */
+export interface PlatformResetPasswordResponse {
+  ownerName: string;
+  restaurantName: string;
+  email: string;
+  generatedPassword: string;
+  /** Sesiones abiertas que se cerraron. */
+  sessionsClosed: number;
+}

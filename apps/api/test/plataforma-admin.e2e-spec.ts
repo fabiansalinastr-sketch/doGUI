@@ -5,10 +5,12 @@ import {
   type PlatformCreateRestaurantResponse,
   type PlatformLoginResponse,
   type PlatformOverviewDto,
+  type PlatformResetPasswordResponse,
 } from '@dogui/shared';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { upsertPlatformAdmin } from '../src/admin/crear-admin';
+import { resetOwnerPassword } from '../src/admin/restablecer-clave';
 import {
   bootApp,
   createTestRestaurant,
@@ -101,7 +103,12 @@ describe('Plataforma doGui (e2e)', () => {
     await http()
       .post('/api/plataforma/restaurantes')
       .set(asAdmin())
-      .send({ name: 'Otro', ruc: '0991234579001', ownerName: 'Xavier Mora', ownerEmail: 'z@dogui.test' })
+      .send({
+        name: 'Otro',
+        ruc: '0991234579001',
+        ownerName: 'Xavier Mora',
+        ownerEmail: 'z@dogui.test',
+      })
       .expect(400);
   });
 
@@ -147,5 +154,53 @@ describe('Plataforma doGui (e2e)', () => {
         .expect(200)
     ).body as LoginResponse;
     expect(back.user.role).toBe('DUENO');
+  });
+
+  it('restablece la contraseña de un dueño: la vieja deja de servir y se cierran sus sesiones', async () => {
+    const session = await loginOwner(app, r);
+    const res = (
+      await http()
+        .post(`/api/plataforma/duenos/${r.owner.id}/restablecer-clave`)
+        .set(asAdmin())
+        .expect(200)
+    ).body as PlatformResetPasswordResponse;
+    expect(res).toMatchObject({ email: r.owner.email, ownerName: r.owner.name });
+    expect(res.generatedPassword).toMatch(/^.{12}$/);
+    expect(res.sessionsClosed).toBeGreaterThanOrEqual(1);
+
+    await http()
+      .post('/api/auth/login')
+      .send({ email: r.owner.email, password: r.owner.password })
+      .expect(401);
+    await http().post('/api/auth/refresh').send({ refreshToken: session.refreshToken }).expect(401);
+    await http()
+      .post('/api/auth/login')
+      .send({ email: r.owner.email, password: res.generatedPassword })
+      .expect(200);
+
+    // Un empleado (sin correo) no tiene contraseña que restablecer; un dueño no puede usar esto.
+    await http()
+      .post(`/api/plataforma/duenos/${r.waiter.id}/restablecer-clave`)
+      .set(asAdmin())
+      .expect(400);
+    await http()
+      .post(`/api/plataforma/duenos/${r.owner.id}/restablecer-clave`)
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .expect(401);
+
+    // El comando de servidor hace lo mismo por correo; aquí devuelve la clave original.
+    const cli = await resetOwnerPassword(
+      prisma,
+      { email: r.owner.email! },
+      { password: r.owner.password },
+    );
+    expect(cli.generatedPassword).toBeNull();
+    await http()
+      .post('/api/auth/login')
+      .send({ email: r.owner.email, password: r.owner.password })
+      .expect(200);
+    await expect(resetOwnerPassword(prisma, { email: 'nadie@dogui.test' })).rejects.toThrow(
+      /No existe ningún usuario/,
+    );
   });
 });

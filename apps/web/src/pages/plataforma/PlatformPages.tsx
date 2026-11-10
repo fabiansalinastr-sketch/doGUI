@@ -3,6 +3,8 @@ import {
   type PlatformCreateRestaurantRequest,
   type PlatformCreateRestaurantResponse,
   type PlatformOverviewDto,
+  type PlatformOwnerDto,
+  type PlatformResetPasswordResponse,
   type PlatformRestaurantDto,
   ROLE_LABELS,
   type Role,
@@ -112,6 +114,7 @@ export function PlatformPage() {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [suspending, setSuspending] = useState<PlatformRestaurantDto | null>(null);
+  const [resetDone, setResetDone] = useState<PlatformResetPasswordResponse | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -224,6 +227,7 @@ export function PlatformPage() {
                     r={r}
                     onSuspend={() => setSuspending(r)}
                     onReactivated={load}
+                    onPasswordReset={setResetDone}
                   />
                 ))}
               </ul>
@@ -233,6 +237,7 @@ export function PlatformPage() {
       </main>
 
       <CreateRestaurantModal open={creating} onClose={() => setCreating(false)} onCreated={load} />
+      <ResetPasswordModal result={resetDone} onClose={() => setResetDone(null)} />
       <SuspendModal
         restaurant={suspending}
         onClose={() => setSuspending(null)}
@@ -249,14 +254,32 @@ function RestaurantCard({
   r,
   onSuspend,
   onReactivated,
+  onPasswordReset,
 }: {
   r: PlatformRestaurantDto;
   onSuspend(): void;
   onReactivated(): Promise<void>;
+  onPasswordReset(r: PlatformResetPasswordResponse): void;
 }) {
   const action = useAction();
   const suspended = r.suspendedAt !== null;
   const totalUsers = ROLES.reduce((s, role) => s + r.users[role], 0);
+
+  async function resetPassword(o: PlatformOwnerDto) {
+    if (
+      !window.confirm(
+        `¿Restablecer la contraseña de ${o.name} (${o.email})?\n\nSe generará una nueva y se cerrarán sus sesiones abiertas. La actual deja de funcionar.`,
+      )
+    ) {
+      return;
+    }
+    const res = await action.run(() =>
+      platformFetch<PlatformResetPasswordResponse>(`/duenos/${o.id}/restablecer-clave`, {
+        method: 'POST',
+      }),
+    );
+    if (res) onPasswordReset(res);
+  }
 
   async function reactivate() {
     if (!window.confirm(`¿Reactivar «${r.name}»? Su personal podrá volver a entrar.`)) return;
@@ -339,6 +362,17 @@ function RestaurantCard({
                   </span>{' '}
                   · último ingreso: {when(o.lastLoginAt)}
                 </p>
+                {o.email && (
+                  <button
+                    type="button"
+                    className="mt-1 inline-flex min-h-touch items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-400 hover:bg-slate-800"
+                    disabled={action.busy}
+                    onClick={() => void resetPassword(o)}
+                  >
+                    <KeyRound className="h-4 w-4" aria-hidden />
+                    Restablecer contraseña
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -663,6 +697,69 @@ function CreateRestaurantModal({
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+function ResetPasswordModal({
+  result,
+  onClose,
+}: {
+  result: PlatformResetPasswordResponse | null;
+  onClose(): void;
+}) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [result]);
+  return (
+    <Modal
+      open={result !== null}
+      title="Contraseña restablecida"
+      onClose={onClose}
+      footer={
+        <button type="button" className="btn-primary flex-1" onClick={onClose}>
+          Listo
+        </button>
+      }
+    >
+      {result && (
+        <>
+          <p className="text-slate-300">
+            Entrega esta contraseña a {result.ownerName} ({result.restaurantName}). No se vuelve a
+            mostrar.
+          </p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl bg-slate-950 p-4">
+            <dt className="text-slate-400">Correo</dt>
+            <dd className="break-all font-semibold">{result.email}</dd>
+            <dt className="text-slate-400">Contraseña</dt>
+            <dd className="flex flex-wrap items-center gap-2">
+              <code className="text-lg font-bold tracking-wide">{result.generatedPassword}</code>
+              <button
+                type="button"
+                className="btn-secondary min-h-0 px-2 py-1 text-sm"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(result.generatedPassword).then(
+                    () => setCopied(true),
+                    () => undefined,
+                  );
+                }}
+              >
+                {copied ? (
+                  <Check className="h-4 w-4" aria-hidden />
+                ) : (
+                  <Copy className="h-4 w-4" aria-hidden />
+                )}
+                {copied ? 'Copiada' : 'Copiar'}
+              </button>
+            </dd>
+          </dl>
+          <p className="text-sm text-slate-400">
+            {result.sessionsClosed > 0
+              ? `Se cerraron ${result.sessionsClosed} sesión(es) abiertas. `
+              : ''}
+            El dueño puede cambiarla en Administrar → Usuarios.
+          </p>
+        </>
+      )}
     </Modal>
   );
 }

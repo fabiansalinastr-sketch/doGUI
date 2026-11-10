@@ -14,11 +14,13 @@ import {
   type PlatformCreateRestaurantResponse,
   type PlatformLoginResponse,
   type PlatformOverviewDto,
+  type PlatformResetPasswordResponse,
   type PlatformRestaurantDto,
   type Role,
   TIMEZONE,
 } from '@dogui/shared';
 import { Prisma } from '@prisma/client';
+import { resetOwnerPassword } from '../admin/restablecer-clave';
 import { createRestaurant, ProvisioningError } from '../admin/restaurants';
 import { hashSecret, verifySecret } from '../auth/crypto';
 import { type Env } from '../config/env';
@@ -207,6 +209,37 @@ export class PlatformService {
       if (e instanceof ProvisioningError) {
         throw /Ya existe/.test(e.message)
           ? new ConflictException(e.message)
+          : new BadRequestException(e.message);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Contraseña olvidada de un dueño: se reemplaza por una temporal (las contraseñas están
+   * cifradas y no se pueden recuperar) y se cierran sus sesiones abiertas.
+   */
+  async resetOwnerPassword(
+    userId: string,
+    admin: PlatformAdminContext,
+  ): Promise<PlatformResetPasswordResponse> {
+    try {
+      const r = await resetOwnerPassword(
+        this.prisma,
+        { userId },
+        { via: 'plataforma', adminEmail: admin.email },
+      );
+      return {
+        ownerName: r.userName,
+        restaurantName: r.restaurantName,
+        email: r.email,
+        generatedPassword: r.generatedPassword!,
+        sessionsClosed: r.sessionsClosed,
+      };
+    } catch (e) {
+      if (e instanceof ProvisioningError) {
+        throw /No se encontró/.test(e.message)
+          ? new NotFoundException(e.message)
           : new BadRequestException(e.message);
       }
       throw e;

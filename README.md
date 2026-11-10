@@ -354,11 +354,20 @@ En el panel ves:
 - Por restaurante: RUC, fecha de alta, usuarios activos por rol, dispositivos vinculados, sus
   dueños (correo, **si tienen PIN** y último ingreso), ventas y pedidos del mes, y último uso.
 - **Nuevo restaurante:** lo crea con su dueño y muestra una contraseña temporal una sola vez.
+- **Restablecer contraseña** de un dueño que la olvidó: genera una temporal (se muestra una
+  sola vez) y cierra sus sesiones abiertas.
 - **Suspender / Reactivar:** un restaurante suspendido no puede entrar (correo, PIN ni sesiones
   abiertas, que se cierran a más tardar en 15 minutos); sus datos se conservan.
 
 Los PIN y contraseñas se guardan cifrados (hash): **nadie puede verlos**, ni siquiera el
-administrador. Solo se muestra si el dueño tiene PIN.
+administrador. Solo se muestra si el dueño tiene PIN, y una contraseña olvidada se reemplaza.
+
+También por comando, en el servidor:
+
+```powershell
+pnpm docker:usuario:clave -- --correo dueno@restaurante.ec                 # genera una temporal
+pnpm docker:usuario:clave -- --correo dueno@restaurante.ec --clave "Nueva-2026"
+```
 
 ## Modelo de datos
 

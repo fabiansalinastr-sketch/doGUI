@@ -20,5 +20,6 @@ export const DomainEventType = {
   RESTAURANTE_CREADO: 'plataforma.restaurante_creado',
   RESTAURANTE_SUSPENDIDO: 'plataforma.restaurante_suspendido',
   RESTAURANTE_REACTIVADO: 'plataforma.restaurante_reactivado',
+  CLAVE_RESTABLECIDA: 'plataforma.clave_restablecida',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];

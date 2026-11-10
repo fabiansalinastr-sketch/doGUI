@@ -26,9 +26,11 @@
     "db:studio": "pnpm --filter @dogui/api db:studio",
     "restaurante:crear": "pnpm build:shared && pnpm --filter @dogui/api restaurante:crear",
     "plataforma:admin": "pnpm build:shared && pnpm --filter @dogui/api plataforma:admin",
+    "usuario:clave": "pnpm build:shared && pnpm --filter @dogui/api usuario:clave",
     "docker:seed": "docker compose exec -e SEED_ALLOW_PRODUCTION=si api node dist/seed/seed.js",
     "docker:restaurante:crear": "docker compose exec api node dist/admin/crear-restaurante.js",
     "docker:plataforma:admin": "docker compose exec api node dist/admin/crear-admin.js",
+    "docker:usuario:clave": "docker compose exec api node dist/admin/restablecer-clave.js",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f api web"

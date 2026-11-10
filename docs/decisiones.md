@@ -405,3 +405,7 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   (`DomainEvent`) con el correo del administrador y el motivo.
 - **2026-11-09 · Actividad por restaurante:** ventas y pedidos cobrados del mes (hora de Ecuador)
   y último uso (último pedido, ingreso o uso de un dispositivo).
+- **2026-11-09 · Restablecer la contraseña de un dueño** desde el panel de plataforma o con el
+  comando `usuario:clave`. No se puede "recuperar" (está cifrada): se reemplaza por una temporal
+  que se muestra una sola vez, se cierran las sesiones abiertas de ese dueño y queda en el
+  historial del restaurante con el correo del administrador.

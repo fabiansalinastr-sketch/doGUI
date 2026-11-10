@@ -14,6 +14,7 @@ import {
   type PlatformCreateRestaurantResponse,
   type PlatformLoginResponse,
   type PlatformOverviewDto,
+  type PlatformResetPasswordResponse,
 } from '@dogui/shared';
 import { Transform } from 'class-transformer';
 import {
@@ -139,6 +140,17 @@ export class PlatformController {
     @CurrentAdmin() admin: PlatformAdminContext,
   ): Promise<PlatformCreateRestaurantResponse> {
     return this.platform.createRestaurant(dto, admin);
+  }
+
+  /** Dueño que olvidó su contraseña: genera una temporal (se muestra una sola vez). */
+  @UseGuards(PlatformGuard)
+  @Post('duenos/:id/restablecer-clave')
+  @HttpCode(200)
+  resetOwnerPassword(
+    @Param('id', UUID) id: string,
+    @CurrentAdmin() admin: PlatformAdminContext,
+  ): Promise<PlatformResetPasswordResponse> {
+    return this.platform.resetOwnerPassword(id, admin);
   }
 
   @UseGuards(PlatformGuard)
