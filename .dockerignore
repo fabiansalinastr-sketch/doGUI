@@ -7,3 +7,11 @@
 .env.*
 docker/certs
 *.log
+
+# No son parte de la imagen (y respaldos tiene datos de clientes).
+.claude
+.agents
+.codex
+respaldos
+*.dump
+package-lock.json

@@ -25,7 +25,14 @@ export interface SocketData {
  * unen automáticamente a las salas de su restaurante y rol. Las pantallas de cocina se suscriben
  * además a una estación con `station.join`.
  */
-@WebSocketGateway({ cors: { origin: true, credentials: true } })
+/** Máximo de conexiones en vivo abiertas a la vez desde un mismo dispositivo (IP). */
+const MAX_SOCKETS_PER_IP = 30;
+
+@WebSocketGateway({
+  cors: { origin: true, credentials: true },
+  // Los clientes solo envían comandos pequeños (unirse a una estación): 16 KB sobra.
+  maxHttpBufferSize: 16 * 1024,
+})
 export class RealtimeGateway implements OnGatewayConnection {
   @WebSocketServer() server!: Server;
   private readonly logger = new Logger(RealtimeGateway.name);
@@ -35,8 +42,25 @@ export class RealtimeGateway implements OnGatewayConnection {
     private readonly tp: TenantPrismaService,
   ) {}
 
+  /** Conexiones abiertas por IP (para que un dispositivo no pueda abrir cientos). */
+  private readonly perIp = new Map<string, number>();
+
   handleConnection(client: Socket): Promise<AuthUser | null> {
     const data = client.data as SocketData;
+    const ip = clientIp(client);
+    const count = (this.perIp.get(ip) ?? 0) + 1;
+    this.perIp.set(ip, count);
+    client.once('disconnect', () => {
+      const left = (this.perIp.get(ip) ?? 1) - 1;
+      if (left <= 0) this.perIp.delete(ip);
+      else this.perIp.set(ip, left);
+    });
+    if (count > MAX_SOCKETS_PER_IP) {
+      this.logger.warn(`Demasiadas conexiones en vivo desde ${ip}; se rechaza una.`);
+      client.disconnect(true);
+      data.ready = Promise.resolve(null);
+      return data.ready;
+    }
     data.ready = this.authenticate(client);
     return data.ready;
   }
@@ -105,4 +129,14 @@ export class RealtimeGateway implements OnGatewayConnection {
     await client.join(Rooms.station(station.id));
     return { ok: true };
   }
+}
+
+/**
+ * IP del dispositivo. Detrás de Caddy llega en X-Forwarded-For (Caddy la reemplaza por la real,
+ * no reenvía la que mande el cliente); sin proxy, la dirección de la conexión.
+ */
+function clientIp(client: Socket): string {
+  const fwd = client.handshake.headers['x-forwarded-for'];
+  const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0]?.trim();
+  return first || client.handshake.address || 'desconocida';
 }

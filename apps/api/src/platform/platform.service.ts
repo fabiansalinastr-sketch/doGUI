@@ -22,7 +22,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { resetOwnerPassword } from '../admin/restablecer-clave';
 import { createRestaurant, ProvisioningError } from '../admin/restaurants';
-import { hashSecret, verifySecret } from '../auth/crypto';
+import { hashSecret, needsRehash, verifySecret } from '../auth/crypto';
 import { type Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -65,7 +65,10 @@ export class PlatformService {
     if (!admin || !ok) throw new UnauthorizedException('Correo o contraseña incorrectos.');
     await this.prisma.platformAdmin.update({
       where: { id: admin.id },
-      data: { lastLoginAt: new Date() },
+      data: {
+        lastLoginAt: new Date(),
+        ...(needsRehash(admin.passwordHash) ? { passwordHash: await hashSecret(password) } : {}),
+      },
     });
     const payload: PlatformJwtPayload = { sub: admin.id, name: admin.name, email: admin.email };
     const accessToken = await this.jwt.signAsync(payload, {

@@ -16,6 +16,8 @@ const DEFAULT_MESSAGES: Record<number, string> = {
   403: 'No tienes permiso para realizar esta acción.',
   404: 'No se encontró el recurso solicitado.',
   409: 'La operación entra en conflicto con el estado actual.',
+  413: 'Los datos enviados son demasiado grandes.',
+  415: 'El formato de los datos no es válido.',
   422: 'No se pudo procesar la solicitud.',
   429: 'Demasiados intentos. Espera un momento e inténtalo de nuevo.',
   500: 'Ocurrió un error inesperado. Inténtalo de nuevo.',
@@ -25,6 +27,8 @@ const ERROR_NAMES: Record<number, string> = {
   400: 'Solicitud inválida',
   401: 'No autenticado',
   403: 'Prohibido',
+  413: 'Demasiado grande',
+  415: 'Formato no soportado',
   404: 'No encontrado',
   409: 'Conflicto',
   422: 'No procesable',
@@ -56,8 +60,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const res = ctx.getResponse<Response>();
     const req = ctx.getRequest<Request>();
 
+    // Errores del lector del cuerpo de la petición (body-parser): traen su propio código 4xx
+    // (413 cuerpo demasiado grande, 400 JSON roto, 415 tipo no soportado). No son fallas internas.
+    const parserStatus = bodyParserStatus(exception);
     const status =
-      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+      exception instanceof HttpException
+        ? exception.getStatus()
+        : (parserStatus ?? HttpStatus.INTERNAL_SERVER_ERROR);
 
     let message = DEFAULT_MESSAGES[status] ?? DEFAULT_MESSAGES[500]!;
     let details: Record<string, string[]> | undefined;
@@ -72,6 +81,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         else if (Array.isArray(b.message)) message = DEFAULT_MESSAGES[400]!;
         details = b.details;
       }
+    } else if (parserStatus) {
+      message = DEFAULT_MESSAGES[parserStatus] ?? DEFAULT_MESSAGES[400]!;
     } else {
       this.logger.error(exception instanceof Error ? exception.stack : String(exception));
     }
@@ -86,4 +97,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
     };
     res.status(status).json(payload);
   }
+}
+
+/** Código 4xx de un error de body-parser (`type: "entity.too.large"`, etc.), o null. */
+function bodyParserStatus(e: unknown): number | null {
+  if (!e || typeof e !== 'object') return null;
+  const { type, status } = e as { type?: unknown; status?: unknown };
+  if (typeof type !== 'string' || (!type.startsWith('entity.') && type !== 'charset.unsupported')) {
+    return null;
+  }
+  return typeof status === 'number' && status >= 400 && status < 500 ? status : 400;
 }

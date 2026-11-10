@@ -4,12 +4,39 @@
 	# Al conectarse por IP (https://192.168.x.x) los clientes no envían SNI; sin esto el
 	# handshake TLS falla. Se usa el certificado de la IP local por defecto.
 	default_sni {$LAN_IP:127.0.0.1}
+
+	# Tiempos máximos: una conexión que envía datos muy lento ("slowloris") no puede ocupar el
+	# servidor indefinidamente. Las conexiones en vivo (WebSocket) no se ven afectadas.
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 2m
+		}
+	}
 }
 
 # Accesible como https://localhost en este PC y como https://<LAN_IP> desde celulares y tablets.
 localhost, {$LAN_IP:127.0.0.1} {
 	tls internal
 	encode gzip
+
+	# Ninguna petición legítima de doGui pesa más de 1 MB.
+	request_body {
+		max_size 1MB
+	}
+
+	# Cabeceras de seguridad para toda la app.
+	header {
+		# Solo se ejecuta código de doGui; fotos de platos de cualquier sitio https.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' wss:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy same-origin
+		-Server
+	}
 
 	handle /api/* {
 		reverse_proxy api:3000

@@ -16,6 +16,7 @@ import {
   type PlatformOverviewDto,
   type PlatformResetPasswordResponse,
 } from '@dogui/shared';
+import { Throttle } from '@nestjs/throttler';
 import { Transform } from 'class-transformer';
 import {
   IsEmail,
@@ -115,6 +116,8 @@ const UUID = new ParseUUIDPipe({ version: '4' });
 export class PlatformController {
   constructor(private readonly platform: PlatformService) {}
 
+  // Cuenta con más poder del sistema: pocos intentos por minuto y por dispositivo.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
   @HttpCode(200)
   login(@Body() dto: PlatformLoginDto): Promise<PlatformLoginResponse> {

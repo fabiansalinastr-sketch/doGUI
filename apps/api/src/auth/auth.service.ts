@@ -10,7 +10,7 @@ import {
 import { type User } from '@prisma/client';
 import { type Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
-import { hashSecret, pinLookup, verifySecret } from './crypto';
+import { hashSecret, needsRehash, pinLookup, verifySecret } from './crypto';
 import { randomToken, sha256, TokensService } from './tokens.service';
 
 /** Intentos de PIN fallidos seguidos antes de bloquear el dispositivo. */
@@ -50,7 +50,14 @@ export class AuthService {
       throw new UnauthorizedException('Correo o contraseña incorrectos.');
     }
     assertNotSuspended(user.restaurant);
-    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        lastLoginAt: new Date(),
+        // Hash antiguo (bcrypt): se actualiza al formato actual ahora que se conoce la clave.
+        ...(needsRehash(user.passwordHash) ? { passwordHash: await hashSecret(password) } : {}),
+      },
+    });
     const authUser = toAuthUser(user, null);
     return { ...(await this.tokens.issue(authUser, 'password')), user: authUser };
   }
@@ -131,7 +138,13 @@ export class AuthService {
         where: { id: device.id },
         data: { pinFailedAttempts: 0, pinLockedUntil: null, lastSeenAt: now },
       }),
-      this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: now } }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          lastLoginAt: now,
+          ...(user.pinHash && needsRehash(user.pinHash) ? { pinHash: await hashSecret(pin) } : {}),
+        },
+      }),
     ]);
     const authUser = toAuthUser(user, device.id);
     return { ...(await this.tokens.issue(authUser, 'pin')), user: authUser };

@@ -424,3 +424,25 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   plato tiene foto, el menú no reserva cuadros vacíos.
 - **2026-11-09 · Fotos sin conexión:** el service worker guarda las fotos ya vistas (hasta 60, 30
   días), porque vienen de otros sitios y sin internet no cargarían.
+
+## Revisión de seguridad, errores y rendimiento
+
+- **2026-11-09 · Postgres solo en este computador** (`127.0.0.1:5432`): antes el puerto quedaba
+  abierto a toda la red local. Lo usan `pnpm dev` y los respaldos, que corren en la misma PC.
+- **2026-11-09 · Cabeceras de seguridad en Caddy:** CSP estricta (solo scripts propios, sin
+  iframes ajenos), `nosniff`, `X-Frame-Options DENY`, `Referrer-Policy no-referrer`,
+  `Permissions-Policy` sin cámara/micrófono/ubicación. Límite de 1 MB por petición y tiempos
+  máximos de lectura (protege de conexiones lentas que ocupan el servidor).
+- **2026-11-09 · Límites contra abuso:** ingreso a la plataforma 10 intentos/min; máximo 30
+  conexiones en vivo por dispositivo; mensajes del socket de hasta 16 KB.
+- **2026-11-09 · Errores del lector de JSON** (cuerpo muy grande, JSON roto) responden 413/400 y
+  no 500. Test de robustez que envía datos malformados a todas las rutas: ninguna da 500 ni
+  muestra detalles internos.
+- **2026-11-09 · scrypt en lugar de bcryptjs.** bcryptjs calcula en el hilo principal: con 8
+  ingresos a la vez el resto de la API se congelaba hasta 0,8 s. scrypt (incluido en Node) corre
+  en segundo plano. Los hashes antiguos siguen funcionando y se convierten al entrar.
+- **2026-11-09 · Docker más rápido:** caché de paquetes de pnpm entre construcciones y fuera del
+  contexto las carpetas de skills (83 MB) y los respaldos.
+- **Pendiente conocido:** una conexión en vivo abierta sigue activa hasta reconectarse aunque el
+  usuario se desactive (las acciones sí se rechazan: el token de acceso dura 15 min). En modo
+  desarrollo (`pnpm dev`) la API escucha en toda la red: no usarlo en el restaurante.
