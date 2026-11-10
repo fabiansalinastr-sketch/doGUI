@@ -1,8 +1,10 @@
 import { Check } from 'lucide-react';
 import {
   type CategoryDto,
+  DISH_IVA_RATES_BP,
   type DishDto,
   formatCents,
+  formatRate,
   parseToCents,
   type StationDto,
 } from '@dogui/shared';
@@ -32,6 +34,8 @@ interface DishForm {
   categoryId: string;
   stationId: string;
   extraStationIds: string[];
+  /** "" = la general del restaurante; si no, puntos básicos. */
+  iva: string;
   photoUrl: string;
   available: boolean;
 }
@@ -45,6 +49,7 @@ const emptyForm = (categoryId: string, stationId: string): DishForm => ({
   categoryId,
   stationId,
   extraStationIds: [],
+  iva: '',
   photoUrl: '',
   available: true,
 });
@@ -58,6 +63,7 @@ const toForm = (d: DishDto): DishForm => ({
   categoryId: d.categoryId,
   stationId: d.stationId,
   extraStationIds: d.extraStationIds,
+  iva: d.ivaRateBp === null ? '' : String(d.ivaRateBp),
   photoUrl: d.photoUrl ?? '',
   available: d.available,
 });
@@ -155,6 +161,7 @@ export function AdminMenuPage() {
       categoryId: form.categoryId,
       stationId: form.stationId,
       extraStationIds: form.extraStationIds.filter((id) => id !== form.stationId),
+      ivaRateBp: form.iva === '' ? null : Number(form.iva),
       photoUrl: form.photoUrl.trim() || null,
       available: form.available,
     };
@@ -496,21 +503,42 @@ export function AdminMenuPage() {
                 </div>
               </fieldset>
             )}
-            <Field label="Categoría">
-              {(id) => (
-                <Select
-                  id={id}
-                  value={form.categoryId}
-                  onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-                >
-                  {cats.data!.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Categoría">
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={form.categoryId}
+                    onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+                  >
+                    {cats.data!.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field
+                label="IVA del plato"
+                hint="Lo general es 15 %. Algunos productos van con 0 %."
+              >
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={form.iva}
+                    onChange={(e) => setForm({ ...form, iva: e.target.value })}
+                  >
+                    <option value="">La general del restaurante</option>
+                    {DISH_IVA_RATES_BP.map((bp) => (
+                      <option key={bp} value={bp}>
+                        {formatRate(bp)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
             <PhotoPicker
               value={form.photoUrl}
               name={form.name}

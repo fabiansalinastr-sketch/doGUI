@@ -57,9 +57,14 @@ export function CashBar({ session }: { session: CashSessionDto | null | undefine
           {formatCents(session.expectedCashCents)}
         </p>
       </div>
-      <Link to="/caja/cierre" className="btn-secondary ml-auto">
-        Cerrar caja
-      </Link>
+      <div className="ml-auto flex flex-wrap gap-2">
+        <Link to="/caja/comprobantes" className="btn-secondary">
+          Comprobantes
+        </Link>
+        <Link to="/caja/cierre" className="btn-secondary">
+          Cerrar caja
+        </Link>
+      </div>
     </section>
   );
 }

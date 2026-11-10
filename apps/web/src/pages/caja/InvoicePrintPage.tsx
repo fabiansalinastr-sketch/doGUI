@@ -1,8 +1,10 @@
-import { Printer } from 'lucide-react';
-import { formatCents, type InvoiceDto, PAY_METHOD_LABELS } from '@dogui/shared';
+import { Ban, Printer } from 'lucide-react';
+import { formatCents, formatRate, type InvoiceDto, PAY_METHOD_LABELS } from '@dogui/shared';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useAuth } from '@/auth/useAuth';
 import { errorMessage } from '@/hooks/useApi';
+import { CreditNoteModal } from './CreditNoteModal';
 import { apiFetch } from '@/lib/api';
 import { ic } from '@/lib/icon';
 
@@ -30,6 +32,9 @@ export function InvoicePrintPage() {
   const [params] = useSearchParams();
   const [inv, setInv] = useState<InvoiceDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [annulling, setAnnulling] = useState(false);
+  const { me } = useAuth();
+  const isOwner = me?.user.role === 'DUENO';
 
   useEffect(() => {
     apiFetch<InvoiceDto>(`/invoices/${id}`)
@@ -63,7 +68,9 @@ export function InvoicePrintPage() {
     </div>
   );
   const change = inv.payments.reduce((s, p) => s + (p.changeCents ?? 0), 0);
-  const pct = (bp: number) => `${(bp / 100).toString().replace('.', ',')} %`;
+  const pct = formatRate;
+  const r = inv.restaurant;
+  const otherMain = r.mainAddress && r.mainAddress !== r.address ? r.mainAddress : null;
 
   return (
     <div className="receipt-page flex min-h-screen flex-col items-center gap-4 bg-slate-300 py-6 print:bg-white print:py-0">
@@ -71,18 +78,46 @@ export function InvoicePrintPage() {
         <button type="button" className="btn-primary" onClick={() => window.print()}>
           <Printer className={ic} aria-hidden /> Imprimir
         </button>
-        <Link to="/caja" className="btn-secondary">
-          Volver a caja
+        <Link to="/caja/comprobantes" className="btn-secondary">
+          Comprobantes
         </Link>
+        {!inv.creditNote && isOwner && (
+          <button type="button" className="btn-secondary" onClick={() => setAnnulling(true)}>
+            <Ban className={ic} aria-hidden /> Anular
+          </button>
+        )}
       </div>
+      {!inv.creditNote && !isOwner && (
+        <p className="no-print max-w-sm text-center text-sm text-slate-700">
+          Para anular este comprobante, el dueño debe ingresar con su PIN.
+        </p>
+      )}
+      <CreditNoteModal
+        open={annulling}
+        invoice={inv}
+        onClose={() => setAnnulling(false)}
+        onDone={(creditNote) => {
+          setAnnulling(false);
+          setInv({ ...inv, creditNote });
+        }}
+      />
 
       <article className="receipt w-[80mm] bg-white p-[4mm] font-mono text-[11px] leading-snug text-black shadow-xl print:shadow-none">
         <header className="text-center">
           <p className="text-[14px] font-bold">{inv.restaurant.name}</p>
           {inv.restaurant.legalName && <p>{inv.restaurant.legalName}</p>}
           {inv.restaurant.ruc && <p>RUC {inv.restaurant.ruc}</p>}
-          {inv.restaurant.address && <p>{inv.restaurant.address}</p>}
-          {inv.restaurant.phone && <p>Tel. {inv.restaurant.phone}</p>}
+          {otherMain && <p>Matriz: {otherMain}</p>}
+          {r.address && (
+            <p>
+              {otherMain ? 'Local: ' : ''}
+              {r.address}
+            </p>
+          )}
+          {r.phone && <p>Tel. {r.phone}</p>}
+          {r.specialTaxpayer && <p>Contribuyente especial Nº {r.specialTaxpayer}</p>}
+          <p>OBLIGADO A LLEVAR CONTABILIDAD: {r.keepsAccounting ? 'SÍ' : 'NO'}</p>
+          {r.regimeLegend && <p className="font-bold">{r.regimeLegend}</p>}
         </header>
 
         <hr className="my-2 border-dashed border-black" />
@@ -122,14 +157,20 @@ export function InvoicePrintPage() {
         )}
 
         <hr className="my-2 border-dashed border-black" />
-        {line('Subtotal', t.grossCents)}
+        {line('Consumo', t.grossCents)}
         {t.discountCents > 0 &&
           line(
             `Descuento${inv.discountReason ? ` (${inv.discountReason})` : ''}`,
             -t.discountCents,
           )}
-        {line('Base imponible', t.baseCents)}
-        {line(`IVA ${pct(inv.ivaRateBp)}`, t.ivaCents)}
+        {t.byRate.map((g) => (
+          <div key={`b${g.ivaRateBp}`}>{line(`Subtotal ${pct(g.ivaRateBp)}`, g.baseCents)}</div>
+        ))}
+        {t.byRate
+          .filter((g) => g.ivaRateBp > 0)
+          .map((g) => (
+            <div key={`i${g.ivaRateBp}`}>{line(`IVA ${pct(g.ivaRateBp)}`, g.ivaCents)}</div>
+          ))}
         {t.serviceCents > 0 && line(`Servicio ${pct(inv.serviceRateBp)}`, t.serviceCents)}
         <div className="mt-1 flex justify-between text-[14px] font-bold">
           <span>TOTAL</span>
@@ -155,6 +196,21 @@ export function InvoicePrintPage() {
           </div>
         ))}
         {change > 0 && line('Vuelto', change, true)}
+
+        {inv.creditNote && (
+          <>
+            <hr className="my-2 border-dashed border-black" />
+            <p className="text-center text-[14px] font-bold">*** ANULADO ***</p>
+            <p className="text-center">Nota de crédito N.º {inv.creditNote.number}</p>
+            <p>Fecha: {formatDateTime(inv.creditNote.createdAt)}</p>
+            <p>Motivo: {inv.creditNote.reason}</p>
+            {line(
+              `Devuelto (${PAY_METHOD_LABELS[inv.creditNote.refundMethod].toLowerCase()})`,
+              inv.creditNote.amountCents,
+              true,
+            )}
+          </>
+        )}
 
         <hr className="my-2 border-dashed border-black" />
         <p className="text-center">Atendido en caja por {inv.cashierName.split(' ')[0]}</p>

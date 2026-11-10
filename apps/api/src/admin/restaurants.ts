@@ -194,6 +194,7 @@ export async function createRestaurant(
 export const TENANT_TABLES = [
   'media_files',
   'domain_events',
+  'credit_notes',
   'invoices',
   'payments',
   'order_items',

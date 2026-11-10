@@ -29,6 +29,8 @@ export interface DishDto {
   /** Opciones rápidas de este plato para el mesero. */
   quickNotes: string[];
   priceCents: number;
+  /** Tarifa de IVA propia (puntos básicos) o null = la general del restaurante. */
+  ivaRateBp: number | null;
   photoUrl: string | null;
   available: boolean;
   sortOrder: number;
@@ -70,7 +72,34 @@ export interface RestaurantSettingsDto {
   kitchenAlertMinutes: number;
   autoLockMinutes: number;
   consumidorFinalLimitCents: number;
+  taxRegime: TaxRegime;
+  keepsAccounting: boolean;
+  specialTaxpayer: string | null;
+  mainAddress: string | null;
 }
+
+export const TaxRegime = {
+  GENERAL: 'GENERAL',
+  RIMPE_EMPRENDEDOR: 'RIMPE_EMPRENDEDOR',
+  RIMPE_NEGOCIO_POPULAR: 'RIMPE_NEGOCIO_POPULAR',
+} as const;
+export type TaxRegime = (typeof TaxRegime)[keyof typeof TaxRegime];
+
+export const TAX_REGIME_LABELS: Record<TaxRegime, string> = {
+  GENERAL: 'Régimen general',
+  RIMPE_EMPRENDEDOR: 'RIMPE – Emprendedor',
+  RIMPE_NEGOCIO_POPULAR: 'RIMPE – Negocio popular',
+};
+
+/** Leyenda que el comprobante debe llevar según el régimen (vacía en el régimen general). */
+export const TAX_REGIME_LEGENDS: Record<TaxRegime, string> = {
+  GENERAL: '',
+  RIMPE_EMPRENDEDOR: 'CONTRIBUYENTE RÉGIMEN RIMPE',
+  RIMPE_NEGOCIO_POPULAR: 'CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE',
+};
+
+/** Tarifas de IVA que se pueden asignar a un plato (además de la general del restaurante). */
+export const DISH_IVA_RATES_BP = [0, 500, 1500] as const;
 
 export interface ReorderRequest {
   ids: string[];
@@ -85,7 +114,8 @@ export interface MediaUploadResponse {
 }
 
 /** Foto subida a doGui (ruta relativa) o un enlace https externo. */
-export const UPLOADED_PHOTO_RE = /^\/api\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UPLOADED_PHOTO_RE =
+  /^\/api\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Platos más pedidos del restaurante (últimos 30 días), del más pedido al menos. */
 export interface PopularDishesResponse {

@@ -119,6 +119,8 @@ describe('scopeArgs — aislamiento entre restaurantes', () => {
         'DomainEvent',
         'Dish',
         'Invoice',
+        'CreditNote',
+        'MediaFile',
         'Order',
         'OrderItem',
         'OrderRound',

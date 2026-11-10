@@ -30,9 +30,13 @@ import {
   validarCedula,
   validarRuc,
   validarTelefonoEc,
+  type RateTotals,
+  TAX_REGIME_LEGENDS,
+  type TaxRegime,
 } from '@dogui/shared';
 import { type Bill, type Customer, type Prisma, type Restaurant } from '@prisma/client';
 import { isUniqueViolation } from '../common/prisma-errors';
+import { toCreditNoteDto } from './credit-notes.service';
 import { DomainEventsService } from '../events/domain-events.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { requireRestaurantId } from '../tenancy/tenant-context';
@@ -75,8 +79,22 @@ function settingsOfBill(b: Bill): BillSettings {
   };
 }
 
+/** Desglose por tarifa guardado en la cuenta (las antiguas: una sola tarifa, la general). */
+function byRateOf(b: Bill): RateTotals[] {
+  if (Array.isArray(b.taxBreakdown)) return b.taxBreakdown as unknown as RateTotals[];
+  return [
+    {
+      ivaRateBp: b.ivaRateBp,
+      grossCents: b.grossCents,
+      baseCents: b.baseCents,
+      ivaCents: b.ivaCents,
+    },
+  ];
+}
+
 function totalsOf(b: Bill): BillTotals {
   return {
+    byRate: byRateOf(b),
     grossCents: b.grossCents,
     discountCents: b.discountCents,
     netCents: b.grossCents - b.discountCents,
@@ -235,6 +253,7 @@ export class BillingService {
             ivaCents: p.totals.ivaCents,
             serviceCents: p.totals.serviceCents,
             totalCents: p.totals.totalCents,
+            taxBreakdown: p.totals.byRate as unknown as Prisma.InputJsonValue,
           },
         });
         if (p.itemIds.length > 0) {
@@ -290,7 +309,11 @@ export class BillingService {
     try {
       // Se recalcula desde el bruto de esta parte con la configuración congelada en la cuenta.
       t = calculateBill(
-        [{ unitPriceCents: bill.grossCents, quantity: 1 }],
+        byRateOf(bill).map((r) => ({
+          unitPriceCents: r.grossCents,
+          quantity: 1,
+          ivaRateBp: r.ivaRateBp,
+        })),
         settingsOfBill(bill),
         discount,
       );
@@ -311,6 +334,7 @@ export class BillingService {
           ivaCents: t.ivaCents,
           serviceCents: t.serviceCents,
           totalCents: t.totalCents,
+          taxBreakdown: t.byRate as unknown as Prisma.InputJsonValue,
         },
       });
       if (count !== 1) throw new ConflictException('La cuenta ya está cobrada.');
@@ -643,6 +667,9 @@ export class BillingService {
             paidBy: { select: { name: true } },
           },
         },
+        creditNote: {
+          include: { invoice: { select: { number: true } }, createdBy: { select: { name: true } } },
+        },
       },
     });
     if (!inv) throw new NotFoundException('No se encontró el comprobante.');
@@ -667,7 +694,12 @@ export class BillingService {
         ruc: r.ruc,
         address: r.address,
         phone: r.phone,
+        mainAddress: r.mainAddress,
+        keepsAccounting: r.keepsAccounting,
+        specialTaxpayer: r.specialTaxpayer,
+        regimeLegend: TAX_REGIME_LEGENDS[r.taxRegime as TaxRegime] ?? '',
       },
+      creditNote: inv.creditNote ? toCreditNoteDto(inv.creditNote) : null,
       customer: {
         idType: inv.customerIdType,
         idNumber: inv.customerIdNumber,

@@ -92,10 +92,50 @@ describe('cierre de caja', () => {
       totalsByMethod: { EFECTIVO: 3000, TARJETA: 1500, TRANSFERENCIA: 1000 },
       expectedCashCents: 8000,
       totalCents: 5500,
+      refundsCents: 0,
+    });
+  });
+
+  it('las devoluciones por nota de crédito se restan de su método y del efectivo esperado', () => {
+    const s = summarizeCash(
+      5000,
+      [
+        { method: 'EFECTIVO', amountCents: 3000 },
+        { method: 'TARJETA', amountCents: 1500 },
+      ],
+      [{ refundMethod: 'EFECTIVO', amountCents: 1200 }],
+    );
+    expect(s).toEqual({
+      totalsByMethod: { EFECTIVO: 1800, TARJETA: 1500, TRANSFERENCIA: 0 },
+      expectedCashCents: 6800,
+      totalCents: 3300,
+      refundsCents: 1200,
     });
   });
 
   it('sin cobros, se espera el monto inicial', () => {
     expect(summarizeCash(5000, []).expectedCashCents).toBe(5000);
+  });
+});
+
+describe('partes iguales con tarifas mixtas', () => {
+  it('cada parte cuadra y la suma de las partes es la cuenta completa', () => {
+    const t = calculateBill(
+      [
+        { unitPriceCents: 1150, quantity: 3, ivaRateBp: 1500 },
+        { unitPriceCents: 133, quantity: 2, ivaRateBp: 0 },
+      ],
+      { ivaRateBp: 1500, pricesIncludeIva: true, serviceEnabled: true, serviceRateBp: 1000 },
+    );
+    const parts = splitEqual(t, 3, true);
+    for (const p of parts) {
+      expect(p.baseCents + p.ivaCents + p.serviceCents).toBe(p.totalCents);
+      expect(p.byRate.reduce((a, r) => a + r.baseCents, 0)).toBe(p.baseCents);
+      expect(p.byRate.reduce((a, r) => a + r.ivaCents, 0)).toBe(p.ivaCents);
+    }
+    const sum = (k: 'totalCents' | 'ivaCents' | 'baseCents') => parts.reduce((a, p) => a + p[k], 0);
+    expect(sum('totalCents')).toBe(t.totalCents);
+    expect(sum('ivaCents')).toBe(t.ivaCents);
+    expect(sum('baseCents')).toBe(t.baseCents);
   });
 });

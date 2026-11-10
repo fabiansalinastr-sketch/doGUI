@@ -16,6 +16,9 @@ import {
   type BillDto,
   type BillingOverviewDto,
   type CashSessionDto,
+  type CreditNoteDto,
+  type InvoiceListItemDto,
+  PayMethod,
   type CustomerDto,
   type InvoiceDto,
   type PayBillResponse,
@@ -41,6 +44,7 @@ import { CurrentUser, Roles } from '../auth/decorators';
 import { trim } from '../common/dto';
 import { BillingService } from './billing.service';
 import { CashSessionsService } from './cash-sessions.service';
+import { CreditNotesService } from './credit-notes.service';
 import { FacturacionService, FacturacionSimuladaService } from './facturacion.service';
 
 const MAX_CENTS = 100_000_00;
@@ -173,6 +177,16 @@ class PayDto {
 
 const UUID = new ParseUUIDPipe({ version: '4' });
 
+class CreditNoteBodyDto {
+  @Transform(trim)
+  @IsString({ message: 'Escribe el motivo de la anulación.' })
+  @Length(3, 300, { message: 'El motivo debe tener entre 3 y 300 caracteres.' })
+  reason: string;
+
+  @IsIn(Object.values(PayMethod), { message: 'Indica cómo se devuelve el dinero.' })
+  refundMethod: PayMethod;
+}
+
 // ─────────────────────────── Controlador ───────────────────────────
 
 @Roles('CAJERO')
@@ -181,6 +195,7 @@ export class CashController {
   constructor(
     private readonly cash: CashSessionsService,
     private readonly billing: BillingService,
+    private readonly creditNotes: CreditNotesService,
   ) {}
 
   /** Caja abierta (204 si está cerrada). */
@@ -273,6 +288,22 @@ export class CashController {
     return c ?? undefined;
   }
 
+  @Get('invoices')
+  invoices(@Query('q') q?: string): Promise<InvoiceListItemDto[]> {
+    return this.creditNotes.list(typeof q === 'string' ? q.slice(0, 60) : undefined);
+  }
+
+  /** Anula un comprobante con nota de crédito. Solo el dueño (la devolución sale de la caja). */
+  @Roles('DUENO')
+  @Post('invoices/:id/credit-note')
+  creditNote(
+    @Param('id', UUID) id: string,
+    @Body() dto: CreditNoteBodyDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<CreditNoteDto> {
+    return this.creditNotes.create(id, dto.reason, dto.refundMethod, user);
+  }
+
   @Get('invoices/:id')
   invoice(@Param('id', UUID) id: string): Promise<InvoiceDto> {
     return this.billing.invoice(id);
@@ -284,6 +315,7 @@ export class CashController {
   providers: [
     CashSessionsService,
     BillingService,
+    CreditNotesService,
     { provide: FacturacionService, useClass: FacturacionSimuladaService },
   ],
 })

@@ -13,11 +13,12 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
-import { type RestaurantSettingsDto, SocketEvents, type TableDto } from '@dogui/shared';
+import { type RestaurantSettingsDto, SocketEvents, type TableDto, TaxRegime } from '@dogui/shared';
 import { type DiningTable, type Restaurant } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -107,6 +108,28 @@ export class UpdateSettingsDto {
   autoLockMinutes?: number;
 
   @IsOptional()
+  @IsIn(Object.values(TaxRegime), { message: 'Régimen tributario no válido.' })
+  taxRegime?: TaxRegime;
+
+  @IsOptional()
+  @IsBoolean({ message: 'Indica si está obligado a llevar contabilidad (sí o no).' })
+  keepsAccounting?: boolean;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20, { message: 'El número de resolución es muy largo.' })
+  specialTaxpayer?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200, { message: 'La dirección es muy larga.' })
+  mainAddress?: string | null;
+
+  @IsOptional()
   @IsInt({ message: 'El límite debe estar en centavos (número entero).' })
   @Min(0)
   @Max(1_000_000_00)
@@ -127,6 +150,10 @@ function toSettings(r: Restaurant): RestaurantSettingsDto {
     kitchenAlertMinutes: r.kitchenAlertMinutes,
     autoLockMinutes: r.autoLockMinutes,
     consumidorFinalLimitCents: r.consumidorFinalLimitCents,
+    taxRegime: r.taxRegime as TaxRegime,
+    keepsAccounting: r.keepsAccounting,
+    specialTaxpayer: r.specialTaxpayer,
+    mainAddress: r.mainAddress,
   };
 }
 

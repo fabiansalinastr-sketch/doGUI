@@ -12,11 +12,24 @@ import { type DiscountType } from './enums';
  *    base + IVA sea exactamente lo que dice el menú.
  * 5. Servicio (si está activo) sobre la base sin IVA; el servicio no lleva IVA.
  * 6. Total = base + IVA + servicio. Redondeo half-up a centavos en cada componente.
+ * 7. IVA por plato: cada línea puede tener su tarifa (15 %, 0 %…; sin tarifa = la general). Se
+ *    calcula por tarifa y el descuento se reparte entre tarifas en proporción a su bruto
+ *    (los centavos sobrantes van a las de mayor bruto). Con una sola tarifa es idéntico a antes.
  */
 
 export interface BillLine {
   unitPriceCents: number;
   quantity: number;
+  /** Tarifa de IVA de esta línea en puntos básicos; null/ausente = la general de la cuenta. */
+  ivaRateBp?: number | null;
+}
+
+/** Totales de una tarifa de IVA (para el comprobante: "Subtotal 15 %", "Subtotal 0 %"…). */
+export interface RateTotals {
+  ivaRateBp: number;
+  grossCents: number;
+  baseCents: number;
+  ivaCents: number;
 }
 
 export interface BillSettings {
@@ -40,6 +53,8 @@ export interface BillTotals {
   ivaCents: number;
   serviceCents: number;
   totalCents: number;
+  /** Desglose por tarifa de IVA, de la mayor a la menor. */
+  byRate: RateTotals[];
 }
 
 export class BillingError extends Error {
@@ -75,6 +90,17 @@ export function calculateDiscount(grossCents: number, discount?: DiscountInput |
   return discount.value;
 }
 
+/** Reparte `total` en partes proporcionales a `weights` (suma exacta, residuo a los mayores). */
+export function allocate(total: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (sum === 0) return weights.map((_, i) => (i === 0 ? total : 0));
+  const raw = weights.map((w) => Math.floor((total * w) / sum));
+  let left = total - raw.reduce((a, b) => a + b, 0);
+  const order = weights.map((w, i) => i).sort((a, b) => weights[b]! - weights[a]! || a - b);
+  for (let k = 0; left > 0; k = (k + 1) % order.length, left--) raw[order[k]!]! += 1;
+  return raw;
+}
+
 export function calculateBill(
   lines: readonly BillLine[],
   settings: BillSettings,
@@ -83,25 +109,44 @@ export function calculateBill(
   assertInt(settings.ivaRateBp, 'El IVA');
   assertInt(settings.serviceRateBp, 'El servicio');
 
+  // Bruto por tarifa de IVA.
+  const grossByRate = new Map<number, number>();
   let grossCents = 0;
   for (const line of lines) {
     assertInt(line.unitPriceCents, 'El precio');
     assertInt(line.quantity, 'La cantidad');
-    grossCents += line.unitPriceCents * line.quantity;
+    const rate = line.ivaRateBp ?? settings.ivaRateBp;
+    assertInt(rate, 'El IVA del plato');
+    const g = line.unitPriceCents * line.quantity;
+    grossCents += g;
+    grossByRate.set(rate, (grossByRate.get(rate) ?? 0) + g);
   }
+  if (grossByRate.size === 0) grossByRate.set(settings.ivaRateBp, 0);
 
   const discountCents = calculateDiscount(grossCents, discount);
   const netCents = grossCents - discountCents;
 
-  let baseCents: number;
-  let ivaCents: number;
-  if (settings.pricesIncludeIva) {
-    baseCents = roundDiv(netCents * 10_000, 10_000 + settings.ivaRateBp);
-    ivaCents = netCents - baseCents;
-  } else {
-    baseCents = netCents;
-    ivaCents = roundDiv(baseCents * settings.ivaRateBp, 10_000);
-  }
+  const rates = [...grossByRate.keys()].sort((a, b) => b - a);
+  const discounts = allocate(
+    discountCents,
+    rates.map((r) => grossByRate.get(r)!),
+  );
+  const byRate: RateTotals[] = rates.map((rate, i) => {
+    const gross = grossByRate.get(rate)!;
+    const net = gross - discounts[i]!;
+    let base: number;
+    let iva: number;
+    if (settings.pricesIncludeIva) {
+      base = roundDiv(net * 10_000, 10_000 + rate);
+      iva = net - base;
+    } else {
+      base = net;
+      iva = roundDiv(base * rate, 10_000);
+    }
+    return { ivaRateBp: rate, grossCents: gross, baseCents: base, ivaCents: iva };
+  });
+  const baseCents = byRate.reduce((a, r) => a + r.baseCents, 0);
+  const ivaCents = byRate.reduce((a, r) => a + r.ivaCents, 0);
 
   const serviceCents = settings.serviceEnabled
     ? roundDiv(baseCents * settings.serviceRateBp, 10_000)
@@ -115,5 +160,6 @@ export function calculateBill(
     ivaCents,
     serviceCents,
     totalCents: baseCents + ivaCents + serviceCents,
+    byRate,
   };
 }

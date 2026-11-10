@@ -20,21 +20,40 @@ export function splitEqual(t: BillTotals, parts: number, pricesIncludeIva: boole
   const share = (v: number) =>
     Array.from({ length: parts }, (_, i) => Math.floor(v / parts) + (i < v % parts ? 1 : 0));
   const total = share(t.totalCents);
-  const iva = share(t.ivaCents);
   const service = share(t.serviceCents);
   const discount = share(t.discountCents);
+  // IVA, base y bruto de cada tarifa, repartidos igual entre las partes.
+  const byRate = t.byRate.length
+    ? t.byRate
+    : [{ ivaRateBp: 0, grossCents: t.grossCents, baseCents: t.baseCents, ivaCents: t.ivaCents }];
+  const ivaShares = byRate.map((r) => share(r.ivaCents));
+  const baseShares = byRate.map((r) => share(r.baseCents));
+  const grossShares = byRate.map((r) => share(r.grossCents));
+
   return total.map((tot, i) => {
-    const base = tot - iva[i]! - service[i]!;
+    const iva = ivaShares.reduce((a, s) => a + s[i]!, 0);
+    const base = tot - iva - service[i]!;
     // Con IVA incluido, el neto (lo que suman los precios del menú) es base + IVA.
-    const net = pricesIncludeIva ? base + iva[i]! : base;
+    const net = pricesIncludeIva ? base + iva : base;
+    const gross = net + discount[i]!;
+    // Ajuste de centavos: la tarifa mayor absorbe la diferencia para que todo cuadre por parte.
+    const partRates = byRate.map((r, k) => ({
+      ivaRateBp: r.ivaRateBp,
+      grossCents: grossShares[k]![i]!,
+      baseCents: baseShares[k]![i]!,
+      ivaCents: ivaShares[k]![i]!,
+    }));
+    partRates[0]!.baseCents += base - partRates.reduce((a, r) => a + r.baseCents, 0);
+    partRates[0]!.grossCents += gross - partRates.reduce((a, r) => a + r.grossCents, 0);
     return {
-      grossCents: net + discount[i]!,
+      grossCents: gross,
       discountCents: discount[i]!,
       netCents: net,
       baseCents: base,
-      ivaCents: iva[i]!,
+      ivaCents: iva,
       serviceCents: service[i]!,
       totalCents: tot,
+      byRate: partRates,
     };
   });
 }
@@ -53,10 +72,24 @@ export type TotalsByMethod = Record<PayMethod, number>;
 export function summarizeCash(
   openingCents: number,
   payments: readonly { method: PayMethod; amountCents: number }[],
-): { totalsByMethod: TotalsByMethod; expectedCashCents: number; totalCents: number } {
+  /** Devoluciones por notas de crédito hechas desde esta caja. */
+  refunds: readonly { refundMethod: PayMethod; amountCents: number }[] = [],
+): {
+  totalsByMethod: TotalsByMethod;
+  expectedCashCents: number;
+  totalCents: number;
+  refundsCents: number;
+} {
   const totalsByMethod: TotalsByMethod = { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0 };
   for (const p of payments) totalsByMethod[p.method] += p.amountCents;
+  // Los totales son netos: lo devuelto sale del método con el que se devolvió.
+  let refundsCents = 0;
+  for (const r of refunds) {
+    totalsByMethod[r.refundMethod] -= r.amountCents;
+    refundsCents += r.amountCents;
+  }
   return {
+    refundsCents,
     totalsByMethod,
     // El vuelto ya está descontado: `amountCents` es lo aplicado a la cuenta, no lo recibido.
     expectedCashCents: openingCents + totalsByMethod.EFECTIVO,
@@ -81,6 +114,9 @@ export interface CashSessionDto {
   differenceCents: number | null;
   paymentsCount: number;
   billsPaid: number;
+  /** Devuelto por notas de crédito desde esta caja (ya restado de los totales). */
+  refundsCents: number;
+  creditNotesCount: number;
   /** Cuentas generadas en esta caja que aún no se cobran (impiden cerrar). */
   billsOpen: number;
   notes: string | null;
@@ -210,7 +246,14 @@ export interface InvoiceDto {
     ruc: string | null;
     address: string | null;
     phone: string | null;
+    mainAddress: string | null;
+    keepsAccounting: boolean;
+    specialTaxpayer: string | null;
+    /** Leyenda del régimen (RIMPE) o vacía. */
+    regimeLegend: string;
   };
+  /** Si se anuló con nota de crédito. */
+  creditNote: CreditNoteDto | null;
   customer: {
     idType: CustomerIdType;
     idNumber: string;
@@ -230,4 +273,36 @@ export interface InvoiceDto {
   discountReason: string | null;
   payments: PaymentDto[];
   cashierName: string;
+}
+
+// ─────────────────────────── Notas de crédito ───────────────────────────
+
+export interface CreditNoteDto {
+  id: string;
+  number: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  reason: string;
+  refundMethod: PayMethod;
+  amountCents: number;
+  createdAt: string;
+  createdByName: string;
+}
+
+export interface CreateCreditNoteRequest {
+  reason: string;
+  /** Cómo se devuelve el dinero al cliente. */
+  refundMethod: PayMethod;
+}
+
+/** Fila de la lista de comprobantes emitidos. */
+export interface InvoiceListItemDto {
+  id: string;
+  number: string;
+  issuedAt: string;
+  tableName: string;
+  orderNumber: number;
+  customerName: string;
+  totalCents: number;
+  creditNoteNumber: string | null;
 }

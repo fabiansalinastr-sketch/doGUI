@@ -371,6 +371,16 @@ pnpm docker:usuario:clave -- --correo dueno@restaurante.ec                 # gen
 pnpm docker:usuario:clave -- --correo dueno@restaurante.ec --clave "Nueva-2026"
 ```
 
+## Datos tributarios, IVA por plato y notas de crédito
+
+- **Ajustes → Datos tributarios:** régimen (general o RIMPE), contabilidad, contribuyente especial y
+  dirección de la matriz. Salen en el comprobante.
+- **Menú → plato → IVA del plato:** la general del restaurante, 0 %, 5 % o 15 %. El comprobante y la
+  cuenta muestran el subtotal y el IVA de cada tarifa.
+- **Caja → Comprobantes:** lista y búsqueda (número, cliente, cédula/RUC). Al abrir uno, el dueño
+  puede **Anular** con nota de crédito: motivo y forma de devolución. La venta sale de los reportes
+  y lo devuelto se descuenta de la caja abierta.
+
 ## Modelo de datos
 
 Esquema en [apps/api/prisma/schema.prisma](apps/api/prisma/schema.prisma). Dinero en centavos

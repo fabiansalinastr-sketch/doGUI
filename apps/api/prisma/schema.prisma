@@ -112,12 +112,22 @@ model Restaurant {
   kitchenAlertMinutes       Int     @default(15)
   /// Dispositivos compartidos: vuelven a la pantalla de PIN tras estos minutos sin uso (0 = nunca).
   autoLockMinutes           Int     @default(10)
+
+  // Datos tributarios (para el comprobante y la facturación electrónica del SRI)
+  /// GENERAL | RIMPE_EMPRENDEDOR | RIMPE_NEGOCIO_POPULAR
+  taxRegime       String  @default("GENERAL")
+  keepsAccounting Boolean @default(false)
+  /// Nº de resolución si es contribuyente especial.
+  specialTaxpayer String?
+  /// Dirección de la matriz (address es la del establecimiento).
+  mainAddress     String?
   consumidorFinalLimitCents Int     @default(5000)
 
   // Numeración
   invoiceEstablishment String @default("001")
   invoiceEmissionPoint String @default("001")
   invoiceSeq           Int    @default(0)
+  creditNoteSeq        Int    @default(0)
   orderSeq             Int    @default(0)
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
@@ -136,6 +146,7 @@ model Restaurant {
   bills         Bill[]
   payments      Payment[]
   invoices      Invoice[]
+  creditNotes   CreditNote[]
   customers     Customer[]
   cashSessions  CashSession[]
   events        DomainEvent[]
@@ -179,6 +190,7 @@ model User {
   payments         Payment[]
   cashOpened       CashSession[]  @relation("CashOpenedBy")
   cashClosed       CashSession[]  @relation("CashClosedBy")
+  creditNotes      CreditNote[]
   events           DomainEvent[]
 
   @@unique([restaurantId, pinLookup])
@@ -274,6 +286,8 @@ model Dish {
   /// Opciones rápidas que el mesero agrega con un toque (ej.: "Término medio", "Sin cebolla").
   quickNotes      String[]  @default([])
   priceCents      Int
+  /// Tarifa de IVA del plato en puntos básicos (0 = 0 %); null = la general del restaurante.
+  ivaRateBp       Int?
   photoUrl        String?
   /// Estaciones adicionales donde también se prepara (además de stationId). Ej.: arroz con
   /// carne asada → Cocina (principal) y Parrilla. Cada una recibe el plato en su pantalla.
@@ -378,6 +392,8 @@ model OrderItem {
   /// Copia del nombre y precio al momento de la venta: los reportes no cambian si se edita el menú.
   dishName       String
   unitPriceCents Int
+  /// Tarifa de IVA con la que se vendió (copiada del plato); null en pedidos antiguos = la general.
+  ivaRateBp      Int?
   quantity       Int
   notes          String?
   status         ItemStatus @default(PENDIENTE)
@@ -467,6 +483,7 @@ model CashSession {
   closedBy   User?      @relation("CashClosedBy", fields: [closedById], references: [id])
   bills      Bill[]
   payments   Payment[]
+  creditNotes CreditNote[]
 
   @@index([restaurantId, openedAt])
   @@map("cash_sessions")
@@ -500,6 +517,8 @@ model Bill {
   ivaCents       Int
   serviceCents   Int
   totalCents     Int
+  /// Desglose por tarifa de IVA [{ivaRateBp, grossCents, baseCents, ivaCents}]; null en cuentas antiguas.
+  taxBreakdown   Json?
 
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
   paidAt    DateTime? @db.Timestamptz(3)
@@ -567,10 +586,37 @@ model Invoice {
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
   bill       Bill       @relation(fields: [billId], references: [id])
   customer   Customer?  @relation(fields: [customerId], references: [id])
+  creditNote CreditNote?
 
   @@unique([restaurantId, number])
   @@index([restaurantId, issuedAt])
   @@map("invoices")
+}
+
+/// Nota de crédito: anula por completo un comprobante cobrado. El dinero se devuelve desde la
+/// caja abierta en ese momento (resta de lo esperado en el cajón si es en efectivo).
+model CreditNote {
+  id            String    @id @default(uuid()) @db.Uuid
+  restaurantId  String    @db.Uuid
+  invoiceId     String    @unique @db.Uuid
+  cashSessionId String    @db.Uuid
+  /// 001-001-000000007 (secuencia propia, distinta de la de comprobantes)
+  number        String
+  sequential    Int
+  reason        String
+  refundMethod  PayMethod
+  amountCents   Int
+  createdById   String    @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id])
+  invoice     Invoice     @relation(fields: [invoiceId], references: [id])
+  cashSession CashSession @relation(fields: [cashSessionId], references: [id])
+  createdBy   User        @relation(fields: [createdById], references: [id])
+
+  @@unique([restaurantId, number])
+  @@index([restaurantId, createdAt])
+  @@map("credit_notes")
 }
 
 // ─────────────────────────── Eventos de dominio ───────────────────────────

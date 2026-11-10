@@ -463,7 +463,10 @@ export class OrdersService {
       throw new BadRequestException('Hay ítems repetidos en el envío.');
 
     const ids = [...new Set(items.map((i) => i.dishId))];
-    const dishes = await this.tp.db.dish.findMany({ where: { id: { in: ids } } });
+    const [dishes, restaurant] = await Promise.all([
+      this.tp.db.dish.findMany({ where: { id: { in: ids } } }),
+      this.tp.db.restaurant.findFirstOrThrow({ select: { ivaRateBp: true } }),
+    ]);
     const byId = new Map(dishes.map((d) => [d.id, d]));
     const missing = ids.filter((id) => !byId.get(id) || byId.get(id)!.archivedAt);
     if (missing.length > 0) {
@@ -479,6 +482,7 @@ export class OrdersService {
         ...i,
         dishName: d.name,
         unitPriceCents: d.priceCents,
+        ivaRateBp: d.ivaRateBp ?? restaurant.ivaRateBp,
         stationId: d.stationId,
         extraStationIds: d.extraStationIds,
       };
@@ -504,6 +508,7 @@ export class OrdersService {
         stationId: l.stationId,
         dishName: l.dishName,
         unitPriceCents: l.unitPriceCents,
+        ivaRateBp: l.ivaRateBp,
         quantity: l.quantity,
         notes: l.notes ?? null,
         createdById: actorId,

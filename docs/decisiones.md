@@ -448,3 +448,26 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **Pendiente conocido:** una conexión en vivo abierta sigue activa hasta reconectarse aunque el
   usuario se desactive (las acciones sí se rechazan: el token de acceso dura 15 min). En modo
   desarrollo (`pnpm dev`) la API escucha en toda la red: no usarlo en el restaurante.
+
+## Preparación para la facturación del SRI
+
+- **2026-11-09 · Datos tributarios del restaurante** (Ajustes): régimen (general, RIMPE
+  emprendedor, RIMPE negocio popular), obligado a llevar contabilidad, contribuyente especial y
+  dirección de la matriz. El comprobante muestra la leyenda del régimen y «OBLIGADO A LLEVAR
+  CONTABILIDAD: SÍ/NO», como lo pide el SRI en la factura.
+- **2026-11-09 · IVA por plato:** cada plato puede tener su propia tarifa (0 %, 5 % o 15 %); sin
+  tarifa usa la general del restaurante. El pedido copia la tarifa al ítem (`OrderItem.ivaRateBp`),
+  así cambiar el plato no altera cuentas ya hechas. La cuenta calcula base e IVA **por tarifa** y
+  guarda el desglose (`Bill.taxBreakdown`); el descuento se reparte entre tarifas según su bruto
+  (residuo de centavos a la mayor). Con una sola tarifa el resultado es idéntico al de antes y las
+  cuentas antiguas (sin desglose) se leen como una sola tarifa.
+- **2026-11-09 · Notas de crédito:** anulan el comprobante completo (no hay anulación parcial
+  todavía). Solo el dueño las emite, con motivo y forma de devolución; requieren la caja abierta
+  porque la devolución sale de ella. Numeración propia (`creditNoteSeq`) en la misma transacción,
+  sin huecos. La cuenta pasa a ANULADA y deja de contar en ventas y reportes (en la fecha original
+  de la venta). En la caja, los totales por método son netos de devoluciones y el efectivo
+  esperado baja en lo devuelto en efectivo. Queda el evento `caja.comprobante_anulado`.
+- **Para la factura electrónica real** falta: firma electrónica (.p12), clave de acceso de 49
+  dígitos, XML firmado (XAdES-BES), envío a los servicios del SRI y el RIDE. Se puede hacer con un
+  proveedor intermediario implementando `FacturacionService` (y lo mismo para la nota de crédito)
+  sin tocar el resto del sistema.

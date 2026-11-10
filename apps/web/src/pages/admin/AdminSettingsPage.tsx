@@ -1,7 +1,13 @@
 import { Check } from 'lucide-react';
-import { formatCents, parseToCents, type RestaurantSettingsDto } from '@dogui/shared';
+import {
+  formatCents,
+  parseToCents,
+  type RestaurantSettingsDto,
+  TAX_REGIME_LABELS,
+  TaxRegime,
+} from '@dogui/shared';
 import { type FormEvent, useEffect, useState } from 'react';
-import { ErrorText, Field, TextInput, Toggle } from '@/components/ui';
+import { ErrorText, Field, Select, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
 import { ic } from '@/lib/icon';
@@ -27,6 +33,10 @@ interface Form {
   kitchenAlertMinutes: string;
   autoLockMinutes: string;
   consumidorFinalLimit: string;
+  taxRegime: TaxRegime;
+  keepsAccounting: boolean;
+  specialTaxpayer: string;
+  mainAddress: string;
 }
 
 const toForm = (s: RestaurantSettingsDto): Form => ({
@@ -42,6 +52,10 @@ const toForm = (s: RestaurantSettingsDto): Form => ({
   kitchenAlertMinutes: String(s.kitchenAlertMinutes),
   autoLockMinutes: String(s.autoLockMinutes),
   consumidorFinalLimit: (s.consumidorFinalLimitCents / 100).toFixed(2).replace('.', ','),
+  taxRegime: s.taxRegime,
+  keepsAccounting: s.keepsAccounting,
+  specialTaxpayer: s.specialTaxpayer ?? '',
+  mainAddress: s.mainAddress ?? '',
 });
 
 export function AdminSettingsPage() {
@@ -81,6 +95,10 @@ export function AdminSettingsPage() {
           kitchenAlertMinutes: Number(form.kitchenAlertMinutes),
           autoLockMinutes: Number(form.autoLockMinutes),
           consumidorFinalLimitCents: limit,
+          taxRegime: form.taxRegime,
+          keepsAccounting: form.keepsAccounting,
+          specialTaxpayer: form.specialTaxpayer.trim() || null,
+          mainAddress: form.mainAddress.trim() || null,
         },
       }),
     );
@@ -154,9 +172,69 @@ export function AdminSettingsPage() {
       </section>
 
       <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
+        <div>
+          <h2 className="text-xl font-bold">Datos tributarios</h2>
+          <p className="text-sm text-slate-400">
+            Salen en el comprobante y se usarán para la factura electrónica del SRI. Cópialos de tu
+            RUC.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Régimen">
+            {(id) => (
+              <Select
+                id={id}
+                value={form.taxRegime}
+                onChange={(e) => set('taxRegime', e.target.value as TaxRegime)}
+              >
+                {Object.values(TaxRegime).map((r) => (
+                  <option key={r} value={r}>
+                    {TAX_REGIME_LABELS[r]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="font-semibold">¿Obligado a llevar contabilidad?</span>
+            <Toggle
+              checked={form.keepsAccounting}
+              onChange={(v) => set('keepsAccounting', v)}
+              label="Obligado a llevar contabilidad"
+              onLabel="Sí"
+              offLabel="No"
+            />
+          </div>
+          <Field label="Dirección de la matriz" hint="Si es la misma del local, déjala vacía.">
+            {(id) => (
+              <TextInput
+                id={id}
+                maxLength={200}
+                value={form.mainAddress}
+                onChange={(e) => set('mainAddress', e.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            label="Contribuyente especial (Nº de resolución)"
+            hint="Solo si el SRI te designó. Si no, déjalo vacío."
+          >
+            {(id) => (
+              <TextInput
+                id={id}
+                maxLength={20}
+                value={form.specialTaxpayer}
+                onChange={(e) => set('specialTaxpayer', e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
         <h2 className="text-xl font-bold">Impuestos y cargos</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="IVA (%)">
+          <Field label="IVA general (%)" hint="Cada plato puede tener otra tarifa (ej.: 0 %).">
             {(id) => (
               <TextInput
                 id={id}

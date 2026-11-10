@@ -1,9 +1,10 @@
-import { MAX_PRICE_CENTS, UPLOADED_PHOTO_RE } from '@dogui/shared';
+import { DISH_IVA_RATES_BP, MAX_PRICE_CENTS, UPLOADED_PHOTO_RE } from '@dogui/shared';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -102,6 +103,11 @@ export class CreateDishDto {
   @Length(1, 40, { each: true, message: 'Cada opción debe tener hasta 40 caracteres.' })
   quickNotes?: string[];
 
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsIn([...DISH_IVA_RATES_BP], { message: 'La tarifa de IVA debe ser 0 %, 5 % o 15 %.' })
+  ivaRateBp?: number | null;
+
   @IsInt({ message: 'El precio debe estar en centavos (número entero).' })
   @Min(0, { message: 'El precio no puede ser negativo.' })
   @Max(MAX_PRICE_CENTS, { message: 'El precio es demasiado alto.' })
@@ -158,6 +164,11 @@ export class UpdateDishDto {
   @IsString({ each: true })
   @Length(1, 40, { each: true, message: 'Cada opción debe tener hasta 40 caracteres.' })
   quickNotes?: string[];
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsIn([...DISH_IVA_RATES_BP], { message: 'La tarifa de IVA debe ser 0 %, 5 % o 15 %.' })
+  ivaRateBp?: number | null;
 
   @IsOptional()
   @IsInt({ message: 'El precio debe estar en centavos (número entero).' })

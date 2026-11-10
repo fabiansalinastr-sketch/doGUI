@@ -39,6 +39,7 @@ describe('calculateBill', () => {
       ivaCents: 280,
       serviceCents: 187,
       totalCents: 2337,
+      byRate: [{ ivaRateBp: 1500, grossCents: 2150, baseCents: 1870, ivaCents: 280 }],
     });
     expect(t.baseCents + t.ivaCents).toBe(t.netCents);
   });
@@ -106,5 +107,43 @@ describe('calculateBill', () => {
       expect(t.baseCents + t.ivaCents).toBe(99 * q);
       expect(t.totalCents).toBe(t.baseCents + t.ivaCents + t.serviceCents);
     }
+  });
+});
+
+describe('IVA por plato (tarifas mixtas)', () => {
+  // Agua con IVA 0 % y comida con 15 %, precios con IVA incluido.
+  const mixtas = [
+    { unitPriceCents: 1150, quantity: 2, ivaRateBp: 1500 },
+    { unitPriceCents: 100, quantity: 3, ivaRateBp: 0 },
+  ];
+
+  it('calcula base e IVA por tarifa y el servicio sobre la base total', () => {
+    const t = calculateBill(mixtas, conIva);
+    expect(t.byRate).toEqual([
+      { ivaRateBp: 1500, grossCents: 2300, baseCents: 2000, ivaCents: 300 },
+      { ivaRateBp: 0, grossCents: 300, baseCents: 300, ivaCents: 0 },
+    ]);
+    expect(t).toMatchObject({
+      baseCents: 2300,
+      ivaCents: 300,
+      serviceCents: 230,
+      totalCents: 2830,
+    });
+  });
+
+  it('reparte el descuento entre tarifas en proporción al bruto, sin perder centavos', () => {
+    const t = calculateBill(mixtas, conIva, { type: 'MONTO', value: 260 });
+    expect(t.byRate.map((r) => r.grossCents)).toEqual([2300, 300]);
+    // 260 × 2300/2600 = 230 y 260 × 300/2600 = 30.
+    expect(t.byRate[0]!.baseCents + t.byRate[0]!.ivaCents).toBe(2300 - 230);
+    expect(t.byRate[1]!.baseCents).toBe(300 - 30);
+    expect(t.discountCents).toBe(260);
+    expect(t.baseCents + t.ivaCents).toBe(t.netCents);
+  });
+
+  it('sin tarifa en la línea usa la general (igual que antes)', () => {
+    const a = calculateBill([{ unitPriceCents: 999, quantity: 1 }], conIva);
+    const b = calculateBill([{ unitPriceCents: 999, quantity: 1, ivaRateBp: null }], conIva);
+    expect(b).toEqual(a);
   });
 });

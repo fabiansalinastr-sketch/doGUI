@@ -211,10 +211,18 @@ function Summary({ s }: { s: CashSessionDto }) {
       {(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'] as const).map((m) =>
         row(PAY_METHOD_LABELS[m], formatCents(s.totalsByMethod[m])),
       )}
+      {s.creditNotesCount > 0 &&
+        row(
+          `Ya restado: devuelto en ${s.creditNotesCount} nota(s) de crédito`,
+          formatCents(-s.refundsCents),
+        )}
       {row('Total cobrado', formatCents(s.totalCents), true)}
       <hr className="my-3 border-slate-700" />
       {row('Efectivo inicial', formatCents(s.openingCents))}
-      {row('+ Cobrado en efectivo', formatCents(s.totalsByMethod.EFECTIVO))}
+      {row(
+        s.creditNotesCount > 0 ? '+ Efectivo (menos devoluciones)' : '+ Cobrado en efectivo',
+        formatCents(s.totalsByMethod.EFECTIVO),
+      )}
       {row('Efectivo esperado', formatCents(s.expectedCashCents), true)}
       {s.countedCashCents !== null &&
         row('Efectivo contado', formatCents(s.countedCashCents), true)}

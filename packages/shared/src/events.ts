@@ -17,6 +17,7 @@ export const DomainEventType = {
   COMPROBANTE_EMITIDO: 'caja.comprobante_emitido',
   CAJA_ABIERTA: 'caja.abierta',
   CAJA_CERRADA: 'caja.cerrada',
+  COMPROBANTE_ANULADO: 'caja.comprobante_anulado',
   RESTAURANTE_CREADO: 'plataforma.restaurante_creado',
   RESTAURANTE_SUSPENDIDO: 'plataforma.restaurante_suspendido',
   RESTAURANTE_REACTIVADO: 'plataforma.restaurante_reactivado',

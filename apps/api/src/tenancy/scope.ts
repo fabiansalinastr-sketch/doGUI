@@ -29,6 +29,7 @@ export const TENANT_MODELS = new Set([
   'Bill',
   'Payment',
   'Invoice',
+  'CreditNote',
   'DomainEvent',
   'MediaFile',
 ]);

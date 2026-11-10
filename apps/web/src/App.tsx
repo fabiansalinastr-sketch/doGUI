@@ -25,6 +25,7 @@ import { BillPage } from './pages/caja/BillPage';
 import { CajaPage } from './pages/caja/CajaPage';
 import { CashClosePage, CashOpenPage } from './pages/caja/CashSessionPages';
 import { InvoicePrintPage } from './pages/caja/InvoicePrintPage';
+import { InvoiceListPage } from './pages/caja/InvoiceListPage';
 import { MenuPage } from './pages/RolePages';
 import { VincularPage } from './pages/VincularPage';
 
@@ -150,6 +151,14 @@ export function App() {
             element={
               <RequireAuth roles={['CAJERO']}>
                 <BillPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/caja/comprobantes"
+            element={
+              <RequireAuth roles={['CAJERO']}>
+                <InvoiceListPage />
               </RequireAuth>
             }
           />

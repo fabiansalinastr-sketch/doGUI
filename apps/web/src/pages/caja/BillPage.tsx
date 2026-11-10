@@ -5,6 +5,7 @@ import {
   type BillTotals,
   calculateBill,
   formatCents,
+  formatRate,
   PAY_METHOD_LABELS,
   SocketEvents,
   type SplitMode,
@@ -35,7 +36,11 @@ export function TotalsTable({ t, big }: { t: BillTotals; big?: boolean }) {
     <div className="flex flex-col gap-0.5 text-slate-300">
       {row('Subtotal', t.grossCents)}
       {t.discountCents > 0 && row('Descuento', -t.discountCents, 'text-amber-300')}
-      {row('Base sin IVA', t.baseCents)}
+      {t.byRate.length > 1
+        ? t.byRate.map((g) => (
+            <div key={g.ivaRateBp}>{row(`Base IVA ${formatRate(g.ivaRateBp)}`, g.baseCents)}</div>
+          ))
+        : row('Base sin IVA', t.baseCents)}
       {row('IVA', t.ivaCents)}
       {t.serviceCents > 0 && row('Servicio', t.serviceCents)}
       {row(

@@ -24,6 +24,11 @@ export function formatCents(cents: number): string {
   return formatter.format(cents / 100);
 }
 
+/** Tarifa en puntos básicos → "15 %", "12,5 %", "0 %". */
+export function formatRate(bp: number): string {
+  return `${String(bp / 100).replace('.', ',')} %`;
+}
+
 /**
  * Convierte texto ingresado por el usuario ("12,50", "12.5", "$ 1.234,56") a centavos.
  * Devuelve `null` si el texto no es un monto válido. No usa aritmética de punto flotante.

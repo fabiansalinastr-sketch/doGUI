@@ -23,12 +23,13 @@ const SESSION_INCLUDE = {
   closedBy: { select: { name: true } },
   payments: { select: { method: true, amountCents: true } },
   bills: { select: { status: true } },
+  creditNotes: { select: { refundMethod: true, amountCents: true } },
 } satisfies Prisma.CashSessionInclude;
 
 type SessionWith = Prisma.CashSessionGetPayload<{ include: typeof SESSION_INCLUDE }>;
 
 function toDto(s: SessionWith): CashSessionDto {
-  const summary = summarizeCash(s.openingCents, s.payments);
+  const summary = summarizeCash(s.openingCents, s.payments, s.creditNotes);
   return {
     id: s.id,
     status: s.status,
@@ -45,6 +46,8 @@ function toDto(s: SessionWith): CashSessionDto {
     differenceCents: s.differenceCents,
     paymentsCount: s.payments.length,
     billsPaid: s.bills.filter((b) => b.status === 'PAGADA').length,
+    refundsCents: summary.refundsCents,
+    creditNotesCount: s.creditNotes.length,
     billsOpen: s.bills.filter((b) => b.status === 'ABIERTA').length,
     notes: s.notes,
   };
@@ -138,7 +141,7 @@ export class CashSessionsService {
         `Hay ${open} cuenta(s) generadas sin cobrar en esta caja. Cóbralas o deshaz la división antes de cerrar.`,
       );
     }
-    const summary = summarizeCash(s.openingCents, s.payments);
+    const summary = summarizeCash(s.openingCents, s.payments, s.creditNotes);
     const difference = countedCashCents - summary.expectedCashCents;
     if (difference !== 0 && !notes) {
       throw new BadRequestException('Hay diferencia en el efectivo: escribe una observación.');
