@@ -524,3 +524,20 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - Se muestra en cocina (en grande, antes de las notas), en la mesa del mesero, en las
   solicitudes de la carta, en la cuenta y en el comprobante. «Repetir ronda» conserva las
   opciones.
+
+## Supervisor, eliminar usuarios/platos y regreso
+
+- **2026-11-11 · Rol Supervisor:** entra con PIN y puede todo lo de meseros y cocina (mesas,
+  pedidos, solicitudes de la carta, pantallas de cocina de cualquier estación, marcar agotado y
+  cancelar platos ya en preparación). No entra a caja, menú, usuarios, ajustes ni reportes. Se
+  implementa con `roleAllowed` (compartido): el dueño puede todo y el supervisor, lo permitido a
+  MESERO o COCINA. En el encabezado tiene accesos «Mesas | Cocina».
+- **2026-11-11 · Eliminar de verdad lo que no tiene historial.** «Eliminar» intenta borrar; si la
+  base lo impide por clave foránea (el usuario tomó pedidos o el plato se vendió), se oculta:
+  usuario inactivo, sin PIN (queda libre) y con `deletedAt`; plato archivado con `deletedAt`.
+  Ambos aparecen en «Eliminados» para recuperarlos. Así no se rompen comprobantes ni reportes.
+- **Botón «Regresar»** en el encabezado de todas las pantallas (menos la de inicio de cada rol):
+  vuelve a la anterior o, si se entró directo, al inicio del rol.
+- **Administrar más ordenado en celular:** la columna de categorías va al costado solo en
+  pantallas anchas; en filas de platos y usuarios el nombre nunca se aplasta (las acciones bajan
+  a otra línea) y, con el celular horizontal, las pestañas no quedan fijas.

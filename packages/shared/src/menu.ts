@@ -39,6 +39,8 @@ export interface DishDto {
   available: boolean;
   sortOrder: number;
   archivedAt: string | null;
+  /** Eliminado con historial de ventas: oculto (se puede recuperar). */
+  deletedAt: string | null;
 }
 
 export interface MenuCategory {

@@ -1,12 +1,25 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
-import { type AuthUser, type UserDto } from '@dogui/shared';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import { type AuthUser, type DeleteResult, type UserDto } from '@dogui/shared';
 import { CurrentUser, Roles } from '../auth/decorators';
 import { CreateUserDto, UpdateUserDto } from './users.dto';
 import { UsersService } from './users.service';
 
 const UUID = new ParseUUIDPipe({ version: '4' });
 
-/** Gestión de usuarios. Los usuarios no se borran (el historial los referencia): se desactivan. */
+/**
+ * Gestión de usuarios. «Eliminar» borra del todo a quien no tiene historial; a quien sí, lo
+ * desactiva y lo oculta (el historial lo referencia).
+ */
 @Roles('DUENO')
 @Controller('users')
 export class UsersController {
@@ -25,6 +38,17 @@ export class UsersController {
   @Post()
   create(@Body() dto: CreateUserDto): Promise<UserDto> {
     return this.users.create(dto);
+  }
+
+  @Delete(':id')
+  remove(@Param('id', UUID) id: string, @CurrentUser() user: AuthUser): Promise<DeleteResult> {
+    return this.users.remove(id, user);
+  }
+
+  @Post(':id/restore')
+  @HttpCode(200)
+  restore(@Param('id', UUID) id: string): Promise<UserDto> {
+    return this.users.restore(id);
   }
 
   @Patch(':id')

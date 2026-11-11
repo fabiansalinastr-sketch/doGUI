@@ -8,6 +8,7 @@ export const ROLE_HOME: Record<Role, string> = {
   MESERO: '/mesero',
   COCINA: '/cocina',
   CAJERO: '/caja',
+  SUPERVISOR: '/mesero',
 };
 
 export interface AuthUser {
@@ -64,6 +65,13 @@ export interface UserDto {
   hasPassword: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  /** Eliminado con historial: oculto e inactivo (se puede recuperar). */
+  deletedAt: string | null;
+}
+
+/** Resultado de «Eliminar»: borrado por completo u ocultado porque tiene historial. */
+export interface DeleteResult {
+  result: 'BORRADO' | 'OCULTO';
 }
 
 export interface DeviceDto {

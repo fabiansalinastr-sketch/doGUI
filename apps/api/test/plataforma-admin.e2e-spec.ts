@@ -68,7 +68,7 @@ describe('Plataforma doGui (e2e)', () => {
     const res = await http().get('/api/plataforma/resumen').set(asAdmin()).expect(200);
     const body = res.body as PlatformOverviewDto;
     const mine = body.restaurants.find((x) => x.id === r.id)!;
-    expect(mine.users).toEqual({ DUENO: 1, MESERO: 1, COCINA: 1, CAJERO: 1 });
+    expect(mine.users).toEqual({ DUENO: 1, MESERO: 1, COCINA: 1, CAJERO: 1, SUPERVISOR: 0 });
     expect(mine.owners).toEqual([
       expect.objectContaining({ email: r.owner.email, hasPin: true, active: true }),
     ]);

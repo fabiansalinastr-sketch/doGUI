@@ -9,6 +9,7 @@ export const Role = {
   MESERO: 'MESERO',
   COCINA: 'COCINA',
   CAJERO: 'CAJERO',
+  SUPERVISOR: 'SUPERVISOR',
 } as const;
 export type Role = (typeof Role)[keyof typeof Role];
 
@@ -17,7 +18,17 @@ export const ROLE_LABELS: Record<Role, string> = {
   MESERO: 'Mesero',
   COCINA: 'Cocina',
   CAJERO: 'Cajero',
+  SUPERVISOR: 'Supervisor',
 };
+
+/**
+ * ¿Puede este rol usar una pantalla o acción pensada para `allowed`? El dueño puede todo; el
+ * supervisor, todo lo de meseros y cocina (pero no caja, menú ni administración).
+ */
+export function roleAllowed(role: Role, allowed: readonly Role[]): boolean {
+  if (role === 'DUENO' || allowed.includes(role)) return true;
+  return role === 'SUPERVISOR' && (allowed.includes('MESERO') || allowed.includes('COCINA'));
+}
 
 export const TableStatus = {
   LIBRE: 'LIBRE',

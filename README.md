@@ -400,6 +400,13 @@ pnpm docker:usuario:clave -- --correo dueno@restaurante.ec --clave "Nueva-2026"
 - El mesero y la carta QR no dejan agregar el plato sin elegir lo obligatorio; los extras suman al
   precio. Cocina, caja y el comprobante muestran lo elegido.
 
+## Supervisor y eliminar
+
+- **Supervisor** (Administrar → Usuarios → rol Supervisor): entra con PIN, ve y maneja mesas,
+  pedidos y cocina. No entra a caja, menú ni administración.
+- **Eliminar** usuarios y platos (ícono de papelera): lo que nunca se usó se borra por completo;
+  lo que tiene historial queda oculto en «Eliminados» y se puede recuperar.
+
 ## Modelo de datos
 
 Esquema en [apps/api/prisma/schema.prisma](apps/api/prisma/schema.prisma). Dinero en centavos

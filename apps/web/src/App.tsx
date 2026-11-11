@@ -200,5 +200,5 @@ export function App() {
 function WaiterAlerts() {
   const { me } = useAuth();
   const role = me?.user.role;
-  return role === 'MESERO' || role === 'DUENO' ? <ReadyNotifier /> : null;
+  return role === 'MESERO' || role === 'DUENO' || role === 'SUPERVISOR' ? <ReadyNotifier /> : null;
 }

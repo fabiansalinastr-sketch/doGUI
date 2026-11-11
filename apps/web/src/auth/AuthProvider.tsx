@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Cola sin conexión: se sincroniza con la sesión de quien la usa (meseros y dueño). Además se
   // precarga lo necesario para seguir trabajando si se cae la conexión.
   const waiterId =
-    me && (me.user.role === 'MESERO' || me.user.role === 'DUENO') ? me.user.id : null;
+    me && ['MESERO', 'DUENO', 'SUPERVISOR'].includes(me.user.role) ? me.user.id : null;
   const restaurantId = me?.user.restaurantId ?? null;
   useEffect(() => {
     startOutbox(waiterId && restaurantId ? { userId: waiterId, restaurantId } : null);

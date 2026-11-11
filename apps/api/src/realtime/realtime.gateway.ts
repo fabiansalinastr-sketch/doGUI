@@ -107,7 +107,7 @@ export class RealtimeGateway implements OnGatewayConnection {
   ): Promise<SocketAck> {
     const user = await (client.data as SocketData).ready;
     if (!user) return { ok: false, message: 'Debes iniciar sesión.' };
-    if (user.role !== 'COCINA' && user.role !== 'DUENO') {
+    if (user.role !== 'COCINA' && user.role !== 'DUENO' && user.role !== 'SUPERVISOR') {
       return { ok: false, message: 'Solo cocina puede abrir la pantalla de una estación.' };
     }
     const stationId = typeof body?.stationId === 'string' ? body.stationId : '';

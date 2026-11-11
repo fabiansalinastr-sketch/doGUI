@@ -123,7 +123,13 @@ export class PlatformService {
 
     const list: PlatformRestaurantDto[] = restaurants.map((r) => {
       const mine = users.filter((u) => u.restaurantId === r.id);
-      const counts: Record<Role, number> = { DUENO: 0, MESERO: 0, COCINA: 0, CAJERO: 0 };
+      const counts: Record<Role, number> = {
+        DUENO: 0,
+        MESERO: 0,
+        COCINA: 0,
+        CAJERO: 0,
+        SUPERVISOR: 0,
+      };
       for (const u of mine) if (u.active) counts[u.role] += 1;
       const dev = devices.find((d) => d.restaurantId === r.id);
       const s = sales.find((x) => x.restaurantId === r.id);

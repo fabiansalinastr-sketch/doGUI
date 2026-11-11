@@ -17,6 +17,7 @@ import {
   type MenuResponse,
   type StationDto,
   type PopularDishesResponse,
+  type DeleteResult,
 } from '@dogui/shared';
 import { Roles } from '../auth/decorators';
 import { ReorderDto } from '../common/dto';
@@ -142,6 +143,20 @@ export class MenuController {
   @HttpCode(204)
   archive(@Param('id', UUID) id: string): Promise<void> {
     return this.menu.archiveDish(id);
+  }
+
+  @Roles('DUENO')
+  @Post('dishes/:id/delete')
+  @HttpCode(200)
+  deleteDish(@Param('id', UUID) id: string): Promise<DeleteResult> {
+    return this.menu.deleteDish(id);
+  }
+
+  @Roles('DUENO')
+  @Post('dishes/:id/undelete')
+  @HttpCode(200)
+  undeleteDish(@Param('id', UUID) id: string): Promise<DishDto> {
+    return this.menu.undeleteDish(id);
   }
 
   @Roles('DUENO')

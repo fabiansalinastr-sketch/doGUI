@@ -20,7 +20,7 @@ export function ConnectionBanner() {
   const pending = mine.filter((e) => e.status === 'pendiente').length;
   const errors = mine.filter((e) => e.status === 'error').length;
   const others = entries.filter((e) => e.userId !== myId && e.status === 'pendiente');
-  const canSeeQueue = me && (me.user.role === 'MESERO' || me.user.role === 'DUENO');
+  const canSeeQueue = me && ['MESERO', 'DUENO', 'SUPERVISOR'].includes(me.user.role);
 
   const link = canSeeQueue ? (
     <Link to="/mesero/pendientes" className="ml-2 underline underline-offset-4">

@@ -15,7 +15,7 @@ export function AdminLayout() {
   return (
     <AppShell title="Administración">
       <nav
-        className="sticky top-[57px] z-30 flex gap-2 overflow-x-auto border-b border-slate-800 bg-slate-950 px-4 py-2"
+        className="z-30 flex [@media(min-height:560px)]:sticky [@media(min-height:560px)]:top-[57px] gap-2 overflow-x-auto border-b border-slate-800 bg-slate-950 px-4 py-2"
         aria-label="Secciones de administración"
       >
         <NavLink to="/panel" className="btn-secondary shrink-0 text-base">

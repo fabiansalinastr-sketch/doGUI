@@ -1,7 +1,7 @@
-import { ROLE_LABELS } from '@dogui/shared';
-import { LogOut, Users } from 'lucide-react';
+import { ROLE_HOME, ROLE_LABELS } from '@dogui/shared';
+import { ArrowLeft, ChefHat, LayoutGrid, LogOut, Users } from 'lucide-react';
 import { type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { LogoMark } from '@/components/Brand';
 import { useOnline } from '@/lib/network';
@@ -11,9 +11,22 @@ import { useOutbox } from '@/offline/outbox';
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
   const { me, device, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { entries } = useOutbox();
   const online = useOnline();
   if (!me) return null;
+  const home = ROLE_HOME[me.user.role];
+  // Supervisor: Mesas y Cocina son sus dos pantallas principales.
+  const isHome = pathname === home || (me.user.role === 'SUPERVISOR' && pathname === '/cocina');
+
+  /** Vuelve a la pantalla anterior; si se entró directo (sin historial), al inicio del rol. */
+  function goBack() {
+    if (window.history.length > 1 && (window.history.state as { idx?: number } | null)?.idx) {
+      navigate(-1);
+    } else {
+      navigate(home, { replace: true });
+    }
+  }
 
   async function onExit() {
     const mine = entries.filter((e) => e.userId === me!.user.id).length;
@@ -50,13 +63,52 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
           <p className="font-semibold leading-tight">{me.user.name}</p>
           <p className="text-sm text-slate-400">{ROLE_LABELS[me.user.role]}</p>
         </div>
-        <button type="button" onClick={onExit} className="btn-secondary px-4 text-base">
+        {me.user.role === 'SUPERVISOR' && (
+          <nav className="flex gap-1" aria-label="Pantallas del supervisor">
+            {(
+              [
+                ['/mesero', 'Mesas', LayoutGrid],
+                ['/cocina', 'Cocina', ChefHat],
+              ] as const
+            ).map(([to, label, Icon]) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/mesero'}
+                className={({ isActive }) =>
+                  `${isActive ? 'btn-primary' : 'btn-secondary'} px-3 text-base`
+                }
+              >
+                <Icon className="h-5 w-5" aria-hidden />
+                <span className="hidden sm:inline">{label}</span>
+              </NavLink>
+            ))}
+          </nav>
+        )}
+        {!isHome && (
+          <button
+            type="button"
+            onClick={goBack}
+            className="btn-secondary px-3 text-base"
+            aria-label="Regresar"
+            title="Regresar"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden />
+            <span className="hidden md:inline">Regresar</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onExit}
+          className="btn-secondary px-3 text-base sm:px-4"
+          aria-label={device ? 'Cambiar usuario' : 'Salir'}
+        >
           {device ? (
             <Users className="h-5 w-5" aria-hidden />
           ) : (
             <LogOut className="h-5 w-5" aria-hidden />
           )}
-          {device ? 'Cambiar usuario' : 'Salir'}
+          <span className="hidden sm:inline">{device ? 'Cambiar usuario' : 'Salir'}</span>
         </button>
       </header>
       <main className="flex flex-1 flex-col">{children}</main>

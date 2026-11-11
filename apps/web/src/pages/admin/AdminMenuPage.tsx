@@ -1,6 +1,7 @@
-import { Check } from 'lucide-react';
+import { Check, Trash2 } from 'lucide-react';
 import {
   type CategoryDto,
+  type DeleteResult,
   DISH_IVA_RATES_BP,
   type DishDto,
   formatCents,
@@ -85,6 +86,7 @@ export function AdminMenuPage() {
   const [renaming, setRenaming] = useState<CategoryDto | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [editing, setEditing] = useState<DishDto | 'nuevo' | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState<DishForm | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -103,7 +105,12 @@ export function AdminMenuPage() {
     [dishes.data, selected],
   );
   const archived = useMemo(
-    () => (dishes.data ?? []).filter((d) => d.categoryId === selected && d.archivedAt),
+    () =>
+      (dishes.data ?? []).filter((d) => d.categoryId === selected && d.archivedAt && !d.deletedAt),
+    [dishes.data, selected],
+  );
+  const deleted = useMemo(
+    () => (dishes.data ?? []).filter((d) => d.categoryId === selected && d.deletedAt),
     [dishes.data, selected],
   );
 
@@ -215,6 +222,34 @@ export function AdminMenuPage() {
     }
   }
 
+  async function remove(d: DishDto) {
+    if (
+      !window.confirm(
+        `¿Eliminar «${d.name}»?\n\nSi nunca se vendió, se borra por completo. Si ya se vendió, queda oculto en «Eliminados» (las ventas pasadas no cambian).`,
+      )
+    )
+      return;
+    const r = await action.run(() =>
+      apiFetch<DeleteResult>(`/dishes/${d.id}/delete`, { method: 'POST' }),
+    );
+    if (r) {
+      setNotice(
+        r.result === 'BORRADO'
+          ? `«${d.name}» se borró por completo.`
+          : `«${d.name}» ya se vendió: quedó oculto en «Eliminados».`,
+      );
+      if (editing && editing !== 'nuevo' && editing.id === d.id) setEditing(null);
+      await reloadAll();
+    }
+  }
+
+  async function undelete(d: DishDto) {
+    if (await action.run(() => apiFetch(`/dishes/${d.id}/undelete`, { method: 'POST' }))) {
+      setNotice(`«${d.name}» volvió a «Archivados»: restáuralo para que aparezca en el menú.`);
+      await reloadAll();
+    }
+  }
+
   async function restore(d: DishDto) {
     if (await action.run(() => apiFetch(`/dishes/${d.id}/restore`, { method: 'POST' }))) {
       await reloadAll();
@@ -227,22 +262,24 @@ export function AdminMenuPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-[280px_1fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
       {/* Categorías */}
       <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-4">
         <h2 className="text-lg font-bold">Categorías</h2>
         <ul className="flex flex-col gap-2">
           {cats.data.map((c, i) => (
-            <li key={c.id} className="flex items-center gap-2">
+            <li key={c.id} className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setSelected(c.id)}
-                className={`flex min-h-touch flex-1 items-center justify-between rounded-xl px-3 text-left font-semibold ${
+                className={`flex min-h-touch min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3 text-left font-semibold ${
                   selected === c.id ? 'bg-brand-700 text-white' : 'bg-slate-800'
                 } ${c.active ? '' : 'opacity-50'}`}
               >
                 <span className="truncate">{c.name}</span>
-                <span className="text-sm opacity-80">{c.dishCount}</span>
+                <span className="shrink-0 rounded-full bg-black/20 px-2 text-sm opacity-90">
+                  {c.dishCount}
+                </span>
               </button>
               <MoveButtons
                 index={i}
@@ -267,8 +304,16 @@ export function AdminMenuPage() {
       </section>
 
       {/* Platos de la categoría */}
-      <section className="flex flex-col gap-3">
+      <section className="flex min-w-0 flex-col gap-3">
         <ErrorText>{action.error}</ErrorText>
+        {notice && (
+          <p
+            role="status"
+            className="rounded-xl bg-emerald-500/15 px-4 py-2 font-semibold text-emerald-200"
+          >
+            {notice}
+          </p>
+        )}
         {selected && (
           <div className="flex flex-wrap items-center gap-2">
             {(() => {
@@ -316,7 +361,7 @@ export function AdminMenuPage() {
           {inCategory.map((d, i) => (
             <li
               key={d.id}
-              className="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-900 p-3"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-slate-900 p-3"
             >
               <MoveButtons
                 index={i}
@@ -325,31 +370,47 @@ export function AdminMenuPage() {
                 disabled={action.busy}
               />
               <DishPhoto url={d.photoUrl} name={d.name} size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="text-lg font-bold">{d.name}</p>
+              <div className="min-w-0 flex-1 basis-40">
+                <p className="text-lg font-bold leading-tight">{d.name}</p>
                 <p className="text-sm text-slate-400">
                   {formatCents(d.priceCents)} ·{' '}
                   {[d.stationId, ...d.extraStationIds].map(stationName).join(' + ')}
                 </p>
               </div>
-              <Toggle
-                checked={d.available}
-                onChange={(v) => void setAvailable(d, v)}
-                label={`Disponibilidad de ${d.name}`}
-                onLabel="Disponible"
-                offLabel="Agotado"
-                disabled={action.busy}
-              />
-              <button type="button" className="btn-secondary text-base" onClick={() => openDish(d)}>
-                Editar
-              </button>
-              <button
-                type="button"
-                className="btn-secondary text-base"
-                onClick={() => void archive(d)}
-              >
-                Archivar
-              </button>
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                <Toggle
+                  checked={d.available}
+                  onChange={(v) => void setAvailable(d, v)}
+                  label={`Disponibilidad de ${d.name}`}
+                  onLabel="Disponible"
+                  offLabel="Agotado"
+                  disabled={action.busy}
+                />
+                <button
+                  type="button"
+                  className="btn-secondary text-base"
+                  onClick={() => openDish(d)}
+                >
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary text-base"
+                  onClick={() => void archive(d)}
+                  title="Quitar del menú sin borrar"
+                >
+                  Archivar
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary px-3 text-red-300"
+                  onClick={() => void remove(d)}
+                  aria-label={`Eliminar ${d.name}`}
+                  title="Eliminar"
+                >
+                  <Trash2 className="h-5 w-5" aria-hidden />
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -369,6 +430,38 @@ export function AdminMenuPage() {
                     onClick={() => void restore(d)}
                   >
                     Restaurar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary px-3 text-red-300"
+                    onClick={() => void remove(d)}
+                    aria-label={`Eliminar ${d.name}`}
+                  >
+                    <Trash2 className="h-5 w-5" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {deleted.length > 0 && (
+          <details className="rounded-2xl bg-slate-900/40 p-4">
+            <summary className="cursor-pointer font-semibold text-slate-400">
+              Eliminados ({deleted.length})
+            </summary>
+            <p className="mt-2 text-sm text-slate-500">
+              Ya se vendieron: se ocultan para no alterar las ventas pasadas.
+            </p>
+            <ul className="mt-3 flex flex-col gap-2">
+              {deleted.map((d) => (
+                <li key={d.id} className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1 truncate text-slate-500">{d.name}</span>
+                  <button
+                    type="button"
+                    className="btn-secondary text-base"
+                    onClick={() => void undelete(d)}
+                  >
+                    Recuperar
                   </button>
                 </li>
               ))}

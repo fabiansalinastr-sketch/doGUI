@@ -78,7 +78,7 @@ export function TablePage() {
   }, [notice]);
 
   const role = me?.user.role;
-  const canCancelStarted = role === 'DUENO' || role === 'CAJERO';
+  const canCancelStarted = role === 'DUENO' || role === 'CAJERO' || role === 'SUPERVISOR';
   const canCancel = (i: OrderItemDto) =>
     i.status !== 'CANCELADO' && (i.status === 'PENDIENTE' || canCancelStarted);
 

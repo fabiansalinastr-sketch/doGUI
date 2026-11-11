@@ -307,9 +307,9 @@ export class OrdersService {
     if (item.status === 'CANCELADO') throw new ConflictException('Ese plato ya estaba cancelado.');
 
     const started = rows.some((r) => STARTED.includes(r.status));
-    if (started && actor.role !== 'DUENO' && actor.role !== 'CAJERO') {
+    if (started && !['DUENO', 'CAJERO', 'SUPERVISOR'].includes(actor.role)) {
       throw new ForbiddenException(
-        'El plato ya está en preparación: solo el dueño o el cajero pueden cancelarlo.',
+        'El plato ya está en preparación: solo el dueño, el supervisor o el cajero pueden cancelarlo.',
       );
     }
     if (started && !reason) {

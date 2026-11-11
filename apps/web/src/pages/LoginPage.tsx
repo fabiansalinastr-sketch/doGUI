@@ -76,8 +76,8 @@ export function LoginPage() {
         </Link>
       ) : (
         <p className="text-center text-sm text-slate-500">
-          ¿Eres mesero, cocina o cajero? Pide al dueño que vincule este dispositivo para entrar con
-          tu PIN.
+          ¿Eres mesero, cocina, cajero o supervisor? Pide al dueño que vincule este dispositivo para
+          entrar con tu PIN.
         </p>
       )}
     </main>

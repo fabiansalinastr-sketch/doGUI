@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type AuthUser, type UserDto } from '@dogui/shared';
+import { type AuthUser, type DeleteResult, type UserDto } from '@dogui/shared';
 import { Prisma, type User } from '@prisma/client';
 import { hashSecret, pinLookup } from '../auth/crypto';
 import { TokensService } from '../auth/tokens.service';
@@ -25,8 +25,13 @@ export function toUserDto(u: User): UserDto {
     hasPassword: u.passwordHash !== null,
     lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
     createdAt: u.createdAt.toISOString(),
+    deletedAt: u.deletedAt?.toISOString() ?? null,
   };
 }
+
+/** La base rechaza borrar algo que el historial usa (clave foránea). */
+const isInUse = (e: unknown) =>
+  e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2003';
 
 @Injectable()
 export class UsersService {
@@ -127,6 +132,43 @@ export class UsersService {
       await this.tokens.revokeAllForUser(id);
     }
     return toUserDto(user);
+  }
+
+  /**
+   * Eliminar: si nunca tomó pedidos, cobró ni hizo nada registrado, se borra por completo. Si
+   * tiene historial, se desactiva, se le quita el PIN y queda oculto (se puede recuperar).
+   */
+  async remove(id: string, actor: AuthUser): Promise<DeleteResult> {
+    const user = await this.find(id);
+    if (id === actor.id) throw new BadRequestException('No puedes eliminarte a ti mismo.');
+    if (user.role === 'DUENO' && user.active && !user.deletedAt) {
+      const owners = await this.tp.db.user.count({
+        where: { role: 'DUENO', active: true, deletedAt: null },
+      });
+      if (owners <= 1) throw new ConflictException('Debe quedar al menos un dueño activo.');
+    }
+    await this.tokens.revokeAllForUser(id);
+    try {
+      await this.tp.db.$transaction([
+        this.tp.db.refreshToken.deleteMany({ where: { userId: id } }),
+        this.tp.db.user.delete({ where: { id } }),
+      ]);
+      return { result: 'BORRADO' };
+    } catch (e) {
+      if (!isInUse(e)) throw e;
+    }
+    await this.tp.db.user.update({
+      where: { id },
+      // Sin PIN: ese PIN queda libre para otra persona.
+      data: { active: false, deletedAt: new Date(), pinHash: null, pinLookup: null },
+    });
+    return { result: 'OCULTO' };
+  }
+
+  /** Recuperar un usuario eliminado: vuelve inactivo y sin PIN (hay que asignarle uno). */
+  async restore(id: string): Promise<UserDto> {
+    await this.find(id);
+    return toUserDto(await this.tp.db.user.update({ where: { id }, data: { deletedAt: null } }));
   }
 
   private async find(id: string): Promise<User> {

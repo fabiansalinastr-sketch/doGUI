@@ -20,6 +20,8 @@ enum Role {
   MESERO
   COCINA
   CAJERO
+  /// Ve y maneja mesas, pedidos y cocina; sin caja, menú ni administración.
+  SUPERVISOR
 }
 
 enum OrderStatus {
@@ -174,6 +176,8 @@ model User {
   pinLookup    String?
 
   active      Boolean   @default(true)
+  /// Eliminado por el dueño. Con historial no se borra: queda oculto e inactivo.
+  deletedAt   DateTime? @db.Timestamptz(3)
   lastLoginAt DateTime? @db.Timestamptz(3)
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
@@ -303,6 +307,8 @@ model Dish {
   sortOrder       Int       @default(0)
   /// Los platos no se borran (los pedidos históricos los referencian); se archivan.
   archivedAt      DateTime? @db.Timestamptz(3)
+  /// Eliminado: si ya se vendió no se borra (lo usan pedidos y reportes), se oculta.
+  deletedAt       DateTime? @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 

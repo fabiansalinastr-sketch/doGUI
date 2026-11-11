@@ -1,4 +1,5 @@
-import { type Role, ROLE_LABELS, type UserDto } from '@dogui/shared';
+import { Trash2 } from 'lucide-react';
+import { type DeleteResult, type Role, ROLE_LABELS, type UserDto } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
 import { useAuth } from '@/auth/useAuth';
 import { ErrorText, Field, Modal, Select, TextInput, Toggle } from '@/components/ui';
@@ -13,13 +14,14 @@ interface Form {
   password: string;
 }
 
-const ROLE_ORDER: Role[] = ['MESERO', 'COCINA', 'CAJERO', 'DUENO'];
+const ROLE_ORDER: Role[] = ['MESERO', 'COCINA', 'CAJERO', 'SUPERVISOR', 'DUENO'];
 
 const ROLE_COLORS: Record<Role, string> = {
   DUENO: 'bg-brand-600/20 text-brand-100',
   MESERO: 'bg-sky-600/20 text-sky-200',
   COCINA: 'bg-amber-600/20 text-amber-200',
   CAJERO: 'bg-emerald-600/20 text-emerald-200',
+  SUPERVISOR: 'bg-violet-600/20 text-violet-200',
 };
 
 export function AdminUsersPage() {
@@ -27,6 +29,7 @@ export function AdminUsersPage() {
   const users = useApiGet<UserDto[]>('/users');
   const action = useAction();
   const [editing, setEditing] = useState<UserDto | 'nuevo' | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState<Form>({
     name: '',
     role: 'MESERO',
@@ -69,8 +72,37 @@ export function AdminUsersPage() {
     }
   }
 
+  async function remove(u: UserDto) {
+    if (
+      !window.confirm(
+        `¿Eliminar a ${u.name}?\n\nSi nunca trabajó (sin pedidos ni cobros), se borra por completo. Si tiene historial, se desactiva, se le quita el PIN y queda en «Eliminados» (el historial se conserva).`,
+      )
+    )
+      return;
+    const r = await action.run(() =>
+      apiFetch<DeleteResult>(`/users/${u.id}`, { method: 'DELETE' }),
+    );
+    if (r) {
+      setNotice(
+        r.result === 'BORRADO'
+          ? `${u.name} se borró por completo.`
+          : `${u.name} tiene historial: quedó oculto en «Eliminados».`,
+      );
+      await users.reload();
+    }
+  }
+
+  async function restore(u: UserDto) {
+    if (await action.run(() => apiFetch(`/users/${u.id}/restore`, { method: 'POST' }))) {
+      setNotice(`${u.name} volvió como inactivo. Asígnale un PIN y actívalo para que entre.`);
+      await users.reload();
+    }
+  }
+
   if (!users.data) return <p className="text-slate-400">{users.error ?? 'Cargando…'}</p>;
   const isNew = editing === 'nuevo';
+  const visible = users.data.filter((u) => !u.deletedAt);
+  const deleted = users.data.filter((u) => u.deletedAt);
 
   return (
     <section className="flex flex-col gap-4">
@@ -78,7 +110,8 @@ export function AdminUsersPage() {
         <div className="mr-auto">
           <h2 className="text-2xl font-bold">Usuarios</h2>
           <p className="text-slate-400">
-            Meseros, cocina y caja entran con un PIN de 4 dígitos en un dispositivo vinculado.
+            Meseros, cocina, caja y supervisor entran con un PIN de 4 dígitos en un dispositivo
+            vinculado. El supervisor ve y maneja mesas y cocina, sin caja ni administración.
           </p>
         </div>
         <button type="button" className="btn-primary" onClick={() => open('nuevo')}>
@@ -86,10 +119,21 @@ export function AdminUsersPage() {
         </button>
       </div>
       <ErrorText>{editing === null ? action.error : null}</ErrorText>
+      {notice && (
+        <p
+          role="status"
+          className="rounded-xl bg-emerald-500/15 px-4 py-2 font-semibold text-emerald-200"
+        >
+          {notice}
+        </p>
+      )}
       <ul className="flex flex-col gap-2">
-        {users.data.map((u) => (
-          <li key={u.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-900 p-3">
-            <div className="min-w-0 flex-1">
+        {visible.map((u) => (
+          <li
+            key={u.id}
+            className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-slate-900 p-3"
+          >
+            <div className="min-w-0 flex-1 basis-48">
               <p className={`text-lg font-bold ${u.active ? '' : 'text-slate-500 line-through'}`}>
                 {u.name}
                 {u.id === me?.user.id && <span className="ml-2 text-sm text-slate-400">(tú)</span>}
@@ -98,23 +142,65 @@ export function AdminUsersPage() {
                 <span className={`rounded-full px-2 py-0.5 font-semibold ${ROLE_COLORS[u.role]}`}>
                   {ROLE_LABELS[u.role]}
                 </span>
-                {u.email ?? (u.hasPin ? 'Con PIN' : 'Sin PIN')}
+                <span className="min-w-0 break-all">
+                  {u.email ?? (u.hasPin ? 'Con PIN' : 'Sin PIN')}
+                </span>
               </p>
             </div>
-            <button type="button" className="btn-secondary text-base" onClick={() => open(u)}>
-              Editar
-            </button>
-            <Toggle
-              checked={u.active}
-              onChange={(v) => void setActive(u, v)}
-              label={`${u.name} activo`}
-              onLabel="Activo"
-              offLabel="Inactivo"
-              disabled={action.busy || u.id === me?.user.id}
-            />
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              <button type="button" className="btn-secondary text-base" onClick={() => open(u)}>
+                Editar
+              </button>
+              <Toggle
+                checked={u.active}
+                onChange={(v) => void setActive(u, v)}
+                label={`${u.name} activo`}
+                onLabel="Activo"
+                offLabel="Inactivo"
+                disabled={action.busy || u.id === me?.user.id}
+              />
+              {u.id !== me?.user.id && (
+                <button
+                  type="button"
+                  className="btn-secondary px-3 text-red-300"
+                  onClick={() => void remove(u)}
+                  aria-label={`Eliminar a ${u.name}`}
+                  title="Eliminar"
+                >
+                  <Trash2 className="h-5 w-5" aria-hidden />
+                </button>
+              )}
+            </div>
           </li>
         ))}
       </ul>
+
+      {deleted.length > 0 && (
+        <details className="rounded-2xl bg-slate-900/60 p-4">
+          <summary className="cursor-pointer font-semibold text-slate-300">
+            Eliminados ({deleted.length})
+          </summary>
+          <p className="mt-2 text-sm text-slate-400">
+            Tienen pedidos o cobros en el historial, por eso no se borran del todo.
+          </p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {deleted.map((u) => (
+              <li key={u.id} className="flex flex-wrap items-center gap-3">
+                <span className="min-w-0 flex-1 text-slate-400">
+                  {u.name} · {ROLE_LABELS[u.role]}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary text-base"
+                  onClick={() => void restore(u)}
+                >
+                  Recuperar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <Modal
         open={editing !== null}

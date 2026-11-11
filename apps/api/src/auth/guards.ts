@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { type Role } from '@dogui/shared';
+import { type Role, roleAllowed } from '@dogui/shared';
 import { type AuthenticatedRequest, type JwtPayload } from './auth.types';
 import { IS_PUBLIC_KEY, ROLES_KEY } from './decorators';
 
@@ -61,7 +61,8 @@ export class RolesGuard implements CanActivate {
     ]);
     if (!roles || roles.length === 0) return true;
     const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;
-    if (!user || (user.role !== 'DUENO' && !roles.includes(user.role))) {
+    // El dueño puede todo; el supervisor, lo de meseros y cocina.
+    if (!user || !roleAllowed(user.role, roles)) {
       throw new ForbiddenException('Tu rol no tiene permiso para realizar esta acción.');
     }
     return true;

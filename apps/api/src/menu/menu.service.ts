@@ -13,6 +13,7 @@ import {
   SocketEvents,
   type StationDto,
   type PopularDishesResponse,
+  type DeleteResult,
   type DishOptionGroup,
 } from '@dogui/shared';
 import { type Dish, Prisma } from '@prisma/client';
@@ -57,6 +58,7 @@ export function toDishDto(d: Dish): DishDto {
     available: d.available,
     sortOrder: d.sortOrder,
     archivedAt: d.archivedAt?.toISOString() ?? null,
+    deletedAt: d.deletedAt?.toISOString() ?? null,
   };
 }
 
@@ -294,6 +296,35 @@ export class MenuService {
     if (current.archivedAt) return;
     await this.tp.db.dish.update({ where: { id }, data: { archivedAt: new Date() } });
     this.changed({ dish: { id, available: current.available, archived: true } });
+  }
+
+  /**
+   * Eliminar un plato: si nunca se pidió, se borra por completo. Si ya se vendió (pedidos,
+   * comprobantes y reportes lo usan), se archiva y queda oculto (se puede recuperar).
+   */
+  async deleteDish(id: string): Promise<DeleteResult> {
+    const current = await this.findDish(id);
+    try {
+      await this.tp.db.dish.delete({ where: { id } });
+      this.changed({ dish: { id, available: current.available, archived: true } });
+      return { result: 'BORRADO' };
+    } catch (e) {
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2003')) throw e;
+    }
+    await this.tp.db.dish.update({
+      where: { id },
+      data: { deletedAt: new Date(), archivedAt: current.archivedAt ?? new Date() },
+    });
+    this.changed({ dish: { id, available: current.available, archived: true } });
+    return { result: 'OCULTO' };
+  }
+
+  /** Recuperar un plato eliminado: vuelve como archivado (se restaura desde ahí). */
+  async undeleteDish(id: string): Promise<DishDto> {
+    await this.findDish(id);
+    const d = await this.tp.db.dish.update({ where: { id }, data: { deletedAt: null } });
+    this.changed();
+    return toDishDto(d);
   }
 
   async restoreDish(id: string): Promise<DishDto> {

@@ -306,7 +306,7 @@ describe('Pedidos y división por estación (e2e)', () => {
         .set(bearer(sa.waiter))
         .send({ reason: 'Se equivocó de plato' })
         .expect(403);
-      expect(waiter.body.message).toMatch(/solo el dueño o el cajero/);
+      expect(waiter.body.message).toMatch(/solo el dueño, el supervisor o el cajero/);
 
       const noReason = await http()
         .post(`/api/order-items/${ence.id}/cancel`)
