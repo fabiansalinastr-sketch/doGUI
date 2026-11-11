@@ -388,6 +388,21 @@ export class BillingService {
       } else if (p.receivedCents !== undefined && p.receivedCents !== null) {
         throw new BadRequestException('Solo el efectivo lleva monto recibido.');
       }
+      if (p.method !== 'TRANSFERENCIA' && (p.payerName || p.proofMediaId)) {
+        throw new BadRequestException(
+          'El titular y la foto del comprobante son de transferencias.',
+        );
+      }
+    }
+    // Las fotos de comprobante deben ser de este restaurante y subidas como comprobante.
+    const proofIds = dto.payments.map((p) => p.proofMediaId).filter((x): x is string => !!x);
+    if (proofIds.length) {
+      const found = await this.tp.db.mediaFile.count({
+        where: { id: { in: proofIds }, kind: 'COMPROBANTE' },
+      });
+      if (found !== new Set(proofIds).size) {
+        throw new BadRequestException('La foto del comprobante no es válida. Vuelve a tomarla.');
+      }
     }
 
     const r = await this.restaurant();
@@ -425,6 +440,8 @@ export class BillingService {
             receivedCents: received,
             changeCents: received === null ? null : received - p.amountCents,
             reference: p.reference?.trim() || null,
+            payerName: p.method === 'TRANSFERENCIA' ? p.payerName?.trim() || null : null,
+            proofMediaId: p.method === 'TRANSFERENCIA' ? (p.proofMediaId ?? null) : null,
             createdById: actor.id,
           },
         });
@@ -447,6 +464,8 @@ export class BillingService {
           billId,
           customerId: customer.record?.id ?? null,
           ...customer.invoice,
+          aNombreDe:
+            dto.customer.idType === 'CONSUMIDOR_FINAL' ? dto.customer.name?.trim() || null : null,
         },
         tx,
       );
@@ -706,6 +725,7 @@ export class BillingService {
         idType: inv.customerIdType,
         idNumber: inv.customerIdNumber,
         name: inv.customerName,
+        aNombreDe: inv.aNombreDe,
         email: inv.customerEmail,
         phone: inv.customerPhone,
       },
@@ -726,6 +746,8 @@ export class BillingService {
         receivedCents: p.receivedCents,
         changeCents: p.changeCents,
         reference: p.reference,
+        payerName: p.payerName,
+        proofMediaId: p.proofMediaId,
       })),
       cashierName: b.paidBy?.name ?? '',
     };
@@ -773,6 +795,8 @@ export class BillingService {
         receivedCents: p.receivedCents,
         changeCents: p.changeCents,
         reference: p.reference,
+        payerName: p.payerName,
+        proofMediaId: p.proofMediaId,
       })),
       invoiceId: b.invoice?.id ?? null,
       invoiceNumber: b.invoice?.number ?? null,

@@ -52,7 +52,10 @@ export class MediaService {
     private readonly prisma: PrismaService,
   ) {}
 
-  async upload(file: UploadedPhoto | undefined): Promise<MediaUploadResponse> {
+  async upload(
+    file: UploadedPhoto | undefined,
+    kind: 'FOTO' | 'COMPROBANTE' = 'FOTO',
+  ): Promise<MediaUploadResponse> {
     if (!file?.buffer?.length) throw new BadRequestException('Elige una foto.');
     const mimeType = sniffImage(file.buffer);
     if (!mimeType) throw new BadRequestException('La foto debe ser JPG, PNG o WebP.');
@@ -62,10 +65,24 @@ export class MediaService {
         mimeType,
         size: file.size,
         bytes: file.buffer,
+        kind,
       },
       select: { id: true },
     });
-    return { id: m.id, url: `/api/media/${m.id}` };
+    return {
+      id: m.id,
+      url: kind === 'FOTO' ? `/api/media/${m.id}` : `/api/media/comprobantes/${m.id}`,
+    };
+  }
+
+  /** Comprobante de transferencia: solo con sesión de caja o dueño, del mismo restaurante. */
+  async readProof(id: string) {
+    const m = await this.tp.db.mediaFile.findFirst({
+      where: { id, kind: 'COMPROBANTE' },
+      select: { mimeType: true, bytes: true },
+    });
+    if (!m) throw new NotFoundException('No se encontró el comprobante.');
+    return m;
   }
 
   /**
@@ -73,8 +90,9 @@ export class MediaService {
    * (UUID), así que no se pueden adivinar ni listar.
    */
   async read(id: string) {
-    const m = await this.prisma.mediaFile.findUnique({
-      where: { id },
+    // Solo fotos públicas (platos, logo): los comprobantes de pago nunca salen por aquí.
+    const m = await this.prisma.mediaFile.findFirst({
+      where: { id, kind: 'FOTO' },
       select: { mimeType: true, bytes: true },
     });
     if (!m) throw new NotFoundException('No se encontró la foto.');
@@ -96,6 +114,33 @@ export class MediaController {
   )
   upload(@UploadedFile() file: UploadedPhoto | undefined): Promise<MediaUploadResponse> {
     return this.media.upload(file);
+  }
+
+  /** Foto del comprobante de una transferencia (privada). */
+  @Roles('CAJERO')
+  @Post('comprobantes')
+  @UseInterceptors(
+    FileInterceptor('foto', { limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 0 } }),
+  )
+  uploadProof(@UploadedFile() file: UploadedPhoto | undefined): Promise<MediaUploadResponse> {
+    return this.media.upload(file, 'COMPROBANTE');
+  }
+
+  @Roles('CAJERO')
+  @Get('comprobantes/:id')
+  async readProof(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const m = await this.media.readProof(id);
+    res.set({
+      'Content-Type': m.mimeType,
+      // Dato sensible: no se guarda en cachés compartidas ni en el navegador.
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'",
+    });
+    res.end(Buffer.from(m.bytes));
   }
 
   @Public()

@@ -573,6 +573,9 @@ model Payment {
   changeCents   Int?
   /// Tarjeta / transferencia: número de voucher o comprobante.
   reference     String?
+  /// Transferencia: titular de la cuenta que transfirió y foto del comprobante (privada).
+  payerName     String?
+  proofMediaId  String?   @db.Uuid
   createdById   String    @db.Uuid
   createdAt     DateTime  @default(now()) @db.Timestamptz(3)
 
@@ -602,6 +605,8 @@ model Invoice {
   customerName     String
   customerEmail    String?
   customerPhone    String?
+  /// «A nombre de» cuando es consumidor final (no cambia los datos tributarios del cliente).
+  aNombreDe        String?
   issuedAt         DateTime       @default(now()) @db.Timestamptz(3)
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
@@ -669,6 +674,8 @@ model MediaFile {
   mimeType     String
   size         Int
   bytes        Bytes
+  /// FOTO (pública: platos, logo) | COMPROBANTE (privada: solo caja y dueño la ven).
+  kind         String   @default("FOTO")
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])

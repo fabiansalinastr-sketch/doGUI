@@ -139,6 +139,9 @@ export interface PaymentDto {
   receivedCents: number | null;
   changeCents: number | null;
   reference: string | null;
+  /** Transferencia: titular y foto del comprobante (id de la foto privada). */
+  payerName: string | null;
+  proofMediaId: string | null;
 }
 
 export interface BillDto extends BillTotals {
@@ -197,10 +200,13 @@ export interface PaymentInput {
   amountCents: number;
   receivedCents?: number | null;
   reference?: string | null;
+  /** Transferencia: titular de la cuenta y foto del comprobante (subida antes con /media/comprobantes). */
+  payerName?: string | null;
+  proofMediaId?: string | null;
 }
 
 export type CustomerInput =
-  | { idType: 'CONSUMIDOR_FINAL' }
+  | { idType: 'CONSUMIDOR_FINAL'; /** «A nombre de» (opcional). */ name?: string | null }
   | {
       idType: Exclude<CustomerIdType, 'CONSUMIDOR_FINAL'>;
       /** Cédula o RUC (o el teléfono, si idType es TELEFONO). */
@@ -257,6 +263,8 @@ export interface InvoiceDto {
   /** Si se anuló con nota de crédito. */
   creditNote: CreditNoteDto | null;
   customer: {
+    /** «A nombre de» (consumidor final con nombre). */
+    aNombreDe: string | null;
     idType: CustomerIdType;
     idNumber: string;
     name: string;

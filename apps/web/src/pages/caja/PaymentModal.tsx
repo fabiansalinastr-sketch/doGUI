@@ -12,6 +12,7 @@ import {
   validarTelefonoEc,
 } from '@dogui/shared';
 import { useEffect, useState } from 'react';
+import { ProofPhotoButton } from '@/components/ProofPhoto';
 import { ErrorText, Field, Modal, TextInput } from '@/components/ui';
 import { useAction } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
@@ -34,6 +35,9 @@ interface Line {
   amount: string;
   received: string;
   reference: string;
+  /** Transferencia: titular y foto del comprobante. */
+  payerName: string;
+  proofMediaId: string | null;
 }
 
 const money = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');
@@ -73,7 +77,15 @@ export function PaymentModal({
   const [email, setEmail] = useState('');
   const [found, setFound] = useState<CustomerDto | null>(null);
   const [lines, setLines] = useState<Line[]>([
-    { key: uuid(), method: 'EFECTIVO', amount: money(total), received: '', reference: '' },
+    {
+      key: uuid(),
+      method: 'EFECTIVO',
+      amount: money(total),
+      received: '',
+      reference: '',
+      payerName: '',
+      proofMediaId: null,
+    },
   ]);
   const [result, setResult] = useState<PayBillResponse | null>(null);
   const [autoPrint, setAutoPrintState] = useState(getAutoPrint);
@@ -141,6 +153,8 @@ export function PaymentModal({
         amount: rest > 0 ? money(rest) : '',
         received: '',
         reference: '',
+        payerName: '',
+        proofMediaId: null,
       },
     ]);
   }
@@ -149,7 +163,7 @@ export function PaymentModal({
     const body = {
       customer:
         idType === 'CONSUMIDOR_FINAL'
-          ? { idType }
+          ? { idType, name: name.trim() || null }
           : {
               idType,
               idNumber: idNumber.trim(),
@@ -164,6 +178,9 @@ export function PaymentModal({
               amountCents: l.amountCents,
               receivedCents: l.method === 'EFECTIVO' ? (l.receivedCents ?? l.amountCents) : null,
               reference: l.reference.trim() || null,
+              ...(l.method === 'TRANSFERENCIA'
+                ? { payerName: l.payerName.trim() || null, proofMediaId: l.proofMediaId }
+                : {}),
             })),
     };
     const r = await action.run(() =>
@@ -277,6 +294,22 @@ export function PaymentModal({
             Con teléfono se registra al cliente (clientes frecuentes), pero el comprobante sale a
             «Consumidor final».
           </p>
+        )}
+        {idType === 'CONSUMIDOR_FINAL' && (
+          <Field
+            label="A nombre de (opcional)"
+            hint="Sale en el comprobante; no cambia los datos del SRI."
+          >
+            {(id) => (
+              <TextInput
+                id={id}
+                value={name}
+                maxLength={150}
+                placeholder="Ej.: Andrea"
+                onChange={(e) => setName(e.target.value)}
+              />
+            )}
+          </Field>
         )}
         {idType !== 'CONSUMIDOR_FINAL' && (
           <>
@@ -397,6 +430,25 @@ export function PaymentModal({
                     </Field>
                   )}
                 </div>
+                {l.method === 'TRANSFERENCIA' && (
+                  <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+                    <Field label="Titular de la cuenta (opcional)">
+                      {(id) => (
+                        <TextInput
+                          id={id}
+                          value={l.payerName}
+                          maxLength={100}
+                          placeholder="Quién transfirió"
+                          onChange={(e) => update(l.key, { payerName: e.target.value })}
+                        />
+                      )}
+                    </Field>
+                    <ProofPhotoButton
+                      value={l.proofMediaId}
+                      onChange={(proofMediaId) => update(l.key, { proofMediaId })}
+                    />
+                  </div>
+                )}
                 {l.method === 'EFECTIVO' && Number.isFinite(p.amountCents) && p.amountCents > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
                     {quickCash(p.amountCents).map((v) => (

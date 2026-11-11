@@ -32,6 +32,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Max,
   MaxLength,
@@ -130,6 +131,18 @@ class PaymentDto {
   @IsString()
   @MaxLength(60)
   reference?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100, { message: 'El nombre del titular es muy largo.' })
+  payerName?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID('4', { message: 'La foto del comprobante no es válida.' })
+  proofMediaId?: string | null;
 }
 
 class CustomerDtoIn {
@@ -273,7 +286,7 @@ export class CashController {
   ): Promise<PayBillResponse> {
     const customer =
       dto.customer.idType === 'CONSUMIDOR_FINAL'
-        ? { idType: 'CONSUMIDOR_FINAL' as const }
+        ? { idType: 'CONSUMIDOR_FINAL' as const, name: dto.customer.name ?? null }
         : { ...dto.customer, idType: dto.customer.idType, idNumber: dto.customer.idNumber ?? '' };
     return this.billing.pay(id, { payments: dto.payments, customer }, user);
   }

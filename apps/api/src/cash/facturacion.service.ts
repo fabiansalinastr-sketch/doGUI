@@ -13,6 +13,8 @@ export interface DatosComprobante {
   customerName: string;
   customerEmail: string | null;
   customerPhone: string | null;
+  /** «A nombre de» (consumidor final con nombre). */
+  aNombreDe?: string | null;
 }
 
 export interface ComprobanteEmitido {
@@ -52,6 +54,7 @@ export class FacturacionSimuladaService extends FacturacionService {
         customerName: datos.customerName,
         customerEmail: datos.customerEmail,
         customerPhone: datos.customerPhone,
+        aNombreDe: datos.aNombreDe ?? null,
       },
     });
     return { invoiceId: invoice.id, number };

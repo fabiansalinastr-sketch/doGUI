@@ -3,6 +3,7 @@ import { formatCents, formatRate, type InvoiceDto, PAY_METHOD_LABELS } from '@do
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
+import { ProofPhotoLink } from '@/components/ProofPhoto';
 import { errorMessage } from '@/hooks/useApi';
 import { CreditNoteModal } from './CreditNoteModal';
 import { apiFetch } from '@/lib/api';
@@ -134,6 +135,7 @@ export function InvoicePrintPage() {
           {inv.partsCount > 1 ? ` · Parte ${inv.partNumber}/${inv.partsCount}` : ''}
         </p>
         <p>Cliente: {inv.customer.name}</p>
+        {inv.customer.aNombreDe && <p>A nombre de: {inv.customer.aNombreDe}</p>}
         <p>
           {ID_LABEL[inv.customer.idType]}: {inv.customer.idNumber}
         </p>
@@ -194,6 +196,12 @@ export function InvoicePrintPage() {
                 </div>
               )}
             {p.reference && <p className="pl-2">Ref. {p.reference}</p>}
+            {p.payerName && <p className="pl-2">Titular: {p.payerName}</p>}
+            {p.proofMediaId && (
+              <p className="pl-2">
+                <ProofPhotoLink id={p.proofMediaId} />
+              </p>
+            )}
           </div>
         ))}
         {change > 0 && line('Vuelto', change, true)}

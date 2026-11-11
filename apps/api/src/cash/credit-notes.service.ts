@@ -76,7 +76,7 @@ export class CreditNotesService {
       issuedAt: i.issuedAt.toISOString(),
       tableName: i.bill.order.table.name,
       orderNumber: i.bill.order.number,
-      customerName: i.customerName,
+      customerName: i.aNombreDe ? `${i.aNombreDe} (consumidor final)` : i.customerName,
       totalCents: i.bill.totalCents,
       creditNoteNumber: i.creditNote?.number ?? null,
     }));
