@@ -25,6 +25,8 @@ export interface NewItemInput {
   dishId: string;
   quantity: number;
   notes?: string | null;
+  /** Opciones elegidas del plato (ids). */
+  optionIds?: string[];
 }
 
 export interface CreateOrderRequest {
@@ -60,6 +62,9 @@ export interface OrderItemDto {
   unitPriceCents: number;
   quantity: number;
   notes: string | null;
+  /** Opciones elegidas en texto («Patacones · + Huevo»). */
+  options: string | null;
+  optionIds: string[];
   status: ItemStatus;
   createdAt: string;
   preparingAt: string | null;
@@ -150,6 +155,7 @@ export interface KdsTicketPayload {
     dishName: string;
     quantity: number;
     notes: string | null;
+    options: string | null;
     status: ItemStatus;
   }[];
 }

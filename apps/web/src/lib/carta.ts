@@ -55,8 +55,11 @@ export function deviceKey(): string {
 }
 
 export interface CartaLine extends CartaRequestItem {
-  /** Clave local de la línea (mismo plato con otras notas = otra línea). */
+  /** Clave local de la línea (mismo plato con otras notas u opciones = otra línea). */
   key: string;
+  /** Texto de las opciones elegidas y lo que suman por unidad. */
+  options?: string | null;
+  extraCents?: number;
 }
 
 export const loadCartaCart = (token: string) =>
@@ -67,9 +70,18 @@ export const loadGuestName = () => read<string>('dogui.carta.nombre', '');
 export const saveGuestName = (name: string) => write('dogui.carta.nombre', name);
 
 /** Agrega al carrito; si ya está el mismo plato con las mismas notas, suma la cantidad. */
-export function addToCart(lines: CartaLine[], item: CartaRequestItem): CartaLine[] {
+export function addToCart(
+  lines: CartaLine[],
+  item: CartaRequestItem & { options?: string | null; extraCents?: number },
+): CartaLine[] {
   const notes = item.notes?.trim() || null;
-  const same = lines.find((l) => l.dishId === item.dishId && (l.notes ?? null) === notes);
+  const key = (ids?: string[]) => [...(ids ?? [])].sort().join(',');
+  const same = lines.find(
+    (l) =>
+      l.dishId === item.dishId &&
+      (l.notes ?? null) === notes &&
+      key(l.optionIds) === key(item.optionIds),
+  );
   if (same) {
     return lines.map((l) => (l === same ? { ...l, quantity: l.quantity + item.quantity } : l));
   }

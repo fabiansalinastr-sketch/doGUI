@@ -209,9 +209,10 @@ export function CartSheet({
               <CartaPhoto url={d.photoUrl} name={d.name} className="h-16 w-16 rounded-xl" />
               <div className="min-w-0 flex-1">
                 <p className="font-extrabold leading-snug">{d.name}</p>
+                {l.options && <p className="text-sm font-semibold text-brand-200">{l.options}</p>}
                 {l.notes && <p className="truncate text-sm text-[#a9b1c7]">{l.notes}</p>}
                 <p className="text-sm font-bold text-brand-300">
-                  {formatCents(d.priceCents * l.quantity)}
+                  {formatCents((d.priceCents + (l.extraCents ?? 0)) * l.quantity)}
                 </p>
               </div>
               <Stepper
@@ -283,7 +284,9 @@ export function OrdersSheet({
                 <p className="font-bold text-brand-300">{formatCents(r.totalCents)}</p>
               </div>
               <p className="mt-1 text-sm text-[#a9b1c7]">
-                {r.items.map((i) => `${i.quantity} ${i.dishName}`).join(' · ')}
+                {r.items
+                  .map((i) => `${i.quantity} ${i.dishName}${i.options ? ` (${i.options})` : ''}`)
+                  .join(' · ')}
               </p>
               {failed ? (
                 <p className="mt-3 rounded-xl bg-red-500/15 px-3 py-2 font-bold text-red-200">

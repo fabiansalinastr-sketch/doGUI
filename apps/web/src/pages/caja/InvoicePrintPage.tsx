@@ -148,6 +148,7 @@ export function InvoicePrintPage() {
           <div key={i.id} className="flex justify-between gap-2">
             <span>
               {i.quantity} {i.dishName}
+              {i.options && <span className="block pl-3 text-[10px]">{i.options}</span>}
             </span>
             <span className="shrink-0">{formatCents(i.unitPriceCents * i.quantity)}</span>
           </div>

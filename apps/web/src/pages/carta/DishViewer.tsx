@@ -11,7 +11,9 @@ import {
   type CartaRequestItem,
   formatCents,
   MAX_NOTES_LENGTH,
+  resolveOptions,
 } from '@dogui/shared';
+import { OptionGroupsPicker } from '@/components/OptionGroupsPicker';
 import { useEffect, useRef, useState } from 'react';
 import { CartaPhoto } from './CartaPhoto';
 import { Stepper } from './CartaSheets';
@@ -43,7 +45,7 @@ export function DishViewer({
   cartUnits: number;
   onIndex(i: number): void;
   onClose(): void;
-  onAdd(item: CartaRequestItem): void;
+  onAdd(item: CartaRequestItem & { options: string | null; extraCents: number }): void;
   onOpenCart(): void;
 }) {
   const dish = dishes[index]!;
@@ -51,6 +53,8 @@ export function DishViewer({
   const [qty, setQty] = useState(1);
   const [chips, setChips] = useState<string[]>([]);
   const [note, setNote] = useState('');
+  const [optionIds, setOptionIds] = useState<string[]>([]);
+  const [tried, setTried] = useState(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   // Cada plato empieza limpio.
@@ -58,6 +62,8 @@ export function DishViewer({
     setQty(1);
     setChips([]);
     setNote('');
+    setOptionIds([]);
+    setTried(false);
   }, [dish.id]);
 
   const go = (d: number) => {
@@ -78,6 +84,26 @@ export function DishViewer({
   const notes = [...chips, note.trim()].filter(Boolean).join(', ').slice(0, MAX_NOTES_LENGTH);
   const orderable = canOrder && dish.available && maxUnits > 0;
   const hasMore = !!dish.description || orderable;
+  const groups = dish.optionGroups ?? [];
+  const picked = resolveOptions(dish.name, groups, optionIds);
+  const unitCents = dish.priceCents + (picked.ok ? picked.extraCents : 0);
+
+  function add() {
+    if (!picked.ok) {
+      // Falta algo obligatorio: se abre el detalle y se marca lo que falta.
+      setExpanded(true);
+      setTried(true);
+      return;
+    }
+    onAdd({
+      dishId: dish.id,
+      quantity: qty,
+      notes: notes || null,
+      optionIds: picked.selected.map((o) => o.id),
+      options: picked.label,
+      extraCents: picked.extraCents,
+    });
+  }
 
   return (
     <div
@@ -187,6 +213,15 @@ export function DishViewer({
               {dish.description && (
                 <p className="leading-relaxed text-white/85">{dish.description}</p>
               )}
+              {orderable && groups.length > 0 && (
+                <OptionGroupsPicker
+                  groups={groups}
+                  selected={optionIds}
+                  onChange={setOptionIds}
+                  showMissing={tried}
+                  tone="carta"
+                />
+              )}
               {orderable && dish.quickNotes.length > 0 && (
                 <div>
                   <p className="mb-2 text-sm font-bold text-white/80">¿Cómo lo prefieres?</p>
@@ -254,11 +289,11 @@ export function DishViewer({
           {orderable ? (
             <button
               type="button"
-              onClick={() => onAdd({ dishId: dish.id, quantity: qty, notes: notes || null })}
+              onClick={add}
               className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand-600 text-lg font-extrabold text-white shadow-lg shadow-brand-900/50 active:scale-[0.98]"
             >
               + Agregar al pedido
-              {qty > 1 || notes ? ` · ${formatCents(dish.priceCents * qty)}` : ''}
+              {qty > 1 || unitCents !== dish.priceCents ? ` · ${formatCents(unitCents * qty)}` : ''}
             </button>
           ) : (
             <p className="rounded-full bg-black/45 py-4 text-center font-bold text-white/80 backdrop-blur">

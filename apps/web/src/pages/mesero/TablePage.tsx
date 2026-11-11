@@ -182,6 +182,8 @@ export function TablePage() {
         priceCents: i.unitPriceCents,
         quantity: i.quantity,
         notes: i.notes ?? '',
+        optionIds: i.optionIds,
+        options: i.options,
       }));
     saveCart(tableId, addLines(loadCart(tableId), lines));
     navigate(`/mesero/mesa/${tableId}/agregar`);
@@ -420,6 +422,9 @@ export function TablePage() {
                       >
                         {i.dishName}
                       </p>
+                      {i.options && (
+                        <p className="text-sm font-semibold text-brand-300">{i.options}</p>
+                      )}
                       {i.notes && <p className="font-semibold text-amber-300">“{i.notes}”</p>}
                       <p className="text-sm text-slate-400">
                         {i.stations.length > 1 ? <StationsProgress item={i} /> : i.stationName} ·{' '}

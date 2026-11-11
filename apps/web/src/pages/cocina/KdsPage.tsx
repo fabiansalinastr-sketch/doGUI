@@ -376,6 +376,11 @@ function TicketCard({
               >
                 {i.dishName}
               </p>
+              {i.options && i.status !== 'CANCELADO' && (
+                <p className="mt-0.5 text-lg font-extrabold leading-snug text-sky-200">
+                  {i.options}
+                </p>
+              )}
               {i.notes && i.status !== 'CANCELADO' && (
                 <p className="mt-1 inline-block rounded-lg bg-yellow-300 px-2 py-0.5 text-lg font-extrabold text-slate-950">
                   {i.notes}

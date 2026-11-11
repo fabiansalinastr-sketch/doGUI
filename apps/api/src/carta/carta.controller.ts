@@ -65,6 +65,12 @@ class CartaItemDto {
     message: `Las notas admiten hasta ${MAX_NOTES_LENGTH} caracteres.`,
   })
   notes?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsUUID('4', { each: true, message: 'Opción no válida.' })
+  optionIds?: string[];
 }
 
 class CreateCartaRequestDto {

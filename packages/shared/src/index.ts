@@ -15,3 +15,4 @@ export * from './cash';
 export * from './reports';
 export * from './platform';
 export * from './carta';
+export * from './options';

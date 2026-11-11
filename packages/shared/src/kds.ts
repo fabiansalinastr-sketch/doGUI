@@ -23,6 +23,7 @@ export interface KdsItemDto {
   dishName: string;
   quantity: number;
   notes: string | null;
+  options: string | null;
   status: ItemStatus;
   createdAt: string;
   preparingAt: string | null;
@@ -91,6 +92,7 @@ export interface ReadyItemDto {
   dishName: string;
   quantity: number;
   notes: string | null;
+  options: string | null;
   stationName: string;
   readyAt: string;
 }

@@ -13,8 +13,9 @@ import {
   SocketEvents,
   type StationDto,
   type PopularDishesResponse,
+  type DishOptionGroup,
 } from '@dogui/shared';
-import { type Dish } from '@prisma/client';
+import { type Dish, Prisma } from '@prisma/client';
 import { withUniqueName } from '../common/prisma-errors';
 import { DomainEventsService } from '../events/domain-events.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -29,6 +30,16 @@ import {
   type UpdateStationDto,
 } from './menu.dto';
 
+/** Grupos de opciones para guardar: vacío = sin opciones (null); undefined = no se cambian. */
+function optionGroupsJson(
+  groups: DishOptionGroup[] | undefined,
+): Prisma.InputJsonValue | typeof Prisma.DbNull | undefined {
+  if (groups === undefined) return undefined;
+  return groups.length
+    ? (JSON.parse(JSON.stringify(groups)) as Prisma.InputJsonValue)
+    : Prisma.DbNull;
+}
+
 export function toDishDto(d: Dish): DishDto {
   return {
     id: d.id,
@@ -39,6 +50,7 @@ export function toDishDto(d: Dish): DishDto {
     description: d.description,
     ingredients: d.ingredients,
     quickNotes: d.quickNotes,
+    optionGroups: (d.optionGroups as unknown as DishOptionGroup[] | null) ?? [],
     priceCents: d.priceCents,
     ivaRateBp: d.ivaRateBp,
     photoUrl: d.photoUrl,
@@ -217,6 +229,7 @@ export class MenuService {
         description: dto.description ?? '',
         ingredients: dto.ingredients ?? [],
         quickNotes: dto.quickNotes ?? [],
+        optionGroups: optionGroupsJson(dto.optionGroups),
         priceCents: dto.priceCents,
         ivaRateBp: dto.ivaRateBp ?? null,
         photoUrl: dto.photoUrl ?? null,
@@ -243,7 +256,11 @@ export class MenuService {
         : undefined;
     const d = await this.tp.db.dish.update({
       where: { id },
-      data: { ...dto, ...(extraStationIds ? { extraStationIds } : {}) },
+      data: {
+        ...dto,
+        optionGroups: optionGroupsJson(dto.optionGroups),
+        ...(extraStationIds ? { extraStationIds } : {}),
+      },
     });
     if (dto.available !== undefined && dto.available !== current.available) {
       await this.events.record(DomainEventType.PLATO_DISPONIBILIDAD, {

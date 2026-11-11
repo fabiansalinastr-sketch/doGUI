@@ -76,6 +76,7 @@ export function TableRequests({ kinds }: { kinds?: TableRequestDto['kind'][] }) 
               {r.items.map((i, idx) => (
                 <li key={idx} className={i.available ? '' : 'text-red-300 line-through'}>
                   <span className="font-extrabold">{i.quantity}×</span> {i.dishName}
+                  {i.options && <span className="text-brand-200"> · {i.options}</span>}
                   {i.notes && <span className="text-amber-200"> — {i.notes}</span>}
                   {!i.available && <span className="ml-1 no-underline">(agotado)</span>}
                 </li>

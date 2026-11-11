@@ -1,5 +1,14 @@
-import { DISH_IVA_RATES_BP, MAX_PRICE_CENTS, UPLOADED_PHOTO_RE } from '@dogui/shared';
-import { Transform } from 'class-transformer';
+import {
+  DISH_IVA_RATES_BP,
+  type DishOptionGroup,
+  MAX_OPTION_GROUPS,
+  MAX_OPTION_NAME_LENGTH,
+  MAX_OPTIONS_PER_GROUP,
+  MAX_PRICE_CENTS,
+  UPLOADED_PHOTO_RE,
+  validateOptionGroups,
+} from '@dogui/shared';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -16,6 +25,7 @@ import {
   Min,
   ValidateBy,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 
 /**
@@ -37,6 +47,68 @@ function IsPhotoUrl() {
 import { trim } from '../common/dto';
 
 const BOOL_MSG = { message: 'Debe ser verdadero o falso.' };
+
+class DishOptionDto {
+  @IsUUID('4')
+  id: string;
+
+  @Transform(trim)
+  @IsString()
+  @Length(1, MAX_OPTION_NAME_LENGTH, {
+    message: `Cada opción debe tener de 1 a ${MAX_OPTION_NAME_LENGTH} caracteres.`,
+  })
+  name: string;
+
+  @IsInt({ message: 'El precio extra debe estar en centavos (número entero).' })
+  @Min(0, { message: 'El precio extra no puede ser negativo.' })
+  @Max(MAX_PRICE_CENTS)
+  priceCents: number;
+
+  @IsBoolean(BOOL_MSG)
+  available: boolean;
+}
+
+class DishOptionGroupDto {
+  @IsUUID('4')
+  id: string;
+
+  @Transform(trim)
+  @IsString()
+  @Length(1, MAX_OPTION_NAME_LENGTH, {
+    message: `El nombre del grupo debe tener de 1 a ${MAX_OPTION_NAME_LENGTH} caracteres.`,
+  })
+  name: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(MAX_OPTIONS_PER_GROUP)
+  min: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(MAX_OPTIONS_PER_GROUP)
+  max: number;
+
+  @IsArray()
+  @ArrayMaxSize(MAX_OPTIONS_PER_GROUP)
+  @ValidateNested({ each: true })
+  @Type(() => DishOptionDto)
+  options: DishOptionDto[];
+}
+
+/** Grupos de opciones: estructura válida y reglas coherentes (mínimo ≤ máximo ≤ opciones…). */
+function ValidOptionGroups() {
+  return ValidateBy({
+    name: 'validOptionGroups',
+    validator: {
+      validate: (v: unknown) =>
+        Array.isArray(v) && validateOptionGroups(v as DishOptionGroup[]) === null,
+      defaultMessage: (args) =>
+        (Array.isArray(args?.value) && validateOptionGroups(args.value as DishOptionGroup[])) ||
+        'Las opciones del plato no son válidas.',
+    },
+  });
+}
 
 export class CreateStationDto {
   @Transform(trim)
@@ -104,6 +176,14 @@ export class CreateDishDto {
   quickNotes?: string[];
 
   @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_OPTION_GROUPS, { message: `Hasta ${MAX_OPTION_GROUPS} grupos de opciones.` })
+  @ValidateNested({ each: true })
+  @Type(() => DishOptionGroupDto)
+  @ValidOptionGroups()
+  optionGroups?: DishOptionGroupDto[];
+
+  @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsIn([...DISH_IVA_RATES_BP], { message: 'La tarifa de IVA debe ser 0 %, 5 % o 15 %.' })
   ivaRateBp?: number | null;
@@ -164,6 +244,14 @@ export class UpdateDishDto {
   @IsString({ each: true })
   @Length(1, 40, { each: true, message: 'Cada opción debe tener hasta 40 caracteres.' })
   quickNotes?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_OPTION_GROUPS, { message: `Hasta ${MAX_OPTION_GROUPS} grupos de opciones.` })
+  @ValidateNested({ each: true })
+  @Type(() => DishOptionGroupDto)
+  @ValidOptionGroups()
+  optionGroups?: DishOptionGroupDto[];
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null)

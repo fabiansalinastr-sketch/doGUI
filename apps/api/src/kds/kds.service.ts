@@ -87,6 +87,7 @@ export class KdsService {
         dishName: i.dishName,
         quantity: i.quantity,
         notes: i.notes,
+        options: i.optionsLabel,
         status: i.status,
         createdAt: i.createdAt.toISOString(),
         preparingAt: i.preparingAt?.toISOString() ?? null,
@@ -226,6 +227,7 @@ export class KdsService {
         dishName: i.dishName,
         quantity: i.quantity,
         notes: i.notes,
+        options: i.optionsLabel,
         stationName: rows.map((r) => r.station.name).join(' y '),
         readyAt: new Date(
           Math.max(...rows.map((r) => (r.readyAt ?? r.updatedAt).getTime())),

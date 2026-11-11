@@ -6,6 +6,7 @@ import {
   formatCents,
   formatRate,
   parseToCents,
+  validateOptionGroups,
   type StationDto,
 } from '@dogui/shared';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
@@ -22,6 +23,8 @@ import {
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { moveItem } from '@/lib/text';
 import { DishPhoto } from '@/components/DishPhoto';
+import { OptionGroupsEditor } from '@/components/OptionGroupsEditor';
+import { type EditableGroup, fromEditable, toEditable } from '@/lib/optionGroups';
 import { PhotoPicker } from '@/components/PhotoPicker';
 import { apiFetch } from '@/lib/api';
 
@@ -36,6 +39,7 @@ interface DishForm {
   extraStationIds: string[];
   /** "" = la general del restaurante; si no, puntos básicos. */
   iva: string;
+  optionGroups: EditableGroup[];
   photoUrl: string;
   available: boolean;
 }
@@ -50,6 +54,7 @@ const emptyForm = (categoryId: string, stationId: string): DishForm => ({
   stationId,
   extraStationIds: [],
   iva: '',
+  optionGroups: [],
   photoUrl: '',
   available: true,
 });
@@ -64,6 +69,7 @@ const toForm = (d: DishDto): DishForm => ({
   stationId: d.stationId,
   extraStationIds: d.extraStationIds,
   iva: d.ivaRateBp === null ? '' : String(d.ivaRateBp),
+  optionGroups: toEditable(d.optionGroups ?? []),
   photoUrl: d.photoUrl ?? '',
   available: d.available,
 });
@@ -146,7 +152,15 @@ export function AdminMenuPage() {
       setFormError('Escribe el precio, por ejemplo 7,50.');
       return;
     }
+    const optionGroups = fromEditable(form.optionGroups);
+    const optionsProblem =
+      typeof optionGroups === 'string' ? optionGroups : validateOptionGroups(optionGroups);
+    if (optionsProblem) {
+      setFormError(optionsProblem);
+      return;
+    }
     const body = {
+      optionGroups,
       name: form.name,
       description: form.description,
       ingredients: form.ingredients
@@ -539,6 +553,16 @@ export function AdminMenuPage() {
                 )}
               </Field>
             </div>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="font-semibold">Opciones para elegir</legend>
+              <p className="mb-1 text-sm text-slate-400">
+                Guarnición, término, extras con precio… Los obligatorios no dejan pedir sin elegir.
+              </p>
+              <OptionGroupsEditor
+                groups={form.optionGroups}
+                onChange={(optionGroups) => setForm({ ...form, optionGroups })}
+              />
+            </fieldset>
             <PhotoPicker
               value={form.photoUrl}
               name={form.name}

@@ -19,8 +19,11 @@ import {
   SocketEvents,
   splitByStation,
   type TableOverviewDto,
+  type DishOptionGroup,
+  resolveOptions,
+  type SelectedOption,
 } from '@dogui/shared';
-import { type ItemStatus, type Prisma } from '@prisma/client';
+import { type ItemStatus, Prisma } from '@prisma/client';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { DomainEventsService } from '../events/domain-events.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -492,10 +495,19 @@ export class OrdersService {
     }
     return items.map((i) => {
       const d = byId.get(i.dishId)!;
+      // Opciones (guarnición obligatoria, extras): se validan y suman al precio del ítem.
+      const opts = resolveOptions(
+        d.name,
+        d.optionGroups as unknown as DishOptionGroup[] | null,
+        i.optionIds,
+      );
+      if (!opts.ok) throw new BadRequestException(opts.error);
       return {
         ...i,
         dishName: d.name,
-        unitPriceCents: d.priceCents,
+        unitPriceCents: d.priceCents + opts.extraCents,
+        options: opts.selected,
+        optionsLabel: opts.label,
         ivaRateBp: d.ivaRateBp ?? restaurant.ivaRateBp,
         stationId: d.stationId,
         extraStationIds: d.extraStationIds,
@@ -523,6 +535,8 @@ export class OrdersService {
         dishName: l.dishName,
         unitPriceCents: l.unitPriceCents,
         ivaRateBp: l.ivaRateBp,
+        options: l.options.length ? (l.options as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+        optionsLabel: l.optionsLabel,
         quantity: l.quantity,
         notes: l.notes ?? null,
         createdById: actorId,
@@ -577,6 +591,7 @@ export class OrdersService {
           dishName: i.dishName,
           quantity: i.quantity,
           notes: i.notes,
+          options: i.options,
           status: i.status,
         })),
       };
@@ -620,6 +635,10 @@ export class OrdersService {
         unitPriceCents: i.unitPriceCents,
         quantity: i.quantity,
         notes: i.notes,
+        options: i.optionsLabel,
+        optionIds: Array.isArray(i.options)
+          ? (i.options as unknown as SelectedOption[]).map((o) => o.id)
+          : [],
         status: combinedStatus(rows.map((x) => x.status)),
         createdAt: i.createdAt.toISOString(),
         preparingAt: earliest(rows.map((x) => x.preparingAt)),

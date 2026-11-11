@@ -508,3 +508,19 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - Sigue funcionando en paralelo por `https://<IP>` en la red local. Si se cae internet, el
   personal puede usar la IP; los clientes de la carta no (necesitan el dominio).
 - El token del túnel vive solo en `.env` (lo pide `scripts/configurar-tunel.ps1` sin mostrarlo).
+
+## Opciones del plato (guarnición, término, extras)
+
+- **2026-11-10 · Grupos de opciones por plato** (`Dish.optionGroups`, JSON): nombre, mínimo y
+  máximo (mínimo 1 = obligatorio) y opciones con precio extra y «agotada por hoy». Se guardan en
+  el plato (sin tablas nuevas) porque siempre se leen junto con él.
+- **La elección se valida en el servidor** con la misma función que usa la web
+  (`resolveOptions`): opciones existentes y disponibles, sin repetir, dentro del mínimo/máximo.
+  Sin la guarnición obligatoria no se puede pedir, ni desde el mesero ni desde la carta QR.
+- **El precio del ítem ya incluye los extras** (`unitPriceCents = plato + extras`), así caja, IVA,
+  descuentos, divisiones y comprobantes funcionan sin cambios. El ítem guarda una copia de lo
+  elegido (`options`) y el texto para cocina (`optionsLabel`: «Patacones · + Huevo frito»): editar
+  el menú después no cambia pedidos ya hechos.
+- Se muestra en cocina (en grande, antes de las notas), en la mesa del mesero, en las
+  solicitudes de la carta, en la cuenta y en el comprobante. «Repetir ronda» conserva las
+  opciones.

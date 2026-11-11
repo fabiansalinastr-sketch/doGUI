@@ -8,6 +8,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  IsArray,
   IsInt,
   IsOptional,
   IsString,
@@ -43,6 +44,13 @@ export class NewItemDto {
     message: `Las notas admiten hasta ${MAX_NOTES_LENGTH} caracteres.`,
   })
   notes?: string | null;
+
+  /** Opciones elegidas (guarnición, extras…); el servidor las valida contra el plato. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsUUID('4', { each: true, message: 'Opción no válida.' })
+  optionIds?: string[];
 }
 
 class ItemsDto {

@@ -1,7 +1,9 @@
 import { ArrowLeft } from 'lucide-react';
 import {
+  type DishDto,
   formatCents,
   type MenuResponse,
+  resolveOptions,
   type OrderDto,
   QUICK_NOTES,
   splitByStation,
@@ -13,6 +15,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { MenuBrowser } from '@/components/MenuBrowser';
+import { OptionGroupsPicker } from '@/components/OptionGroupsPicker';
 import { ErrorText, Modal, TextInput } from '@/components/ui';
 import { errorMessage, useAction } from '@/hooks/useApi';
 import { useCachedGet } from '@/hooks/useCachedGet';
@@ -78,6 +81,26 @@ export function OrderComposerPage() {
   const order = orderQ.loaded ? (orderQ.data ?? null) : undefined;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingNotes, setEditingNotes] = useState<string | null>(null);
+  const [picking, setPicking] = useState<DishDto | null>(null);
+  const [pickIds, setPickIds] = useState<string[]>([]);
+  const [pickTried, setPickTried] = useState(false);
+  const pickResult = picking ? resolveOptions(picking.name, picking.optionGroups, pickIds) : null;
+
+  function addPicked() {
+    if (!picking || !pickResult) return;
+    if (!pickResult.ok) {
+      setPickTried(true);
+      return;
+    }
+    setCart(
+      addDish(cart, picking, {
+        optionIds: pickResult.selected.map((o) => o.id),
+        label: pickResult.label,
+        extraCents: pickResult.extraCents,
+      }),
+    );
+    setPicking(null);
+  }
 
   const setCart = useCallback(
     (next: Cart) => {
@@ -203,7 +226,14 @@ export function OrderComposerPage() {
               return (
                 <button
                   type="button"
-                  onClick={() => setCart(addDish(cart, d))}
+                  onClick={() => {
+                    // Con opciones (guarnición, extras…), primero se eligen.
+                    if (d.optionGroups?.length) {
+                      setPicking(d);
+                      setPickIds([]);
+                      setPickTried(false);
+                    } else setCart(addDish(cart, d));
+                  }}
                   aria-label={`Agregar ${d.name}`}
                   className={`flex h-14 min-w-14 shrink-0 items-center justify-center rounded-2xl px-3 text-2xl font-extrabold transition active:scale-95 ${
                     q > 0 ? 'bg-brand-700 text-white' : 'bg-slate-800 text-slate-100'
@@ -234,6 +264,32 @@ export function OrderComposerPage() {
       )}
 
       <Modal
+        open={picking !== null}
+        title={picking?.name ?? ''}
+        onClose={() => setPicking(null)}
+        footer={
+          <button type="button" className="btn-primary h-14 flex-1 text-xl" onClick={addPicked}>
+            Agregar
+            {picking && pickResult?.ok
+              ? ` · ${formatCents(picking.priceCents + pickResult.extraCents)}`
+              : ''}
+          </button>
+        }
+      >
+        {picking && (
+          <>
+            <OptionGroupsPicker
+              groups={picking.optionGroups}
+              selected={pickIds}
+              onChange={setPickIds}
+              showMissing={pickTried}
+            />
+            {pickTried && pickResult && !pickResult.ok && <ErrorText>{pickResult.error}</ErrorText>}
+          </>
+        )}
+      </Modal>
+
+      <Modal
         open={sheetOpen}
         title={table ? `Pedido para ${table.name}` : 'Pedido'}
         onClose={() => setSheetOpen(false)}
@@ -262,6 +318,9 @@ export function OrderComposerPage() {
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="text-lg font-bold leading-tight">{l.name}</p>
+                    {l.options && (
+                      <p className="text-sm font-semibold text-brand-300">{l.options}</p>
+                    )}
                     <p className="text-sm text-slate-400">
                       {formatCents(l.priceCents * l.quantity)}
                     </p>

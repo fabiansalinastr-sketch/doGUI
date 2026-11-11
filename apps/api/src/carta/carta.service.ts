@@ -13,6 +13,8 @@ import {
   type CartaRequestDto,
   type CartaRequestItem,
   customerStage,
+  type DishOptionGroup,
+  resolveOptions,
   MAX_CARTA_UNITS,
   MAX_PENDING_CARTA_ORDERS,
   normalizeGuestName,
@@ -24,7 +26,7 @@ import {
   type TableRequestStatus,
   type TakeawayResponse,
 } from '@dogui/shared';
-import { type DiningTable, type Prisma, type TableRequest } from '@prisma/client';
+import { type DiningTable, type Dish, type Prisma, type TableRequest } from '@prisma/client';
 import { type Env } from '../config/env';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { OrdersService, partClientId } from '../orders/orders.service';
@@ -132,6 +134,7 @@ export class CartaService {
               photoUrl: d.photoUrl,
               available: d.available,
               quickNotes: d.quickNotes,
+              optionGroups: groupsOf(d),
             })),
           })),
       };
@@ -230,11 +233,17 @@ export class CartaService {
       const names = [...new Set(out.map((i) => byId.get(i.dishId)!.name))].join(', ');
       throw new ConflictException(`Agotado: ${names}. Quítalo del pedido.`);
     }
-    return raw.map((i) => ({
-      dishId: i.dishId,
-      quantity: i.quantity,
-      notes: i.notes?.trim() || null,
-    }));
+    return raw.map((i) => {
+      const d = byId.get(i.dishId)!;
+      const opts = resolveOptions(d.name, groupsOf(d), i.optionIds);
+      if (!opts.ok) throw new BadRequestException(opts.error);
+      return {
+        dishId: i.dishId,
+        quantity: i.quantity,
+        notes: i.notes?.trim() || null,
+        optionIds: opts.selected.map((o) => o.id),
+      };
+    });
   }
 
   private async customerDtos(rows: TableRequest[]): Promise<CartaRequestDto[]> {
@@ -252,15 +261,17 @@ export class CartaService {
     ]);
     const dishById = new Map(dishes.map((d) => [d.id, d]));
     return rows.map((r) => {
-      const items = itemsOf(r).map((i) => ({
+      const priced = itemsOf(r).map((i) => ({
+        i,
+        ...priceOf(dishById.get(i.dishId), i.optionIds),
+      }));
+      const items = priced.map(({ i, label }) => ({
         dishName: dishById.get(i.dishId)?.name ?? 'Plato',
         quantity: i.quantity,
         notes: i.notes ?? null,
+        options: label,
       }));
-      const totalCents = itemsOf(r).reduce(
-        (s, i) => s + (dishById.get(i.dishId)?.priceCents ?? 0) * i.quantity,
-        0,
-      );
+      const totalCents = priced.reduce((s, { i, unitCents }) => s + unitCents * i.quantity, 0);
       return {
         id: r.id,
         kind: r.kind as TableRequestKind,
@@ -297,13 +308,16 @@ export class CartaService {
     return rows.map((r) => {
       const items = itemsOf(r).map((i) => {
         const d = byId.get(i.dishId);
+        const { label, unitCents, ok } = priceOf(d, i.optionIds);
         return {
           dishId: i.dishId,
           dishName: d?.name ?? 'Plato eliminado',
           quantity: i.quantity,
           notes: i.notes ?? null,
-          unitPriceCents: d?.priceCents ?? 0,
-          available: !!d && d.available && !d.archivedAt,
+          options: label,
+          unitPriceCents: unitCents,
+          // Si el plato o una opción elegida se agotó, el mesero lo ve tachado.
+          available: !!d && d.available && !d.archivedAt && ok,
         };
       });
       return {
@@ -341,6 +355,7 @@ export class CartaService {
       dishId: i.dishId,
       quantity: i.quantity,
       notes: i.notes ?? null,
+      optionIds: i.optionIds ?? [],
     }));
     try {
       const open = await this.tp.db.order.findFirst({
@@ -463,6 +478,22 @@ export class CartaService {
     const url = this.config.get('PUBLIC_URL', { infer: true });
     return url ? url.replace(/\/+$/, '') : null;
   }
+}
+
+function groupsOf(d: Dish): DishOptionGroup[] {
+  return (d.optionGroups as unknown as DishOptionGroup[] | null) ?? [];
+}
+
+/** Precio por unidad con extras y texto de las opciones (para mostrar una solicitud). */
+function priceOf(
+  d: Dish | undefined,
+  optionIds: string[] | undefined,
+): { label: string | null; unitCents: number; ok: boolean } {
+  if (!d) return { label: null, unitCents: 0, ok: false };
+  const r = resolveOptions(d.name, groupsOf(d), optionIds);
+  return r.ok
+    ? { label: r.label, unitCents: d.priceCents + r.extraCents, ok: true }
+    : { label: null, unitCents: d.priceCents, ok: false };
 }
 
 function itemsOf(r: TableRequest): CartaRequestItem[] {

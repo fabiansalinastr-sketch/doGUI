@@ -28,6 +28,7 @@ describe('groupReadyByTable', () => {
     dishName: id,
     quantity: 1,
     notes: null,
+    options: null,
     stationName: 'Cocina',
     readyAt,
   });

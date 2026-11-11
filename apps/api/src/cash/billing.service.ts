@@ -137,6 +137,7 @@ export class BillingService {
     const all = order.items.map((i) => ({
       id: i.id,
       dishName: i.dishName,
+      options: i.optionsLabel,
       quantity: i.quantity,
       unitPriceCents: i.unitPriceCents,
       // Plato en varias estaciones: entregado cuando todas sus partes lo están.
@@ -679,6 +680,7 @@ export class BillingService {
     const items = (b.splitMode === 'IGUALES' ? b.order.items : b.items).map((i) => ({
       id: i.id,
       dishName: i.dishName,
+      options: i.optionsLabel,
       quantity: i.quantity,
       unitPriceCents: i.unitPriceCents,
       status: i.status,
@@ -759,6 +761,7 @@ export class BillingService {
           : b.items.map((i) => ({
               id: i.id,
               dishName: i.dishName,
+              options: i.optionsLabel,
               quantity: i.quantity,
               unitPriceCents: i.unitPriceCents,
               status: i.status,

@@ -290,6 +290,8 @@ model Dish {
   ingredients     String[]  @default([])
   /// Opciones rápidas que el mesero agrega con un toque (ej.: "Término medio", "Sin cebolla").
   quickNotes      String[]  @default([])
+  /// Grupos de opciones (guarnición, término, extras con precio): DishOptionGroup[].
+  optionGroups    Json?
   priceCents      Int
   /// Tarifa de IVA del plato en puntos básicos (0 = 0 %); null = la general del restaurante.
   ivaRateBp       Int?
@@ -402,6 +404,9 @@ model OrderItem {
   /// Copia del nombre y precio al momento de la venta: los reportes no cambian si se edita el menú.
   dishName       String
   unitPriceCents Int
+  /// Opciones elegidas (copia: SelectedOption[]) y su texto para cocina y comprobante.
+  options        Json?
+  optionsLabel   String?
   /// Tarifa de IVA con la que se vendió (copiada del plato); null en pedidos antiguos = la general.
   ivaRateBp      Int?
   quantity       Int

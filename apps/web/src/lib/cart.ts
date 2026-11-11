@@ -13,6 +13,9 @@ export interface CartLine {
   priceCents: number;
   quantity: number;
   notes: string;
+  /** Opciones elegidas (guarnición, extras): ids y texto. El precio ya incluye los extras. */
+  optionIds?: string[];
+  options?: string | null;
 }
 
 export interface Cart {
@@ -31,9 +34,22 @@ const edited = (cart: Cart, lines: CartLine[]): Cart => ({
   roundClientId: null,
 });
 
-/** Agrega un plato: si ya hay una línea del mismo plato SIN notas, suma uno a esa línea. */
-export function addDish(cart: Cart, dish: { id: string; name: string; priceCents: number }): Cart {
-  const idx = cart.lines.findIndex((l) => l.dishId === dish.id && l.notes === '');
+const sameOptions = (a: readonly string[] | undefined, b: readonly string[] | undefined) =>
+  [...(a ?? [])].sort().join(',') === [...(b ?? [])].sort().join(',');
+
+/**
+ * Agrega un plato: si ya hay una línea del mismo plato, con las mismas opciones y SIN notas,
+ * suma uno a esa línea. Con opciones, el precio de la línea incluye los extras.
+ */
+export function addDish(
+  cart: Cart,
+  dish: { id: string; name: string; priceCents: number },
+  options?: { optionIds: string[]; label: string | null; extraCents: number },
+): Cart {
+  const optionIds = options?.optionIds ?? [];
+  const idx = cart.lines.findIndex(
+    (l) => l.dishId === dish.id && l.notes === '' && sameOptions(l.optionIds, optionIds),
+  );
   if (idx >= 0) return setQuantity(cart, cart.lines[idx]!.clientId, cart.lines[idx]!.quantity + 1);
   return edited(cart, [
     ...cart.lines,
@@ -41,9 +57,11 @@ export function addDish(cart: Cart, dish: { id: string; name: string; priceCents
       clientId: uuid(),
       dishId: dish.id,
       name: dish.name,
-      priceCents: dish.priceCents,
+      priceCents: dish.priceCents + (options?.extraCents ?? 0),
       quantity: 1,
       notes: '',
+      optionIds,
+      options: options?.label ?? null,
     },
   ]);
 }
@@ -104,6 +122,7 @@ export function toItems(cart: Cart): NewItemInput[] {
     dishId: l.dishId,
     quantity: l.quantity,
     notes: l.notes.trim() || null,
+    ...(l.optionIds?.length ? { optionIds: l.optionIds } : {}),
   }));
 }
 
@@ -152,11 +171,16 @@ export function addLines(
     priceCents: number;
     quantity: number;
     notes: string;
+    optionIds?: string[];
+    options?: string | null;
   }[],
 ): Cart {
   let lines = [...cart.lines];
   for (const it of items) {
-    const same = lines.findIndex((l) => l.dishId === it.dishId && l.notes === it.notes);
+    const same = lines.findIndex(
+      (l) =>
+        l.dishId === it.dishId && l.notes === it.notes && sameOptions(l.optionIds, it.optionIds),
+    );
     if (same >= 0) {
       lines = lines.map((l, k) => (k === same ? { ...l, quantity: l.quantity + it.quantity } : l));
     } else {

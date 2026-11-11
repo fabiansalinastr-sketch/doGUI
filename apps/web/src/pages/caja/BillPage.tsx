@@ -170,6 +170,7 @@ export function BillPage() {
                   <span className="w-8 text-center text-lg font-extrabold">{i.quantity}×</span>
                   <span className="flex-1">
                     {i.dishName}
+                    {i.options && <span className="block text-sm text-slate-400">{i.options}</span>}
                     {i.notDelivered && (
                       <span className="ml-2 text-sm text-amber-300">en cocina</span>
                     )}

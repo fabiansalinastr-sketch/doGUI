@@ -392,6 +392,14 @@ pnpm docker:usuario:clave -- --correo dueno@restaurante.ec --clave "Nueva-2026"
 - **Para llevar** (pantalla de mesas del mesero): pide un nombre y abre un pedido sin mesa; se
   cobra en caja como cualquier otro.
 
+## Opciones del plato
+
+- **Administrar → Menú → plato → Opciones para elegir:** grupos como «Guarnición» (obligatorio,
+  elige 1), «Término» o «Extras» (con precio). Hay atajos para crearlos y cada opción se puede
+  marcar como agotada.
+- El mesero y la carta QR no dejan agregar el plato sin elegir lo obligatorio; los extras suman al
+  precio. Cocina, caja y el comprobante muestran lo elegido.
+
 ## Modelo de datos
 
 Esquema en [apps/api/prisma/schema.prisma](apps/api/prisma/schema.prisma). Dinero en centavos

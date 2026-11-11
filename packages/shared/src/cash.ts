@@ -125,6 +125,8 @@ export interface CashSessionDto {
 export interface BillItemDto {
   id: string;
   dishName: string;
+  /** Opciones elegidas en texto (guarnición, extras…). */
+  options: string | null;
   quantity: number;
   unitPriceCents: number;
   status: string;

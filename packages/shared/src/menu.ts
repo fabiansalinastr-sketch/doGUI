@@ -1,3 +1,5 @@
+import { type DishOptionGroup } from './options';
+
 /** Contratos del menú, estaciones, mesas y configuración del restaurante. */
 
 export interface StationDto {
@@ -28,6 +30,8 @@ export interface DishDto {
   ingredients: string[];
   /** Opciones rápidas de este plato para el mesero. */
   quickNotes: string[];
+  /** Grupos de opciones (guarnición obligatoria, extras con precio…). */
+  optionGroups: DishOptionGroup[];
   priceCents: number;
   /** Tarifa de IVA propia (puntos básicos) o null = la general del restaurante. */
   ivaRateBp: number | null;

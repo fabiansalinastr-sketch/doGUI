@@ -1,4 +1,5 @@
 import { type ItemStatus } from './enums';
+import { type DishOptionGroup } from './options';
 
 /**
  * Carta QR: el cliente escanea el código de su mesa, mira la carta y puede pedir, llamar al
@@ -85,6 +86,7 @@ export interface CartaDishDto {
   photoUrl: string | null;
   available: boolean;
   quickNotes: string[];
+  optionGroups: DishOptionGroup[];
 }
 
 export interface CartaDto {
@@ -101,6 +103,7 @@ export interface CartaRequestItem {
   dishId: string;
   quantity: number;
   notes?: string | null;
+  optionIds?: string[];
 }
 
 export interface CreateCartaRequest {
@@ -118,7 +121,7 @@ export interface CartaRequestDto {
   /** Solo pedidos. */
   stage: CustomerStage | null;
   createdAt: string;
-  items: { dishName: string; quantity: number; notes: string | null }[];
+  items: { dishName: string; quantity: number; notes: string | null; options: string | null }[];
   totalCents: number;
   rejectReason: string | null;
 }
@@ -138,6 +141,7 @@ export interface TableRequestDto {
     dishName: string;
     quantity: number;
     notes: string | null;
+    options: string | null;
     unitPriceCents: number;
     available: boolean;
   }[];

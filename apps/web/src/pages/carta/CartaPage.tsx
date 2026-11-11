@@ -94,7 +94,7 @@ export function CartaPage() {
   const cartLines = lines.filter((l) => dishById.get(l.dishId)?.available);
   const units = cartLines.reduce((s, l) => s + l.quantity, 0);
   const total = cartLines.reduce(
-    (s, l) => s + (dishById.get(l.dishId)?.priceCents ?? 0) * l.quantity,
+    (s, l) => s + ((dishById.get(l.dishId)?.priceCents ?? 0) + (l.extraCents ?? 0)) * l.quantity,
     0,
   );
 
@@ -122,7 +122,12 @@ export function CartaPage() {
       deviceKey: device,
       kind: 'PEDIDO',
       guestName: guestName.trim() || null,
-      items: cartLines.map(({ dishId, quantity, notes }) => ({ dishId, quantity, notes })),
+      items: cartLines.map(({ dishId, quantity, notes, optionIds }) => ({
+        dishId,
+        quantity,
+        notes,
+        ...(optionIds?.length ? { optionIds } : {}),
+      })),
     });
     setLines([]);
     await loadRequests();
