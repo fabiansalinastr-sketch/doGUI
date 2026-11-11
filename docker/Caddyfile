@@ -38,6 +38,9 @@
 	}
 
 	handle /api/* {
+		# Datos en vivo: que nadie (ni Cloudflare ni el navegador) los guarde, salvo que la API
+		# diga otra cosa (las fotos de platos sí se guardan).
+		header ?Cache-Control "no-store"
 		reverse_proxy api:3000 {
 			header_up X-Forwarded-For {args[0]}
 		}
@@ -51,9 +54,13 @@
 
 	handle {
 		root * /srv
-		# El service worker y el manifiesto nunca se cachean, para que las actualizaciones lleguen.
-		@nocache path /sw.js /registerSW.js /manifest.webmanifest /index.html
-		header @nocache Cache-Control "no-cache"
+		# Archivos con huella en el nombre (cambian de nombre en cada versión): se guardan un año.
+		@assets path /assets/* /fonts/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# Todo lo demás (la página, el service worker, el manifiesto) se revisa siempre, para que
+		# una versión nueva llegue apenas se publique. Sin esto Cloudflare la guardaba 4 horas.
+		@page not path /assets/* /fonts/*
+		header @page Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}
