@@ -204,11 +204,21 @@ export class CartaService {
 
   myRequests(token: string, deviceKey: string): Promise<CartaRequestDto[]> {
     return this.withTable(token, async (table) => {
+      // Cuando caja cobra y cierra la mesa, lo anterior ya no se muestra: «Mis pedidos» vuelve
+      // a empezar para los siguientes clientes (o para la siguiente visita).
+      const lastClosed = await this.tp.db.order.findFirst({
+        where: { tableId: table.id, status: 'CERRADO', closedAt: { not: null } },
+        orderBy: { closedAt: 'desc' },
+        select: { closedAt: true },
+      });
+      const since = new Date(
+        Math.max(Date.now() - CUSTOMER_WINDOW_MS, lastClosed?.closedAt?.getTime() ?? 0),
+      );
       const rows = await this.tp.db.tableRequest.findMany({
         where: {
           tableId: table.id,
           deviceKey,
-          createdAt: { gte: new Date(Date.now() - CUSTOMER_WINDOW_MS) },
+          createdAt: { gt: since },
         },
         orderBy: { createdAt: 'desc' },
         take: 20,
@@ -297,7 +307,7 @@ export class CartaService {
   // ─────────────────────────── Personal ───────────────────────────
 
   async pending(): Promise<TableRequestDto[]> {
-    const rows = await this.tp.db.tableRequest.findMany({
+    const all = await this.tp.db.tableRequest.findMany({
       where: {
         status: 'PENDIENTE',
         createdAt: { gte: new Date(Date.now() - STAFF_WINDOW_MS) },
@@ -305,6 +315,17 @@ export class CartaService {
       orderBy: { createdAt: 'asc' },
       include: { table: { select: { name: true } } },
     });
+    // Un llamado o pedido de una mesa que ya se cobró y cerró después, ya no hace falta atenderlo.
+    const tableIds = [...new Set(all.map((r) => r.tableId))];
+    const closed = tableIds.length
+      ? await this.tp.db.order.groupBy({
+          by: ['tableId'],
+          where: { tableId: { in: tableIds }, status: 'CERRADO', closedAt: { not: null } },
+          _max: { closedAt: true },
+        })
+      : [];
+    const closedAt = new Map(closed.map((c) => [c.tableId, c._max.closedAt?.getTime() ?? 0]));
+    const rows = all.filter((r) => r.createdAt.getTime() > (closedAt.get(r.tableId) ?? 0));
     const dishIds = [...new Set(rows.flatMap((r) => itemsOf(r).map((i) => i.dishId)))];
     const dishes = await this.tp.db.dish.findMany({ where: { id: { in: dishIds } } });
     const byId = new Map(dishes.map((d) => [d.id, d]));

@@ -318,4 +318,20 @@ describe('Carta QR y pedidos para llevar (e2e)', () => {
     await http().get('/api/tables/takeaway').set(bearer(sa.owner)).expect(404);
     await http().post('/api/tables/takeaway').set(bearer(sa.cook)).expect(403);
   });
+
+  it('al cobrar y cerrar la mesa, «Mis pedidos» se vacía y los avisos pendientes desaparecen', async () => {
+    await ask({ kind: 'CUENTA' }).expect(201);
+    expect((await mine()).length).toBeGreaterThan(0);
+    expect((await pending()).some((r) => r.tableName === 'Mesa 1')).toBe(true);
+    // Caja cobró: el pedido de la mesa queda cerrado.
+    await prisma.order.updateMany({
+      where: { tableId: mesa1, status: { not: 'CERRADO' } },
+      data: { status: 'CERRADO', closedAt: new Date() },
+    });
+    expect(await mine()).toEqual([]);
+    expect((await pending()).some((r) => r.tableName === 'Mesa 1')).toBe(false);
+    // Los siguientes clientes empiezan de cero y sus pedidos sí aparecen.
+    await ask({ kind: 'MOZO' }).expect(201);
+    expect((await mine()).map((r) => r.kind)).toEqual(['MOZO']);
+  });
 });

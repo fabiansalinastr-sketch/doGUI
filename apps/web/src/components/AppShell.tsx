@@ -1,5 +1,5 @@
 import { ROLE_HOME, ROLE_LABELS } from '@dogui/shared';
-import { ArrowLeft, ChefHat, LayoutGrid, LogOut, Users } from 'lucide-react';
+import { ArrowLeft, ChefHat, House, LayoutGrid, LogOut, Users } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
@@ -84,6 +84,18 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
               </NavLink>
             ))}
           </nav>
+        )}
+        {/* El dueño salta entre mesero, cocina, caja y administración: un toque lo lleva a su panel. */}
+        {me.user.role === 'DUENO' && pathname !== home && (
+          <NavLink
+            to={home}
+            className="btn-primary px-3 text-base"
+            aria-label="Ir al inicio del dueño"
+            title="Inicio"
+          >
+            <House className="h-5 w-5" aria-hidden />
+            <span className="hidden md:inline">Inicio</span>
+          </NavLink>
         )}
         {!isHome && (
           <button
