@@ -67,6 +67,7 @@ describe('Carta QR y pedidos para llevar (e2e)', () => {
       stationId: st,
       categoryId: cat,
       priceCents: 500,
+      ingredients: ['pollo', 'papa'],
     });
     dish.jugo = await post('/api/dishes', {
       name: 'Jugo',
@@ -101,6 +102,7 @@ describe('Carta QR y pedidos para llevar (e2e)', () => {
     const carta = (await http().get(`/api/carta/${token}`).expect(200)).body as CartaDto;
     expect(carta).toMatchObject({ tableName: 'Mesa 1', mode: 'PEDIR', pricesIncludeIva: true });
     expect(carta.categories[0]!.dishes.map((d) => d.name)).toEqual(['Sopa', 'Jugo']);
+    expect(carta.categories[0]!.dishes[0]!.ingredients).toEqual(['pollo', 'papa']);
     // No expone datos internos (estaciones, ids de restaurante…).
     expect(JSON.stringify(carta)).not.toMatch(/stationId|restaurantId/);
     await http().get('/api/carta/codigo-que-no-existe-123').expect(404);

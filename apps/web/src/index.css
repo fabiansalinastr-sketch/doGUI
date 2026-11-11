@@ -173,3 +173,19 @@
     print-color-adjust: exact;
   }
 }
+
+/* Ficha del plato de la carta: la foto entra con un fundido corto al cambiar de plato. */
+@keyframes dish-in {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+.dish-in {
+  animation: dish-in 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dish-in {
+    animation: fade-in 200ms ease;
+  }
+}

@@ -127,6 +127,7 @@ export class CartaService {
               id: d.id,
               name: d.name,
               description: d.description,
+              ingredients: d.ingredients,
               priceCents: d.priceCents,
               photoUrl: d.photoUrl,
               available: d.available,

@@ -1,6 +1,5 @@
 import { BellRing, ClipboardList, Receipt, Search, ShoppingBag, X } from 'lucide-react';
 import {
-  type CartaDishDto,
   type CartaDto,
   type CartaRequestDto,
   formatCents,
@@ -19,10 +18,11 @@ import {
   saveCartaCart,
   saveGuestName,
 } from '@/lib/carta';
-import { CartSheet, DishSheet, OrdersSheet } from './CartaSheets';
+import { CartSheet, OrdersSheet } from './CartaSheets';
+import { DishViewer, type ViewerDish } from './DishViewer';
 import { CartaPhoto } from './CartaPhoto';
 
-type Sheet = { kind: 'dish'; dish: CartaDishDto } | { kind: 'cart' } | { kind: 'orders' } | null;
+type Sheet = { kind: 'dish'; index: number } | { kind: 'cart' } | { kind: 'orders' } | null;
 
 const isFinal = (r: CartaRequestDto) =>
   r.status === 'RECHAZADA' ||
@@ -159,10 +159,18 @@ export function CartaPage() {
     .map((c) => ({
       ...c,
       dishes: q
-        ? c.dishes.filter((d) => `${d.name} ${d.description}`.toLocaleLowerCase('es').includes(q))
+        ? c.dishes.filter((d) =>
+            `${d.name} ${d.description} ${d.ingredients.join(' ')}`
+              .toLocaleLowerCase('es')
+              .includes(q),
+          )
         : c.dishes,
     }))
     .filter((c) => c.dishes.length > 0);
+  // Todos los platos visibles en orden, para pasar de uno a otro en la ficha.
+  const viewerDishes: ViewerDish[] = categories.flatMap((c) =>
+    c.dishes.map((d) => ({ ...d, categoryName: c.name })),
+  );
   const compact = canOrder && units > 0;
   const inProgress = requests.filter((r) => r.kind === 'PEDIDO' && !isFinal(r)).length;
 
@@ -226,7 +234,12 @@ export function CartaPage() {
                 <li key={d.id}>
                   <button
                     type="button"
-                    onClick={() => setSheet({ kind: 'dish', dish: d })}
+                    onClick={() =>
+                      setSheet({
+                        kind: 'dish',
+                        index: viewerDishes.findIndex((x) => x.id === d.id),
+                      })
+                    }
                     className={`flex w-full gap-4 rounded-3xl bg-[#121a2e] p-3 pl-4 text-left ring-1 ring-inset ring-white/[0.06] transition-transform duration-150 active:scale-[0.98] ${
                       d.available ? '' : 'opacity-60'
                     }`}
@@ -236,6 +249,11 @@ export function CartaPage() {
                       {d.description && (
                         <span className="mt-1 line-clamp-2 text-sm text-[#a9b1c7]">
                           {d.description}
+                        </span>
+                      )}
+                      {d.ingredients.length > 0 && (
+                        <span className="mt-1 line-clamp-2 text-xs font-semibold text-[#7d86a0]">
+                          {d.ingredients.join(' · ')}
                         </span>
                       )}
                       <span className="mt-auto pt-2 text-lg font-extrabold text-brand-300">
@@ -311,16 +329,20 @@ export function CartaPage() {
         </div>
       )}
 
-      {sheet?.kind === 'dish' && (
-        <DishSheet
-          dish={sheet.dish}
+      {sheet?.kind === 'dish' && viewerDishes[sheet.index] && (
+        <DishViewer
+          dishes={viewerDishes}
+          index={sheet.index}
           canOrder={canOrder}
           maxUnits={MAX_CARTA_UNITS - units}
+          cartUnits={units}
+          onIndex={(index) => setSheet({ kind: 'dish', index })}
           onClose={() => setSheet(null)}
+          onOpenCart={() => setSheet({ kind: 'cart' })}
           onAdd={(item) => {
             setLines((ls) => addToCart(ls, item));
             setSheet(null);
-            setToast(`Agregado: ${sheet.dish.name}`);
+            setToast(`Agregado: ${viewerDishes[sheet.index]!.name}`);
           }}
         />
       )}

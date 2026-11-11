@@ -2,13 +2,11 @@ import { Check, Minus, Plus, Trash2, X } from 'lucide-react';
 import {
   type CartaDishDto,
   type CartaRequestDto,
-  type CartaRequestItem,
   CUSTOMER_STAGE_LABELS,
   CUSTOMER_STAGE_STEPS,
   formatCents,
   formatRate,
   MAX_GUEST_NAME_LENGTH,
-  MAX_NOTES_LENGTH,
 } from '@dogui/shared';
 import { type ReactNode, useEffect, useState } from 'react';
 import { type CartaLine } from '@/lib/carta';
@@ -79,7 +77,7 @@ function SheetFrame({
   );
 }
 
-function Stepper({
+export function Stepper({
   value,
   onChange,
   min,
@@ -118,116 +116,6 @@ function Stepper({
         <Plus className="h-5 w-5" aria-hidden />
       </button>
     </div>
-  );
-}
-
-// ─────────────────────────── Ficha del plato ───────────────────────────
-
-export function DishSheet({
-  dish,
-  canOrder,
-  maxUnits,
-  onClose,
-  onAdd,
-}: {
-  dish: CartaDishDto;
-  canOrder: boolean;
-  maxUnits: number;
-  onClose(): void;
-  onAdd(item: CartaRequestItem): void;
-}) {
-  const [qty, setQty] = useState(1);
-  const [chips, setChips] = useState<string[]>([]);
-  const [note, setNote] = useState('');
-  const notes = [...chips, note.trim()].filter(Boolean).join(', ').slice(0, MAX_NOTES_LENGTH);
-  const orderable = canOrder && dish.available && maxUnits > 0;
-
-  return (
-    <SheetFrame
-      title={dish.name}
-      onClose={onClose}
-      bare
-      footer={
-        orderable ? (
-          <div className="flex items-center gap-4">
-            <Stepper value={qty} onChange={setQty} min={1} max={Math.min(20, maxUnits)} />
-            <button
-              type="button"
-              onClick={() => onAdd({ dishId: dish.id, quantity: qty, notes: notes || null })}
-              className="flex h-14 flex-1 items-center justify-between rounded-2xl bg-brand-600 px-5 text-lg font-extrabold text-white active:scale-[0.98]"
-            >
-              <span>Agregar</span>
-              <span>{formatCents(dish.priceCents * qty)}</span>
-            </button>
-          </div>
-        ) : !dish.available ? (
-          <p className="text-center font-bold text-[#a9b1c7]">Este plato está agotado por hoy.</p>
-        ) : canOrder ? (
-          <p className="text-center font-bold text-[#a9b1c7]">
-            Tu pedido ya está lleno. Envíalo o pide ayuda al mesero.
-          </p>
-        ) : (
-          <p className="text-center font-bold text-[#a9b1c7]">Pídeselo a tu mesero.</p>
-        )
-      }
-    >
-      <div className="relative">
-        <CartaPhoto
-          url={dish.photoUrl}
-          name={dish.name}
-          className="aspect-[4/3] w-full"
-          muted={!dish.available}
-        />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#111829] to-transparent" />
-      </div>
-      <div className="-mt-8 flex flex-col gap-4 px-5 pb-6">
-        <div className="relative">
-          <h2 className="text-[26px] font-extrabold leading-tight">{dish.name}</h2>
-          <p className="mt-1 text-xl font-extrabold text-brand-300">
-            {formatCents(dish.priceCents)}
-          </p>
-        </div>
-        {dish.description && <p className="leading-relaxed text-[#c6cbe0]">{dish.description}</p>}
-        {orderable && dish.quickNotes.length > 0 && (
-          <div>
-            <p className="mb-2 font-bold">¿Cómo lo prefieres?</p>
-            <div className="flex flex-wrap gap-2">
-              {dish.quickNotes.map((n) => {
-                const on = chips.includes(n);
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setChips((c) => (on ? c.filter((x) => x !== n) : [...c, n]))}
-                    className={`flex h-10 items-center gap-1.5 rounded-full px-4 text-[15px] font-bold ring-1 ring-inset transition-colors duration-150 ${
-                      on
-                        ? 'bg-brand-600 text-white ring-brand-500'
-                        : 'bg-white/[0.04] text-[#c6cbe0] ring-white/10'
-                    }`}
-                  >
-                    {on && <Check className="h-4 w-4" aria-hidden />}
-                    {n}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {orderable && (
-          <label className="block">
-            <span className="mb-2 block font-bold">Indicaciones (opcional)</span>
-            <input
-              value={note}
-              maxLength={MAX_NOTES_LENGTH}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Ej.: sin cebolla"
-              className="h-12 w-full rounded-2xl bg-white/[0.06] px-4 text-base ring-1 ring-inset ring-white/10 placeholder:text-[#7d86a0] focus:outline-none focus:ring-2 focus:ring-brand-500"
-            />
-          </label>
-        )}
-      </div>
-    </SheetFrame>
   );
 }
 

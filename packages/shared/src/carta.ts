@@ -79,6 +79,8 @@ export interface CartaDishDto {
   id: string;
   name: string;
   description: string;
+  /** Ingredientes del plato (se muestran en letra pequeña). */
+  ingredients: string[];
   priceCents: number;
   photoUrl: string | null;
   available: boolean;
