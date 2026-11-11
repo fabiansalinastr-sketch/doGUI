@@ -80,6 +80,10 @@ export interface RestaurantSettingsDto {
   consumidorFinalLimitCents: number;
   /** Carta QR de las mesas: APAGADA | VER | PEDIR. */
   qrMode: 'APAGADA' | 'VER' | 'PEDIR';
+  /** Carta QR: estilo, color de la marca (#rrggbb) y logo. */
+  cartaStyle: string;
+  cartaColor: string | null;
+  logoUrl: string | null;
   taxRegime: TaxRegime;
   keepsAccounting: boolean;
   specialTaxpayer: string | null;

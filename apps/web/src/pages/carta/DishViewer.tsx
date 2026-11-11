@@ -110,7 +110,7 @@ export function DishViewer({
       role="dialog"
       aria-modal="true"
       aria-label={dish.name}
-      className="modal-backdrop fixed inset-0 z-40 overflow-hidden bg-[#0b1020] text-white"
+      className="modal-backdrop fixed inset-0 z-40 overflow-hidden bg-black text-white"
       onTouchStart={(e) => {
         const t = e.touches[0]!;
         touch.current = { x: t.clientX, y: t.clientY };
@@ -135,7 +135,7 @@ export function DishViewer({
         muted={!dish.available}
       />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/60 to-transparent" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-[#0b1020] via-[#0b1020]/80 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-black via-black/75 to-transparent" />
 
       {/* Barra superior */}
       <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]">
@@ -159,7 +159,7 @@ export function DishViewer({
         >
           <ShoppingBag className="h-6 w-6" aria-hidden />
           {cartUnits > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1 text-xs font-extrabold text-[#0b1020]">
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-carta-accent px-1 text-xs font-extrabold text-carta-on-accent">
               {cartUnits}
             </span>
           )}
@@ -199,7 +199,7 @@ export function DishViewer({
           <span className="self-start rounded-full bg-black/50 px-4 py-1.5 text-xl font-extrabold tabular-nums ring-1 ring-white/15 backdrop-blur-md">
             {dish.available ? formatCents(dish.priceCents) : 'Agotado'}
           </span>
-          <h2 className="text-[30px] font-extrabold leading-tight [text-shadow:0_2px_12px_rgba(0,0,0,0.5)]">
+          <h2 className="carta-heading text-[30px] font-extrabold leading-tight [text-shadow:0_2px_12px_rgba(0,0,0,0.5)]">
             {dish.name}
           </h2>
           {dish.ingredients.length > 0 && (
@@ -238,7 +238,7 @@ export function DishViewer({
                           }
                           className={`flex h-10 items-center gap-1.5 rounded-full px-4 text-[15px] font-bold ring-1 ring-inset transition-colors duration-150 ${
                             on
-                              ? 'bg-brand-600 text-white ring-brand-500'
+                              ? 'bg-carta-accent text-white ring-carta-accent'
                               : 'bg-black/35 text-white/85 ring-white/15 backdrop-blur'
                           }`}
                         >
@@ -258,7 +258,7 @@ export function DishViewer({
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="Indicaciones (opcional): ej. sin cebolla"
                     aria-label="Indicaciones para la cocina"
-                    className="h-12 w-full rounded-2xl bg-black/40 px-4 text-base ring-1 ring-inset ring-white/15 backdrop-blur placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="h-12 w-full rounded-2xl bg-black/40 px-4 text-base ring-1 ring-inset ring-white/15 backdrop-blur placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-carta-accent"
                   />
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-white/80">Cantidad</span>
@@ -290,7 +290,7 @@ export function DishViewer({
             <button
               type="button"
               onClick={add}
-              className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand-600 text-lg font-extrabold text-white shadow-lg shadow-brand-900/50 active:scale-[0.98]"
+              className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-carta-accent text-lg font-extrabold text-carta-on-accent shadow-lg shadow-black/40 active:scale-[0.98]"
             >
               + Agregar al pedido
               {qty > 1 || unitCents !== dish.priceCents ? ` · ${formatCents(unitCents * qty)}` : ''}

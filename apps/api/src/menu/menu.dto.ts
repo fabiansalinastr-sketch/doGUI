@@ -32,7 +32,7 @@ import {
  * Foto del plato: subida a doGui (/api/media/<id>) o un enlace https. Solo https porque la app
  * se sirve por https y el navegador bloquea imágenes http (contenido mixto).
  */
-function IsPhotoUrl() {
+export function IsPhotoUrl() {
   return ValidateBy({
     name: 'isPhotoUrl',
     validator: {

@@ -1,5 +1,5 @@
 import { ArrowLeft, Printer, RefreshCw, TriangleAlert } from 'lucide-react';
-import { type RestaurantSettingsDto, type TableQrListDto } from '@dogui/shared';
+import { cartaStyleVars, type RestaurantSettingsDto, type TableQrListDto } from '@dogui/shared';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -65,6 +65,12 @@ export function QrPostersPage() {
   }
 
   const name = settings.data?.name ?? '';
+  const logo = settings.data?.logoUrl ?? null;
+  // Mismo estilo, color y logo que la carta del cliente.
+  const styleVars = cartaStyleVars(
+    settings.data?.cartaStyle,
+    settings.data?.cartaColor,
+  ) as React.CSSProperties;
   return (
     <div className="min-h-screen bg-slate-200 print:bg-white">
       <div className="no-print mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6 text-slate-900">
@@ -116,21 +122,30 @@ export function QrPostersPage() {
         {qr.data?.tables.map((t) => (
           <article
             key={t.tableId}
-            className="qr-card relative flex flex-col items-center rounded-3xl bg-[#0b1020] p-6 text-center text-[#f4f1ea] shadow-xl print:rounded-none print:shadow-none"
+            style={styleVars}
+            className="qr-card relative flex flex-col items-center rounded-3xl bg-carta-bg p-6 text-center text-carta-text shadow-xl print:rounded-none print:shadow-none"
           >
             <button
               type="button"
-              className="no-print absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/10"
+              className="no-print absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-carta-line/10"
               onClick={() => void regenerate(t.tableId, t.tableName)}
               aria-label={`Cambiar el QR de ${t.tableName}`}
               title="Cambiar el QR"
             >
               <RefreshCw className="h-5 w-5" aria-hidden />
             </button>
-            <p className="text-sm font-extrabold uppercase tracking-[0.2em] text-[#f19a5b]">
+            {logo && (
+              <img
+                src={logo}
+                alt=""
+                className="mb-2 h-14 w-14 rounded-2xl object-cover"
+                referrerPolicy="no-referrer"
+              />
+            )}
+            <p className="text-sm font-extrabold uppercase tracking-[0.2em] text-carta-accent-text">
               {t.tableName}
             </p>
-            <p className="mt-1 text-2xl font-extrabold leading-tight">{name}</p>
+            <p className="carta-heading mt-1 text-2xl font-extrabold leading-tight">{name}</p>
             <div className="mt-4 rounded-2xl bg-white p-3">
               {images[t.tableId] ? (
                 <img
@@ -143,7 +158,7 @@ export function QrPostersPage() {
               )}
             </div>
             <p className="mt-4 text-xl font-extrabold">Escanea y mira la carta</p>
-            <p className="mt-1 text-sm text-[#a9b1c7]">
+            <p className="mt-1 text-sm text-carta-muted">
               Pide desde tu celular, llama al mesero o pide la cuenta.
             </p>
           </article>

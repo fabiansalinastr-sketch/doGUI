@@ -6,6 +6,21 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Carta QR del cliente: colores del estilo elegido por el restaurante (variables CSS).
+        carta: {
+          bg: 'rgb(var(--carta-bg) / <alpha-value>)',
+          sheet: 'rgb(var(--carta-sheet) / <alpha-value>)',
+          card: 'rgb(var(--carta-card) / <alpha-value>)',
+          photo: 'rgb(var(--carta-photo) / <alpha-value>)',
+          text: 'rgb(var(--carta-text) / <alpha-value>)',
+          soft: 'rgb(var(--carta-soft) / <alpha-value>)',
+          muted: 'rgb(var(--carta-muted) / <alpha-value>)',
+          faint: 'rgb(var(--carta-faint) / <alpha-value>)',
+          line: 'rgb(var(--carta-line) / <alpha-value>)',
+          accent: 'rgb(var(--carta-accent) / <alpha-value>)',
+          'on-accent': 'rgb(var(--carta-on-accent) / <alpha-value>)',
+          'accent-text': 'rgb(var(--carta-accent-text) / <alpha-value>)',
+        },
         // Naranja del logo. 600 = cuerpo del logo; 700 = fondo de botones (blanco 4,9:1);
         // 500/400 = texto y acentos sobre fondo oscuro.
         brand: {

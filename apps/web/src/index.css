@@ -189,3 +189,9 @@
     animation: fade-in 200ms ease;
   }
 }
+
+/* Títulos de la carta según el estilo (Elegante: mayúsculas espaciadas). */
+.carta-heading {
+  text-transform: var(--carta-heading-transform, none);
+  letter-spacing: var(--carta-heading-spacing, 0);
+}

@@ -541,3 +541,22 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **Administrar más ordenado en celular:** la columna de categorías va al costado solo en
   pantallas anchas; en filas de platos y usuarios el nombre nunca se aplasta (las acciones bajan
   a otra línea) y, con el celular horizontal, las pestañas no quedan fijas.
+
+## Caja: «a nombre de» y comprobante de transferencia
+
+- **2026-11-11 · «A nombre de» para consumidor final** (`Invoice.aNombreDe`): sale en el
+  comprobante y en la lista, pero el cliente para el SRI sigue siendo «CONSUMIDOR FINAL».
+- **Titular y foto del comprobante en transferencias** (`Payment.payerName`, `proofMediaId`). La
+  foto se toma con la cámara del celular, se achica en el dispositivo (lado mayor 1600 px, JPEG)
+  y se guarda como foto **privada** (`MediaFile.kind = COMPROBANTE`): no sale por la ruta pública
+  de fotos, solo caja y dueño del mismo restaurante la ven, y se sirve con `no-store`.
+
+## Estilos de la carta QR
+
+- **2026-11-11 · 4 estilos** (Noche, Claro, Rústico, Elegante) + color de la marca + logo
+  (`Restaurant.cartaStyle`, `cartaColor`, `logoUrl`). La carta usa variables CSS (`--carta-*`,
+  colores Tailwind `carta-*`); con un color propio, el texto encima se elige claro u oscuro según
+  su luminancia para que siempre se lea. La ficha del plato a pantalla completa queda oscura en
+  todos los estilos (va sobre la foto) con el color del estilo.
+- Ajustes muestra los 4 estilos y una vista previa en un celular con los platos reales. Los
+  carteles QR usan el mismo estilo, color y logo.

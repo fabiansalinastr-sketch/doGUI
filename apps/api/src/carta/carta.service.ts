@@ -118,6 +118,9 @@ export class CartaService {
         restaurantName: r.name,
         tableName: table.name,
         mode,
+        style: r.cartaStyle,
+        color: r.cartaColor,
+        logoUrl: r.logoUrl,
         pricesIncludeIva: r.pricesIncludeIva,
         serviceRateBp: r.serviceEnabled ? r.serviceRateBp : 0,
         categories: categories

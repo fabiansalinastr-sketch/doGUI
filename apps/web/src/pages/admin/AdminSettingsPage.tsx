@@ -9,6 +9,7 @@ import {
   TaxRegime,
 } from '@dogui/shared';
 import { type FormEvent, useEffect, useState } from 'react';
+import { CartaStylePicker } from '@/components/CartaStylePicker';
 import { ErrorText, Field, Select, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
@@ -40,6 +41,9 @@ interface Form {
   specialTaxpayer: string;
   mainAddress: string;
   qrMode: QrMode;
+  cartaStyle: string;
+  cartaColor: string;
+  logoUrl: string;
 }
 
 const toForm = (s: RestaurantSettingsDto): Form => ({
@@ -60,6 +64,9 @@ const toForm = (s: RestaurantSettingsDto): Form => ({
   specialTaxpayer: s.specialTaxpayer ?? '',
   mainAddress: s.mainAddress ?? '',
   qrMode: s.qrMode,
+  cartaStyle: s.cartaStyle,
+  cartaColor: s.cartaColor ?? '',
+  logoUrl: s.logoUrl ?? '',
 });
 
 export function AdminSettingsPage() {
@@ -104,6 +111,9 @@ export function AdminSettingsPage() {
           specialTaxpayer: form.specialTaxpayer.trim() || null,
           mainAddress: form.mainAddress.trim() || null,
           qrMode: form.qrMode,
+          cartaStyle: form.cartaStyle,
+          cartaColor: form.cartaColor || null,
+          logoUrl: form.logoUrl.trim() || null,
         },
       }),
     );
@@ -282,6 +292,31 @@ export function AdminSettingsPage() {
             )}
           </Field>
         </div>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
+        <div>
+          <h2 className="text-xl font-bold">Estilo de la carta QR</h2>
+          <p className="text-sm text-slate-400">
+            Cómo ven la carta tus clientes al escanear el QR de la mesa. Se aplica al guardar, sin
+            reimprimir los carteles.
+          </p>
+        </div>
+        <CartaStylePicker
+          restaurantName={form.name}
+          style={form.cartaStyle}
+          color={form.cartaColor}
+          logoUrl={form.logoUrl}
+          onChange={(patch) => {
+            setSaved(false);
+            setForm({
+              ...form,
+              ...(patch.style !== undefined ? { cartaStyle: patch.style } : {}),
+              ...(patch.color !== undefined ? { cartaColor: patch.color } : {}),
+              ...(patch.logoUrl !== undefined ? { logoUrl: patch.logoUrl } : {}),
+            });
+          }}
+        />
       </section>
 
       <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">

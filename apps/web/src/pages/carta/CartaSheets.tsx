@@ -42,7 +42,7 @@ function SheetFrame({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="modal-panel relative flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] bg-[#111829] text-[#f4f1ea] ring-1 ring-white/10"
+        className="modal-panel relative flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] bg-carta-sheet text-carta-text ring-1 ring-carta-line/10"
       >
         {bare ? (
           <button
@@ -54,13 +54,13 @@ function SheetFrame({
             <X className="h-6 w-6" aria-hidden />
           </button>
         ) : (
-          <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
+          <div className="flex items-center justify-between gap-3 border-b border-carta-line/[0.06] px-5 py-4">
             <h2 className="text-xl font-extrabold">{title}</h2>
             <button
               type="button"
               onClick={onClose}
               aria-label="Cerrar"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.06]"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-carta-line/[0.06]"
             >
               <X className="h-6 w-6" aria-hidden />
             </button>
@@ -68,7 +68,7 @@ function SheetFrame({
         )}
         <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
         {footer && (
-          <div className="border-t border-white/[0.06] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+          <div className="border-t border-carta-line/[0.06] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
             {footer}
           </div>
         )}
@@ -89,7 +89,7 @@ export function Stepper({
   max: number;
 }) {
   const btn =
-    'flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.08] disabled:opacity-40 active:scale-95';
+    'flex h-11 w-11 items-center justify-center rounded-full bg-carta-line/[0.08] disabled:opacity-40 active:scale-95';
   return (
     <div className="flex items-center gap-3">
       <button
@@ -175,11 +175,11 @@ export function CartSheet({
             </p>
           )}
           <div className="flex items-baseline justify-between">
-            <span className="text-[#a9b1c7]">Total</span>
+            <span className="text-carta-muted">Total</span>
             <span className="text-2xl font-extrabold">{formatCents(total)}</span>
           </div>
           {extras.length > 0 && (
-            <p className="-mt-2 text-right text-sm text-[#7d86a0]">
+            <p className="-mt-2 text-right text-sm text-carta-faint">
               Al cobrar se suma {extras.join(' y ')}.
             </p>
           )}
@@ -187,19 +187,19 @@ export function CartSheet({
             type="button"
             disabled={sending || lines.length === 0}
             onClick={() => void send()}
-            className="flex h-14 items-center justify-center rounded-2xl bg-brand-600 text-lg font-extrabold text-white active:scale-[0.98] disabled:opacity-60"
+            className="flex h-14 items-center justify-center rounded-2xl bg-carta-accent text-lg font-extrabold text-carta-on-accent active:scale-[0.98] disabled:opacity-60"
           >
             {sending ? 'Enviando…' : 'Enviar pedido'}
           </button>
-          <p className="text-center text-sm text-[#7d86a0]">
+          <p className="text-center text-sm text-carta-faint">
             El mesero lo confirma y pasa a la cocina.
           </p>
         </div>
       }
     >
-      <ul className="flex flex-col divide-y divide-white/[0.06] px-5">
+      <ul className="flex flex-col divide-y divide-carta-line/[0.06] px-5">
         {lines.length === 0 && (
-          <li className="py-10 text-center text-[#a9b1c7]">Tu pedido está vacío.</li>
+          <li className="py-10 text-center text-carta-muted">Tu pedido está vacío.</li>
         )}
         {lines.map((l) => {
           const d = dishById.get(l.dishId);
@@ -209,9 +209,11 @@ export function CartSheet({
               <CartaPhoto url={d.photoUrl} name={d.name} className="h-16 w-16 rounded-xl" />
               <div className="min-w-0 flex-1">
                 <p className="font-extrabold leading-snug">{d.name}</p>
-                {l.options && <p className="text-sm font-semibold text-brand-200">{l.options}</p>}
-                {l.notes && <p className="truncate text-sm text-[#a9b1c7]">{l.notes}</p>}
-                <p className="text-sm font-bold text-brand-300">
+                {l.options && (
+                  <p className="text-sm font-semibold text-carta-accent-text">{l.options}</p>
+                )}
+                {l.notes && <p className="truncate text-sm text-carta-muted">{l.notes}</p>}
+                <p className="text-sm font-bold text-carta-accent-text">
                   {formatCents((d.priceCents + (l.extraCents ?? 0)) * l.quantity)}
                 </p>
               </div>
@@ -240,7 +242,7 @@ export function CartSheet({
             onChange={(e) => setName(e.target.value)}
             placeholder="Ej.: Andrea"
             autoComplete="given-name"
-            className="h-12 w-full rounded-2xl bg-white/[0.06] px-4 text-base ring-1 ring-inset ring-white/10 placeholder:text-[#7d86a0] focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="h-12 w-full rounded-2xl bg-carta-line/[0.06] px-4 text-base ring-1 ring-inset ring-carta-line/10 placeholder:text-carta-faint focus:outline-none focus:ring-2 focus:ring-carta-accent"
           />
         </label>
       )}
@@ -268,7 +270,7 @@ export function OrdersSheet({
     <SheetFrame title="Mis pedidos" onClose={onClose}>
       <ul className="flex flex-col gap-4 p-5">
         {orders.length === 0 && (
-          <li className="py-10 text-center text-[#a9b1c7]">Todavía no enviaste pedidos.</li>
+          <li className="py-10 text-center text-carta-muted">Todavía no enviaste pedidos.</li>
         )}
         {orders.map((r) => {
           const stage = r.stage ?? 'RECIBIDO';
@@ -277,13 +279,13 @@ export function OrdersSheet({
           return (
             <li
               key={r.id}
-              className="rounded-3xl bg-white/[0.04] p-4 ring-1 ring-inset ring-white/[0.06]"
+              className="rounded-3xl bg-carta-line/[0.04] p-4 ring-1 ring-inset ring-carta-line/[0.06]"
             >
               <div className="flex items-baseline justify-between gap-3">
                 <p className="font-extrabold">Pedido de las {timeOf(r.createdAt)}</p>
-                <p className="font-bold text-brand-300">{formatCents(r.totalCents)}</p>
+                <p className="font-bold text-carta-accent-text">{formatCents(r.totalCents)}</p>
               </div>
-              <p className="mt-1 text-sm text-[#a9b1c7]">
+              <p className="mt-1 text-sm text-carta-muted">
                 {r.items
                   .map((i) => `${i.quantity} ${i.dishName}${i.options ? ` (${i.options})` : ''}`)
                   .join(' · ')}
@@ -303,20 +305,24 @@ export function OrdersSheet({
                         <div className="flex flex-col items-center">
                           <span
                             className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                              done ? 'bg-emerald-500 text-[#06210f]' : 'bg-white/[0.08]'
+                              done ? 'bg-emerald-500 text-[#06210f]' : 'bg-carta-line/[0.08]'
                             } ${current ? 'ring-4 ring-emerald-500/25' : ''}`}
                           >
                             {done && <Check className="h-4 w-4" strokeWidth={3} aria-hidden />}
                           </span>
                           {i < CUSTOMER_STAGE_STEPS.length - 1 && (
                             <span
-                              className={`w-0.5 flex-1 ${i < step ? 'bg-emerald-500' : 'bg-white/[0.08]'}`}
+                              className={`w-0.5 flex-1 ${i < step ? 'bg-emerald-500' : 'bg-carta-line/[0.08]'}`}
                             />
                           )}
                         </div>
                         <span
                           className={`pb-4 ${
-                            current ? 'font-extrabold' : done ? 'text-[#c6cbe0]' : 'text-[#5d6683]'
+                            current
+                              ? 'font-extrabold'
+                              : done
+                                ? 'text-carta-soft'
+                                : 'text-carta-faint/70'
                           }`}
                         >
                           {CUSTOMER_STAGE_LABELS[s]}

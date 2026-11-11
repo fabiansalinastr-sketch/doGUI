@@ -14,6 +14,8 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  CartaStyle,
+  HEX_COLOR_RE,
   QrMode,
   type RestaurantSettingsDto,
   SocketEvents,
@@ -29,6 +31,7 @@ import {
   IsOptional,
   IsString,
   Length,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -38,7 +41,7 @@ import { Roles } from '../auth/decorators';
 import { ReorderDto, trim } from '../common/dto';
 import { withUniqueName } from '../common/prisma-errors';
 import { IsRucEc, IsTelefonoEc } from '../common/validators';
-import { CreateTableDto, UpdateTableDto } from '../menu/menu.dto';
+import { CreateTableDto, IsPhotoUrl, UpdateTableDto } from '../menu/menu.dto';
 import { RealtimeService } from '../realtime/realtime.service';
 import { requireRestaurantId } from '../tenancy/tenant-context';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
@@ -118,6 +121,21 @@ export class UpdateSettingsDto {
   qrMode?: QrMode;
 
   @IsOptional()
+  @IsIn(Object.values(CartaStyle), { message: 'Estilo de la carta no válido.' })
+  cartaStyle?: CartaStyle;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Matches(HEX_COLOR_RE, { message: 'El color debe ser como #d4692b.' })
+  cartaColor?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsPhotoUrl()
+  @MaxLength(500)
+  logoUrl?: string | null;
+
+  @IsOptional()
   @IsIn(Object.values(TaxRegime), { message: 'Régimen tributario no válido.' })
   taxRegime?: TaxRegime;
 
@@ -161,6 +179,9 @@ function toSettings(r: Restaurant): RestaurantSettingsDto {
     autoLockMinutes: r.autoLockMinutes,
     consumidorFinalLimitCents: r.consumidorFinalLimitCents,
     qrMode: r.qrMode as RestaurantSettingsDto['qrMode'],
+    cartaStyle: r.cartaStyle,
+    cartaColor: r.cartaColor,
+    logoUrl: r.logoUrl,
     taxRegime: r.taxRegime as TaxRegime,
     keepsAccounting: r.keepsAccounting,
     specialTaxpayer: r.specialTaxpayer,

@@ -93,6 +93,10 @@ export interface CartaDto {
   restaurantName: string;
   tableName: string;
   mode: QrMode;
+  /** Estilo visual elegido por el restaurante, su color y su logo. */
+  style: string;
+  color: string | null;
+  logoUrl: string | null;
   /** Si es false, al precio se le suma el IVA al cobrar. */
   pricesIncludeIva: boolean;
   serviceRateBp: number;

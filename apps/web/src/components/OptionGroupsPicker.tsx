@@ -52,7 +52,7 @@ export function OptionGroupsPicker({
                     ? 'bg-red-500 text-white'
                     : g.min > 0
                       ? carta
-                        ? 'bg-brand-600/25 text-brand-200'
+                        ? 'bg-carta-accent/25 text-carta-accent-text'
                         : 'bg-brand-700/40 text-brand-200'
                       : carta
                         ? 'bg-white/10 text-white/70'
@@ -76,7 +76,9 @@ export function OptionGroupsPicker({
                     onClick={() => toggle(g, o.id)}
                     className={`flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2 text-left ring-1 ring-inset transition-colors duration-150 disabled:opacity-45 ${
                       on
-                        ? 'bg-brand-600/25 ring-brand-500'
+                        ? carta
+                          ? 'bg-carta-accent/25 ring-carta-accent'
+                          : 'bg-brand-600/25 ring-brand-500'
                         : carta
                           ? 'bg-black/35 ring-white/15 backdrop-blur'
                           : 'bg-slate-800 ring-slate-700'
@@ -85,7 +87,7 @@ export function OptionGroupsPicker({
                     <span
                       className={`flex h-6 w-6 shrink-0 items-center justify-center ${
                         g.max === 1 ? 'rounded-full' : 'rounded-md'
-                      } ${on ? 'bg-brand-500 text-[#0b1020]' : 'ring-2 ring-inset ring-white/30'}`}
+                      } ${on ? (carta ? 'bg-carta-accent text-carta-on-accent' : 'bg-brand-500 text-slate-950') : 'ring-2 ring-inset ring-white/30'}`}
                     >
                       {on && <Check className="h-4 w-4" strokeWidth={3} aria-hidden />}
                     </span>
@@ -96,7 +98,9 @@ export function OptionGroupsPicker({
                       )}
                     </span>
                     {o.priceCents > 0 && (
-                      <span className="shrink-0 font-bold text-brand-300">
+                      <span
+                        className={`shrink-0 font-bold ${carta ? 'text-carta-accent-text' : 'text-brand-300'}`}
+                      >
                         + {formatCents(o.priceCents)}
                       </span>
                     )}

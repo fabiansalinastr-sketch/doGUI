@@ -407,6 +407,13 @@ pnpm docker:usuario:clave -- --correo dueno@restaurante.ec --clave "Nueva-2026"
 - **Eliminar** usuarios y platos (ícono de papelera): lo que nunca se usó se borra por completo;
   lo que tiene historial queda oculto en «Eliminados» y se puede recuperar.
 
+## Estilo de la carta y caja
+
+- **Ajustes → Estilo de la carta QR:** Noche, Claro, Rústico o Elegante, el color de tu marca y
+  tu logo, con vista previa. Los carteles QR usan el mismo estilo.
+- **Caja:** «A nombre de» para consumidor final; en transferencias, titular y **foto del
+  comprobante** (privada: solo caja y dueño la ven, desde el comprobante).
+
 ## Modelo de datos
 
 Esquema en [apps/api/prisma/schema.prisma](apps/api/prisma/schema.prisma). Dinero en centavos
