@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CartaPage } from './pages/carta/CartaPage';
+import { AdminCustomersPage } from './pages/admin/AdminCustomersPage';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminMenuPage } from './pages/admin/AdminMenuPage';
 import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
@@ -91,6 +92,7 @@ export function App() {
             <Route path="estaciones" element={<AdminStationsPage />} />
             <Route path="mesas" element={<AdminTablesPage />} />
             <Route path="usuarios" element={<AdminUsersPage />} />
+            <Route path="clientes" element={<AdminCustomersPage />} />
             <Route path="ajustes" element={<AdminSettingsPage />} />
           </Route>
           <Route

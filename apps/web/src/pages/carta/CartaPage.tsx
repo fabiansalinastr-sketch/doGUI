@@ -8,7 +8,7 @@ import {
 } from '@dogui/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { cartaStyleVars } from '@dogui/shared';
+import { cartaStyleKey, cartaStyleVars } from '@dogui/shared';
 import {
   addToCart,
   type CartaLine,
@@ -206,7 +206,7 @@ export function CartaPage() {
             <button
               type="button"
               onClick={() => setSheet({ kind: 'orders' })}
-              className="relative flex h-12 shrink-0 items-center gap-2 rounded-full bg-carta-line/[0.06] px-4 font-bold ring-1 ring-inset ring-carta-line/10 active:scale-[0.97]"
+              className="carta-pill relative flex h-12 shrink-0 items-center gap-2 rounded-full bg-carta-line/[0.06] px-4 font-bold ring-1 ring-inset ring-carta-line/10 active:scale-[0.97]"
             >
               <ClipboardList className="h-5 w-5 text-carta-accent-text" aria-hidden />
               Mis pedidos
@@ -229,7 +229,7 @@ export function CartaPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar un plato"
-            className="h-12 w-full rounded-2xl bg-carta-line/[0.06] pl-12 pr-4 text-base text-carta-text ring-1 ring-inset ring-carta-line/10 placeholder:text-carta-faint focus:outline-none focus:ring-2 focus:ring-carta-accent"
+            className="carta-search h-12 w-full rounded-2xl bg-carta-line/[0.06] pl-12 pr-4 text-base text-carta-text ring-1 ring-inset ring-carta-line/10 placeholder:text-carta-faint focus:outline-none focus:ring-2 focus:ring-carta-accent"
           />
         </label>
       </header>
@@ -256,12 +256,14 @@ export function CartaPage() {
                         index: viewerDishes.findIndex((x) => x.id === d.id),
                       })
                     }
-                    className={`flex w-full gap-4 rounded-3xl bg-carta-card p-3 pl-4 text-left ring-1 ring-inset ring-carta-line/[0.06] transition-transform duration-150 active:scale-[0.98] ${
+                    className={`carta-card flex w-full gap-4 rounded-3xl bg-carta-card p-3 pl-4 text-left ring-1 ring-inset ring-carta-line/[0.06] transition-transform duration-150 active:scale-[0.98] ${
                       d.available ? '' : 'opacity-60'
                     }`}
                   >
                     <div className="flex min-w-0 flex-1 flex-col py-1">
-                      <span className="text-[17px] font-extrabold leading-snug">{d.name}</span>
+                      <span className="carta-dish-name text-[17px] font-extrabold leading-snug">
+                        {d.name}
+                      </span>
                       {d.description && (
                         <span className="mt-1 line-clamp-2 text-sm text-carta-muted">
                           {d.description}
@@ -294,7 +296,7 @@ export function CartaPage() {
       </main>
 
       {/* Barra inferior: llamar al mozo, pedir la cuenta y el pedido en curso. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-carta-bg via-carta-bg/95 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
+      <div className="carta-bar fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-carta-bg via-carta-bg/95 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
         <div className="mx-auto flex max-w-xl gap-2">
           {/* Con un pedido armado, los avisos quedan como íconos para dar lugar al pedido. */}
           {(
@@ -309,8 +311,8 @@ export function CartaPage() {
               disabled={busy !== null}
               onClick={() => void call(kind)}
               aria-label={compact ? aria : undefined}
-              className={`flex h-14 items-center justify-center gap-2 rounded-2xl bg-carta-line/[0.08] font-bold ring-1 ring-inset ring-carta-line/10 backdrop-blur active:scale-[0.97] disabled:opacity-60 ${
-                compact ? 'w-14 shrink-0' : 'flex-1'
+              className={`carta-fab flex h-14 items-center justify-center gap-2 rounded-2xl bg-carta-line/[0.08] font-bold ring-1 ring-inset ring-carta-line/10 backdrop-blur active:scale-[0.97] disabled:opacity-60 ${
+                compact ? 'w-14 shrink-0' : 'carta-fab-full flex-1'
               }`}
             >
               <Icon className="h-5 w-5 text-carta-accent-text" aria-hidden />
@@ -321,7 +323,7 @@ export function CartaPage() {
             <button
               type="button"
               onClick={() => setSheet({ kind: 'cart' })}
-              className="flex h-14 flex-1 items-center justify-between gap-2 rounded-2xl bg-carta-accent px-4 font-extrabold text-carta-on-accent shadow-lg shadow-black/25 active:scale-[0.97]"
+              className="carta-cta flex h-14 flex-1 items-center justify-between gap-2 rounded-2xl bg-carta-accent px-4 font-extrabold text-carta-on-accent shadow-lg shadow-black/25 active:scale-[0.97]"
             >
               <span className="flex items-center gap-2">
                 <ShoppingBag className="h-5 w-5" aria-hidden />
@@ -385,7 +387,8 @@ export function CartaPage() {
 function Shell({ carta, children }: { carta?: CartaDto | null; children: React.ReactNode }) {
   return (
     <div
-      className="min-h-screen bg-carta-bg text-carta-text"
+      data-carta-style={cartaStyleKey(carta?.style)}
+      className="carta-page min-h-screen bg-carta-bg text-carta-text"
       style={cartaStyleVars(carta?.style, carta?.color) as React.CSSProperties}
     >
       {children}
@@ -427,7 +430,7 @@ function CategoryTabs({ categories }: { categories: { id: string; name: string }
     <nav
       ref={bar}
       aria-label="Categorías"
-      className="sticky top-0 z-20 flex gap-1 overflow-x-auto bg-carta-bg/90 px-3 py-2 backdrop-blur-md [scrollbar-width:none]"
+      className="carta-tabs sticky top-0 z-20 flex gap-1 overflow-x-auto bg-carta-bg/90 px-3 py-2 backdrop-blur-md [scrollbar-width:none]"
     >
       {categories.map((c) => (
         <button
@@ -437,8 +440,10 @@ function CategoryTabs({ categories }: { categories: { id: string; name: string }
           onClick={() =>
             document.getElementById(`cat-${c.id}`)?.scrollIntoView({ behavior: 'smooth' })
           }
-          className={`h-10 shrink-0 rounded-full px-4 text-[15px] font-bold transition-colors duration-150 ${
-            current === c.id ? 'bg-carta-accent text-carta-on-accent' : 'text-carta-muted'
+          className={`carta-tab h-10 shrink-0 rounded-full px-4 text-[15px] font-bold transition-colors duration-150 ${
+            current === c.id
+              ? 'carta-tab-on bg-carta-accent text-carta-on-accent'
+              : 'text-carta-muted'
           }`}
         >
           {c.name}

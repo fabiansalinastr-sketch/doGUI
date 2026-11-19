@@ -2,6 +2,7 @@ import { Check, UtensilsCrossed } from 'lucide-react';
 import {
   CARTA_STYLES,
   type CartaStyle,
+  cartaStyleKey,
   cartaStyleVars,
   formatCents,
   HEX_COLOR_RE,
@@ -12,7 +13,7 @@ import { PhotoPicker } from '@/components/PhotoPicker';
 import { useApiGet } from '@/hooks/useApi';
 
 /**
- * Ajustes → Estilo de la carta: los 4 estilos, el color de la marca, el logo y una vista previa
+ * Ajustes → Estilo de la carta: los 7 estilos, el color de la marca, el logo y una vista previa
  * en un celular de muestra con los platos del restaurante.
  */
 export function CartaStylePicker({
@@ -114,7 +115,8 @@ export function CartaStylePicker({
         <div className="w-[260px] rounded-[2.2rem] bg-slate-950 p-2.5 shadow-2xl ring-1 ring-slate-700">
           <div
             style={cartaStyleVars(style, brand) as CSSProperties}
-            className="h-[480px] overflow-hidden rounded-[1.7rem] bg-carta-bg px-3.5 py-4 text-carta-text"
+            data-carta-style={cartaStyleKey(style)}
+            className="carta-page h-[480px] overflow-hidden rounded-[1.7rem] bg-carta-bg px-3.5 py-4 text-carta-text"
           >
             <div className="flex items-center gap-2.5">
               {logoUrl && (
@@ -145,7 +147,7 @@ export function CartaStylePicker({
               {(menu.data?.categories.flatMap((c) => c.dishes).slice(0, 4) ?? []).map((d) => (
                 <div
                   key={d.id}
-                  className="flex gap-2.5 rounded-2xl bg-carta-card p-2 pl-2.5 ring-1 ring-inset ring-carta-line/[0.06]"
+                  className="carta-card flex gap-2.5 rounded-2xl bg-carta-card p-2 pl-2.5 ring-1 ring-inset ring-carta-line/[0.06]"
                 >
                   <div className="min-w-0 flex-1 py-0.5">
                     <p className="carta-heading truncate text-[13px] font-extrabold">{d.name}</p>
@@ -158,7 +160,7 @@ export function CartaStylePicker({
                       {formatCents(d.priceCents)}
                     </p>
                   </div>
-                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-carta-photo">
+                  <div className="carta-photo relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-carta-photo">
                     {d.photoUrl ? (
                       <img
                         src={d.photoUrl}

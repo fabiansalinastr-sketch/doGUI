@@ -8,6 +8,7 @@ const TABS = [
   { to: '/admin/estaciones', label: 'Estaciones' },
   { to: '/admin/mesas', label: 'Mesas' },
   { to: '/admin/usuarios', label: 'Usuarios' },
+  { to: '/admin/clientes', label: 'Clientes' },
   { to: '/admin/ajustes', label: 'Ajustes' },
 ];
 

@@ -560,3 +560,17 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   todos los estilos (va sobre la foto) con el color del estilo.
 - Ajustes muestra los 4 estilos y una vista previa en un celular con los platos reales. Los
   carteles QR usan el mismo estilo, color y logo.
+
+## Actualizaciones de la app y privacidad de clientes
+
+- **2026-11-11 · La app busca versiones nuevas sola** (`apps/web/src/lib/pwaUpdate.ts`). Antes
+  solo lo hacía al abrirse, y una tablet de cocina abierta todo el día seguía con la versión vieja.
+  Ahora busca cada 5 minutos y al pasar a segundo plano, pero solo cuando no estorba (app en
+  segundo plano, o pantalla sin tocar 90 s y nadie escribiendo). La versión nueva se aplica sola
+  (`autoUpdate`); el pedido en armado y los envíos sin conexión quedan guardados.
+- **Borrar los datos de un cliente** también quita, de sus transferencias, el titular y la foto del
+  comprobante, y la exportación los incluye. El comprobante tributario conserva nombre y documento.
+- **Fotos de comprobante sin pago** (se tomó otra, o no se cobró) se borran pasado un día, al
+  subir la siguiente.
+- **`AUTH_PIN_PEPPER` de ejemplo en producción**: solo avisa, no bloquea el arranque, porque
+  cambiarlo invalida todos los PIN. El secreto JWT de ejemplo sí bloquea.

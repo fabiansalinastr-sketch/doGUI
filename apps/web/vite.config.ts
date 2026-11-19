@@ -18,7 +18,10 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
+      // La versión nueva se instala y aplica sola; src/lib/pwaUpdate.ts la busca cada pocos
+      // minutos aunque la app no se cierre, en momentos en que no estorba.
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'doGui — Restaurante',

@@ -473,11 +473,14 @@ export class CartaService {
       where: { kind: 'MESA', active: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
-    for (const t of tables) {
-      if (!t.qrToken) {
-        t.qrToken = newToken();
-        await this.tp.db.diningTable.update({ where: { id: t.id }, data: { qrToken: t.qrToken } });
-      }
+    const missing = tables.filter((t) => !t.qrToken);
+    for (const t of missing) t.qrToken = newToken();
+    if (missing.length) {
+      await this.tp.db.$transaction(
+        missing.map((t) =>
+          this.tp.db.diningTable.update({ where: { id: t.id }, data: { qrToken: t.qrToken } }),
+        ),
+      );
     }
     const base = this.publicUrl();
     return {

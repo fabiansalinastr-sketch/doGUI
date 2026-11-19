@@ -17,7 +17,7 @@ export function CartaPhoto({
   const loaded = state?.url === url && state.ok;
   const failed = state?.url === url && !state.ok;
   return (
-    <div className={`relative shrink-0 overflow-hidden bg-carta-photo ${className}`}>
+    <div className={`carta-photo relative shrink-0 overflow-hidden bg-carta-photo ${className}`}>
       {(!url || failed || !loaded) && (
         <UtensilsCrossed
           className="absolute inset-0 m-auto h-1/4 w-1/4 text-carta-faint/50"

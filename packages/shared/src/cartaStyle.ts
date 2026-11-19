@@ -8,6 +8,9 @@ export const CartaStyle = {
   CLARO: 'CLARO',
   RUSTICO: 'RUSTICO',
   ELEGANTE: 'ELEGANTE',
+  DORADO: 'DORADO',
+  MARMOL: 'MARMOL',
+  COBRE: 'COBRE',
 } as const;
 export type CartaStyle = (typeof CartaStyle)[keyof typeof CartaStyle];
 
@@ -30,6 +33,8 @@ export interface CartaStyleInfo {
   onAccent: string;
   /** Títulos en mayúsculas espaciadas (Elegante) o normales. */
   headingCase: 'normal' | 'upper';
+  /** Estilo claro: el texto con el color principal no se aclara. */
+  light?: boolean;
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ');
@@ -66,6 +71,7 @@ export const CARTA_STYLES: Record<CartaStyle, CartaStyleInfo> = {
     accent: '#c2410c',
     onAccent: rgb('#ffffff'),
     headingCase: 'normal',
+    light: true,
   },
   RUSTICO: {
     label: 'Rústico',
@@ -99,7 +105,63 @@ export const CARTA_STYLES: Record<CartaStyle, CartaStyleInfo> = {
     onAccent: rgb('#141414'),
     headingCase: 'upper',
   },
+  // Los tres estilos «premium» además cambian la forma (tarjetas, fotos, botones): ver los
+  // selectores [data-carta-style] en apps/web/src/index.css.
+  DORADO: {
+    label: 'Dorado',
+    description: 'Gris carbón y oro, tarjetas con filo y fotos redondas. Restaurantes de autor.',
+    bg: rgb('#2a2824'),
+    sheet: rgb('#33302b'),
+    card: rgb('#2a2824'),
+    photo: rgb('#1c2230'),
+    text: rgb('#ecd5a0'),
+    soft: rgb('#dcc48e'),
+    muted: rgb('#bba574'),
+    faint: rgb('#94835c'),
+    line: rgb('#d4af6a'),
+    accent: '#d4af6a',
+    onAccent: rgb('#1c1a17'),
+    headingCase: 'upper',
+  },
+  MARMOL: {
+    label: 'Mármol',
+    description: 'Mármol crema y cobre, tarjetas suaves. Café de especialidad, parrillas finas.',
+    bg: rgb('#f1e7d6'),
+    sheet: rgb('#fbf6ec'),
+    card: rgb('#fbf6ec'),
+    photo: rgb('#e8dcc6'),
+    text: rgb('#2b1d14'),
+    soft: rgb('#4a3829'),
+    muted: rgb('#6f553f'),
+    faint: rgb('#8f7660'),
+    line: rgb('#8a5a36'),
+    accent: '#9a5a2e',
+    onAccent: rgb('#fff7ee'),
+    headingCase: 'normal',
+    light: true,
+  },
+  COBRE: {
+    label: 'Cobre',
+    description: 'Negro profundo y cobre, tarjetas de cristal. Parrilladas, bares, cenas.',
+    bg: rgb('#0e0e10'),
+    sheet: rgb('#1a1715'),
+    card: rgb('#1b1816'),
+    photo: rgb('#1a2236'),
+    text: rgb('#f3e6d3'),
+    soft: rgb('#e2cdb0'),
+    muted: rgb('#bfa585'),
+    faint: rgb('#8f7a62'),
+    line: rgb('#d49a5a'),
+    accent: '#b8622c',
+    onAccent: rgb('#fff4e6'),
+    headingCase: 'normal',
+  },
 };
+
+/** Nombre del estilo a poner en data-carta-style (cualquier valor raro cae en NOCHE). */
+export function cartaStyleKey(style: string | null | undefined): CartaStyle {
+  return style && style in CARTA_STYLES ? (style as CartaStyle) : 'NOCHE';
+}
 
 export const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -126,7 +188,7 @@ export function cartaStyleVars(
     accent === s.accent ? s.onAccent : luminance(accent) > 0.45 ? rgb('#141414') : rgb('#ffffff');
   // Texto con el color principal sobre el fondo: en estilos claros, el color tal cual; en oscuros
   // se aclara un poco mezclándolo con el texto para que no se pierda.
-  const light = s === CARTA_STYLES.CLARO;
+  const light = s.light === true;
   return {
     '--carta-bg': s.bg,
     '--carta-sheet': s.sheet,

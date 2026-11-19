@@ -17,3 +17,4 @@ export * from './platform';
 export * from './carta';
 export * from './options';
 export * from './cartaStyle';
+export * from './privacy';

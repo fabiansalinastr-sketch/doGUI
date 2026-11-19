@@ -328,7 +328,9 @@ export class MenuService {
   }
 
   async restoreDish(id: string): Promise<DishDto> {
-    await this.findDish(id);
+    const current = await this.findDish(id);
+    // Un plato eliminado primero se recupera desde «Eliminados» (vuelve como archivado).
+    if (current.deletedAt) throw new NotFoundException('No se encontró el plato.');
     const d = await this.tp.db.dish.update({ where: { id }, data: { archivedAt: null } });
     this.changed();
     return toDishDto(d);

@@ -20,6 +20,8 @@ import {
   type InvoiceListItemDto,
   PayMethod,
   type CustomerDto,
+  type CustomerExportDto,
+  type CustomerPrivacyItemDto,
   type InvoiceDto,
   type PayBillResponse,
 } from '@dogui/shared';
@@ -46,6 +48,7 @@ import { trim } from '../common/dto';
 import { BillingService } from './billing.service';
 import { CashSessionsService } from './cash-sessions.service';
 import { CreditNotesService } from './credit-notes.service';
+import { type AnonymizeCustomerResult, CustomerPrivacyService } from './customer-privacy.service';
 import { FacturacionService, FacturacionSimuladaService } from './facturacion.service';
 
 const MAX_CENTS = 100_000_00;
@@ -209,6 +212,7 @@ export class CashController {
     private readonly cash: CashSessionsService,
     private readonly billing: BillingService,
     private readonly creditNotes: CreditNotesService,
+    private readonly privacy: CustomerPrivacyService,
   ) {}
 
   /** Caja abierta (204 si está cerrada). */
@@ -301,6 +305,28 @@ export class CashController {
     return c ?? undefined;
   }
 
+  /** Lista/busca clientes para atender solicitudes de privacidad. Solo el dueño. */
+  @Roles('DUENO')
+  @Get('customers')
+  customers(@Query('q') q?: string): Promise<CustomerPrivacyItemDto[]> {
+    return this.privacy.search(typeof q === 'string' ? q.slice(0, 60) : undefined);
+  }
+
+  /** Exporta los datos de un cliente (derecho de acceso y portabilidad). Solo el dueño. */
+  @Roles('DUENO')
+  @Get('customers/:id/export')
+  exportCustomer(@Param('id', UUID) id: string): Promise<CustomerExportDto> {
+    return this.privacy.export(id);
+  }
+
+  /** Borra los datos personales de un cliente (derecho de supresión). Solo el dueño. */
+  @Roles('DUENO')
+  @Post('customers/:id/anonymize')
+  @HttpCode(200)
+  anonymizeCustomer(@Param('id', UUID) id: string): Promise<AnonymizeCustomerResult> {
+    return this.privacy.anonymize(id);
+  }
+
   @Get('invoices')
   invoices(@Query('q') q?: string): Promise<InvoiceListItemDto[]> {
     return this.creditNotes.list(typeof q === 'string' ? q.slice(0, 60) : undefined);
@@ -329,6 +355,7 @@ export class CashController {
     CashSessionsService,
     BillingService,
     CreditNotesService,
+    CustomerPrivacyService,
     { provide: FacturacionService, useClass: FacturacionSimuladaService },
   ],
 })

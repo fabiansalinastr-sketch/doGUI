@@ -69,10 +69,35 @@ export class MediaService {
       },
       select: { id: true },
     });
+    if (kind === 'COMPROBANTE') await this.purgeOrphanProofs();
     return {
       id: m.id,
       url: kind === 'FOTO' ? `/api/media/${m.id}` : `/api/media/comprobantes/${m.id}`,
     };
+  }
+
+  /**
+   * Fotos de comprobante que nunca llegaron a un pago (se tomó otra, o no se cobró): son datos
+   * personales sin uso, así que se borran pasado un día. Se hace al subir otra, sin tareas aparte.
+   */
+  private async purgeOrphanProofs(): Promise<void> {
+    const old = await this.tp.db.mediaFile.findMany({
+      where: { kind: 'COMPROBANTE', createdAt: { lt: new Date(Date.now() - 86_400_000) } },
+      select: { id: true },
+      take: 200,
+    });
+    if (old.length === 0) return;
+    const used = await this.tp.db.payment.findMany({
+      where: { proofMediaId: { in: old.map((m) => m.id) } },
+      select: { proofMediaId: true },
+    });
+    const keep = new Set(used.map((p) => p.proofMediaId));
+    const orphans = old.map((m) => m.id).filter((id) => !keep.has(id));
+    if (orphans.length) {
+      await this.tp.db.mediaFile.deleteMany({
+        where: { id: { in: orphans }, kind: 'COMPROBANTE' },
+      });
+    }
   }
 
   /** Comprobante de transferencia: solo con sesión de caja o dueño, del mismo restaurante. */
