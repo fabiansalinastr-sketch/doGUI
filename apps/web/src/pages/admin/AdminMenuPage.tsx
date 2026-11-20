@@ -531,18 +531,46 @@ export function AdminMenuPage() {
                 />
               )}
             </Field>
-            <Field
-              label="Opciones rápidas para el mesero"
-              hint="Sepáralas con comas. Ej.: Término medio, Bien cocido, Sin cebolla"
+            {/* Opcional y plegado: con las opciones del plato (guarnición, término, extras) casi no
+                hace falta. Se abre solo si el plato ya tiene notas rápidas. */}
+            <details
+              key={editing === 'nuevo' ? 'nuevo' : (editing?.id ?? '')}
+              // Abierta al empezar solo si ya hay notas; después la abre o cierra quien edita.
+              ref={(el) => {
+                if (el && !el.dataset.init) {
+                  el.open = form.quickNotes.trim() !== '';
+                  el.dataset.init = '1';
+                }
+              }}
+              className="group rounded-xl bg-slate-800/40 px-3 py-2 ring-1 ring-slate-700"
             >
-              {(id) => (
-                <TextInput
-                  id={id}
-                  value={form.quickNotes}
-                  onChange={(e) => setForm({ ...form, quickNotes: e.target.value })}
-                />
-              )}
-            </Field>
+              <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-2 font-semibold">
+                <span>
+                  Notas rápidas para el mesero{' '}
+                  <span className="font-normal text-slate-400">(opcional)</span>
+                </span>
+                <span
+                  aria-hidden
+                  className="text-slate-400 transition-transform group-open:rotate-180"
+                >
+                  ▾
+                </span>
+              </summary>
+              <div className="pb-2 pt-1">
+                <Field
+                  label="Notas rápidas"
+                  hint="Botones para el mesero al anotar. Sepáralas con comas. Ej.: Sin cebolla, Para compartir"
+                >
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      value={form.quickNotes}
+                      onChange={(e) => setForm({ ...form, quickNotes: e.target.value })}
+                    />
+                  )}
+                </Field>
+              </div>
+            </details>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Precio (USD)" hint="Ej.: 7,50">
                 {(id) => (
