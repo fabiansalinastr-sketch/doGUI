@@ -574,3 +574,17 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   subir la siguiente.
 - **`AUTH_PIN_PEPPER` de ejemplo en producción**: solo avisa, no bloquea el arranque, porque
   cambiarlo invalida todos los PIN. El secreto JWT de ejemplo sí bloquea.
+
+## Servidor en la nube (Hetzner)
+
+- **2026-11-20 · doGui pasa de la PC a un servidor** Hetzner Cloud CAX11 (Arm, 2 vCPU, 4 GB,
+  Falkenstein, Alemania; ≈ USD 7,59/mes). Mismo Docker Compose en `/opt/dogui`, con el mismo `.env`
+  (las claves de los PIN no cambian). El dominio y los QR no cambian: el túnel de Cloudflare ahora
+  corre en el servidor y en la PC quedó desactivado (`COMPOSE_PROFILES=` vacío) para que nunca
+  sirvan los dos a la vez.
+- Seguridad del servidor: SSH solo con llave, cortafuegos (solo el puerto 22), fail2ban,
+  actualizaciones automáticas; los puertos web solo escuchan en 127.0.0.1 (Docker se salta el
+  cortafuegos, por eso `HTTP_PORT=127.0.0.1:80`).
+- Respaldo diario de la base a las 03:00 (Ecuador) en `/opt/dogui-respaldos`, 14 días.
+- Publicar una versión nueva: `bash scripts/publicar-servidor.sh` (envía el último commit y
+  reconstruye en el servidor).
