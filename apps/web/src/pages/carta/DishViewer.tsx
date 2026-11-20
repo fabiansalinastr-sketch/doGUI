@@ -31,6 +31,7 @@ export function DishViewer({
   dishes,
   index,
   canOrder,
+  allowNotes,
   maxUnits,
   cartUnits,
   onIndex,
@@ -41,6 +42,8 @@ export function DishViewer({
   dishes: ViewerDish[];
   index: number;
   canOrder: boolean;
+  /** El dueño permite que el cliente escriba indicaciones libres (Ajustes → Carta QR). */
+  allowNotes: boolean;
   maxUnits: number;
   cartUnits: number;
   onIndex(i: number): void;
@@ -81,7 +84,7 @@ export function DishViewer({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const notes = [...chips, note.trim()].filter(Boolean).join(', ').slice(0, MAX_NOTES_LENGTH);
+  const notes = [...chips, allowNotes ? note.trim() : ''].filter(Boolean).join(', ').slice(0, MAX_NOTES_LENGTH);
   const orderable = canOrder && dish.available && maxUnits > 0;
   const hasMore = !!dish.description || orderable;
   const groups = dish.optionGroups ?? [];
@@ -252,14 +255,16 @@ export function DishViewer({
               )}
               {orderable && (
                 <>
-                  <input
-                    value={note}
-                    maxLength={MAX_NOTES_LENGTH}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="Indicaciones (opcional): ej. sin cebolla"
-                    aria-label="Indicaciones para la cocina"
-                    className="h-12 w-full rounded-2xl bg-black/40 px-4 text-base ring-1 ring-inset ring-white/15 backdrop-blur placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-carta-accent"
-                  />
+                  {allowNotes && (
+                    <input
+                      value={note}
+                      maxLength={MAX_NOTES_LENGTH}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="Indicaciones (opcional): ej. sin cebolla"
+                      aria-label="Indicaciones para la cocina"
+                      className="h-12 w-full rounded-2xl bg-black/40 px-4 text-base ring-1 ring-inset ring-white/15 backdrop-blur placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-carta-accent"
+                    />
+                  )}
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-white/80">Cantidad</span>
                     <Stepper value={qty} onChange={setQty} min={1} max={Math.min(20, maxUnits)} />

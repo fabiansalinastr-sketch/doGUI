@@ -352,6 +352,7 @@ export function CartaPage() {
           dishes={viewerDishes}
           index={sheet.index}
           canOrder={canOrder}
+          allowNotes={carta.allowNotes}
           maxUnits={MAX_CARTA_UNITS - units}
           cartUnits={units}
           onIndex={(index) => setSheet({ kind: 'dish', index })}

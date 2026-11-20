@@ -121,6 +121,10 @@ export class UpdateSettingsDto {
   qrMode?: QrMode;
 
   @IsOptional()
+  @IsBoolean({ message: 'Indica si el cliente puede escribir indicaciones (sí o no).' })
+  cartaNotes?: boolean;
+
+  @IsOptional()
   @IsIn(Object.values(CartaStyle), { message: 'Estilo de la carta no válido.' })
   cartaStyle?: CartaStyle;
 
@@ -179,6 +183,7 @@ function toSettings(r: Restaurant): RestaurantSettingsDto {
     autoLockMinutes: r.autoLockMinutes,
     consumidorFinalLimitCents: r.consumidorFinalLimitCents,
     qrMode: r.qrMode as RestaurantSettingsDto['qrMode'],
+    cartaNotes: r.cartaNotes,
     cartaStyle: r.cartaStyle,
     cartaColor: r.cartaColor,
     logoUrl: r.logoUrl,

@@ -133,6 +133,8 @@ model Restaurant {
 
   /// Carta QR de las mesas: APAGADA | VER (solo ver y llamar) | PEDIR (también pedir).
   qrMode String @default("PEDIR")
+  /// Carta QR: el cliente puede escribir indicaciones libres para la cocina (el dueño lo decide).
+  cartaNotes Boolean @default(false)
   /// Estilo de la carta QR (NOCHE | CLARO | RUSTICO | ELEGANTE), color de la marca (#rrggbb) y logo.
   cartaStyle String  @default("NOCHE")
   cartaColor String?

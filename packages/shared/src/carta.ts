@@ -93,6 +93,8 @@ export interface CartaDto {
   restaurantName: string;
   tableName: string;
   mode: QrMode;
+  /** El cliente puede escribir indicaciones libres para la cocina (lo decide el dueño). */
+  allowNotes: boolean;
   /** Estilo visual elegido por el restaurante, su color y su logo. */
   style: string;
   color: string | null;

@@ -41,6 +41,7 @@ interface Form {
   specialTaxpayer: string;
   mainAddress: string;
   qrMode: QrMode;
+  cartaNotes: boolean;
   cartaStyle: string;
   cartaColor: string;
   logoUrl: string;
@@ -64,6 +65,7 @@ const toForm = (s: RestaurantSettingsDto): Form => ({
   specialTaxpayer: s.specialTaxpayer ?? '',
   mainAddress: s.mainAddress ?? '',
   qrMode: s.qrMode,
+  cartaNotes: s.cartaNotes,
   cartaStyle: s.cartaStyle,
   cartaColor: s.cartaColor ?? '',
   logoUrl: s.logoUrl ?? '',
@@ -111,6 +113,7 @@ export function AdminSettingsPage() {
           specialTaxpayer: form.specialTaxpayer.trim() || null,
           mainAddress: form.mainAddress.trim() || null,
           qrMode: form.qrMode,
+          cartaNotes: form.cartaNotes,
           cartaStyle: form.cartaStyle,
           cartaColor: form.cartaColor || null,
           logoUrl: form.logoUrl.trim() || null,
@@ -340,6 +343,20 @@ export function AdminSettingsPage() {
               </Select>
             )}
           </Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="font-semibold">Indicaciones del cliente en la carta QR</span>
+            <Toggle
+              checked={form.cartaNotes}
+              onChange={(v) => set('cartaNotes', v)}
+              label="El cliente puede escribir indicaciones para la cocina"
+              onLabel="Permitidas"
+              offLabel="No"
+            />
+            <span className="text-sm text-slate-400">
+              Si está en «No», la carta no muestra el campo «Indicaciones». Las notas rápidas de cada
+              plato siguen saliendo.
+            </span>
+          </div>
           <Field
             label="Alerta en cocina (minutos)"
             hint="La tarjeta cambia de color al superarlos."

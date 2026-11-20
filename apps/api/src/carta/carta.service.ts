@@ -118,6 +118,7 @@ export class CartaService {
         restaurantName: r.name,
         tableName: table.name,
         mode,
+        allowNotes: r.cartaNotes,
         style: r.cartaStyle,
         color: r.cartaColor,
         logoUrl: r.logoUrl,
@@ -237,7 +238,10 @@ export class CartaService {
       );
     }
     const ids = [...new Set(raw.map((i) => i.dishId))];
-    const dishes = await this.tp.db.dish.findMany({ where: { id: { in: ids }, archivedAt: null } });
+    const [dishes, { cartaNotes }] = await Promise.all([
+      this.tp.db.dish.findMany({ where: { id: { in: ids }, archivedAt: null } }),
+      this.tp.db.restaurant.findFirstOrThrow({ select: { cartaNotes: true } }),
+    ]);
     const byId = new Map(dishes.map((d) => [d.id, d]));
     const missing = ids.filter((id) => !byId.has(id));
     if (missing.length) throw new BadRequestException('Algún plato ya no está en la carta.');
@@ -253,7 +257,7 @@ export class CartaService {
       return {
         dishId: i.dishId,
         quantity: i.quantity,
-        notes: i.notes?.trim() || null,
+        notes: cartaNotes ? i.notes?.trim() || null : onlyQuickNotes(i.notes, d.quickNotes),
         optionIds: opts.selected.map((o) => o.id),
       };
     });
@@ -505,6 +509,20 @@ export class CartaService {
     const url = this.config.get('PUBLIC_URL', { infer: true });
     return url ? url.replace(/\/+$/, '') : null;
   }
+}
+
+/**
+ * Con las indicaciones libres apagadas, de lo que manda el cliente solo quedan las notas rápidas
+ * que el dueño configuró para ese plato (la carta las manda unidas por comas).
+ */
+export function onlyQuickNotes(notes: string | null | undefined, quick: string[]): string | null {
+  if (!notes) return null;
+  const allowed = new Map(quick.map((q) => [q.trim().toLowerCase(), q.trim()]));
+  const kept = notes
+    .split(',')
+    .map((p) => allowed.get(p.trim().toLowerCase()))
+    .filter((p): p is string => !!p);
+  return kept.length ? [...new Set(kept)].join(', ') : null;
 }
 
 function groupsOf(d: Dish): DishOptionGroup[] {

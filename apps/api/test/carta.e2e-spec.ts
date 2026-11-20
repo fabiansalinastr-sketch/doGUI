@@ -109,6 +109,38 @@ describe('Carta QR y pedidos para llevar (e2e)', () => {
     await http().get('/api/carta/x').expect(400);
   });
 
+  it('indicaciones libres del cliente: apagadas por defecto, el dueño las activa', async () => {
+    const carta = (await http().get(`/api/carta/${token}`).expect(200)).body as CartaDto;
+    expect(carta.allowNotes).toBe(false);
+    await http()
+      .patch('/api/dishes/' + dish.sopa)
+      .set(bearer(sa.owner))
+      .send({ quickNotes: ['Sin sal'] })
+      .expect(200);
+    // Apagadas: del texto que mande el cliente solo quedan las notas rápidas del plato.
+    const r = (
+      await ask({
+        kind: 'PEDIDO',
+        items: [{ dishId: dish.sopa, quantity: 1, notes: 'sin sal, tráiganlo rápido' }],
+      }).expect(201)
+    ).body as CartaRequestDto;
+    const row = await prisma.tableRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect((row.items as { notes: string | null }[])[0]!.notes).toBe('Sin sal');
+    await http().post(`/api/table-requests/${r.id}/resolve`).set(bearer(sa.waiter)).send({});
+
+    await http()
+      .patch('/api/restaurant/settings')
+      .set(bearer(sa.waiter))
+      .send({ cartaNotes: true })
+      .expect(403);
+    await http()
+      .patch('/api/restaurant/settings')
+      .set(bearer(sa.owner))
+      .send({ cartaNotes: true })
+      .expect(200);
+    expect(((await http().get(`/api/carta/${token}`)).body as CartaDto).allowNotes).toBe(true);
+  });
+
   let firstId = '';
   it('pide desde la mesa: queda «recibido» hasta que el mesero confirma', async () => {
     const r = (
