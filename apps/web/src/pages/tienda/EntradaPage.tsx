@@ -1,17 +1,12 @@
 import { PackageCheck, Printer, ScanLine, Trash2 } from 'lucide-react';
-import {
-  type BarcodeLookupDto,
-  formatCents,
-  parseToCents,
-  type ProductDto,
-  variantLabel,
-} from '@dogui/shared';
+import { formatCents, parseToCents, type ProductDto, variantLabel } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorText, Field, TextInput } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
-import { apiFetch, ApiError } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { ic } from '@/lib/icon';
+import { normalize } from '@/lib/text';
 
 interface Line {
   variantId: string;
@@ -30,14 +25,19 @@ const money = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');
 export function EntradaPage() {
   const action = useAction();
   const [q, setQ] = useState('');
-  const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<ProductDto | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [note, setNote] = useState('');
   const [scanError, setScanError] = useState<string | null>(null);
   const [done, setDone] = useState<{ units: number; labels: string } | null>(null);
-  const results = useApiGet<ProductDto[]>(
-    search ? `/products?${new URLSearchParams({ q: search })}` : null,
+  // Todo el catálogo de una vez: la lista se filtra al escribir, sin tildes ni mayúsculas.
+  const products = useApiGet<ProductDto[]>('/products');
+  const term = normalize(q.trim());
+  const matches = (products.data ?? []).filter(
+    (p) =>
+      !term ||
+      normalize(`${p.name} ${p.brand ?? ''} ${p.categoryName ?? ''}`).includes(term) ||
+      p.variants.some((v) => v.barcode === q.trim()),
   );
 
   function addLines(add: Line[]) {
@@ -58,37 +58,33 @@ export function EntradaPage() {
     });
   }
 
-  async function onSearch(e: FormEvent) {
+  /** Enter (o el lector USB): un código exacto suma 1 de esa prenda; un solo resultado se abre. */
+  function onSearch(e: FormEvent) {
     e.preventDefault();
-    const term = q.trim();
-    if (!term) return;
+    const code = q.trim();
+    if (!code) return;
     setScanError(null);
-    // Un código (sin espacios) se busca primero como código de barras: escáner o tecleado.
-    if (/^[0-9A-Za-z-]{4,32}$/.test(term)) {
-      try {
-        const hit = await apiFetch<BarcodeLookupDto>(
-          `/variants/codigo/${encodeURIComponent(term)}`,
-        );
+    for (const p of products.data ?? []) {
+      const v = p.variants.find((x) => x.active && x.barcode === code);
+      if (v) {
         addLines([
           {
-            variantId: hit.variant.id,
-            productName: hit.productName,
-            label: variantLabel(hit.variant),
+            variantId: v.id,
+            productName: p.name,
+            label: variantLabel(v),
             quantity: 1,
-            unitCostCents: hit.variant.costCents,
+            unitCostCents: v.costCents,
           },
         ]);
         setQ('');
         return;
-      } catch (err) {
-        if (!(err instanceof ApiError) || err.status !== 404) {
-          setScanError('No se pudo buscar el código.');
-          return;
-        }
       }
     }
-    setPicked(null);
-    setSearch(term);
+    if (matches.length === 1) {
+      setPicked(matches[0]!);
+      return;
+    }
+    if (matches.length === 0) setScanError('No hay ningún producto ni código así.');
   }
 
   async function save() {
@@ -112,6 +108,8 @@ export function EntradaPage() {
       });
       setLines([]);
       setNote('');
+      // El stock que se muestra en la lista ya cambió.
+      void products.reload();
     }
   }
 
@@ -147,20 +145,20 @@ export function EntradaPage() {
           <ScanLine className="h-5 w-5" aria-hidden /> Buscar
         </button>
       </form>
-      <ErrorText>{scanError ?? results.error}</ErrorText>
+      <ErrorText>{scanError ?? products.error}</ErrorText>
 
-      {search && !picked && results.data && (
-        <ul className="flex flex-col gap-2">
-          {results.data.length === 0 && (
+      {!picked && products.data && (
+        <ul className="flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
+          {matches.length === 0 && (
             <li className="text-slate-400">
-              Nada coincide.{' '}
+              {products.data.length === 0 ? 'Aún no hay productos. ' : 'Nada coincide. '}
               <Link to="/tienda/productos?nuevo=1" className="underline">
                 Crea el producto
               </Link>{' '}
               primero.
             </li>
           )}
-          {results.data.map((p) => (
+          {matches.slice(0, 50).map((p) => (
             <li key={p.id}>
               <button
                 type="button"
@@ -182,7 +180,6 @@ export function EntradaPage() {
           onAdd={(add) => {
             addLines(add);
             setPicked(null);
-            setSearch('');
             setQ('');
           }}
         />

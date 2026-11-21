@@ -46,24 +46,22 @@ export class InventoryService {
   // ─────────────────────────── Productos ───────────────────────────
 
   async list(q?: string, archived = false): Promise<ProductDto[]> {
-    const term = q?.trim();
     const rows = await this.tp.db.product.findMany({
-      where: {
-        archivedAt: archived ? { not: null } : null,
-        ...(term
-          ? {
-              OR: [
-                { name: { contains: term, mode: 'insensitive' } },
-                { brand: { contains: term, mode: 'insensitive' } },
-                { variants: { some: { barcode: term } } },
-              ],
-            }
-          : {}),
-      },
+      where: { archivedAt: archived ? { not: null } : null },
       orderBy: { name: 'asc' },
       include: { category: { select: { name: true } }, variants: true },
     });
-    return rows.map(toProductDto);
+    // La búsqueda no distingue tildes ni mayúsculas («pantalon» encuentra «Pantalón»). Se filtra
+    // aquí: el catálogo de una tienda cabe holgado en memoria.
+    const term = searchKey(q ?? '');
+    const hits = term
+      ? rows.filter(
+          (p) =>
+            searchKey(`${p.name} ${p.brand ?? ''} ${p.category?.name ?? ''}`).includes(term) ||
+            p.variants.some((v) => v.barcode === q!.trim()),
+        )
+      : rows;
+    return hits.map(toProductDto);
   }
 
   async get(id: string): Promise<ProductDto> {
@@ -373,6 +371,11 @@ export class InventoryService {
     const c = await this.tp.db.category.findUnique({ where: { id: categoryId } });
     if (!c) throw new BadRequestException('La categoría elegida no existe.');
   }
+}
+
+/** Texto para comparar al buscar: sin tildes, en minúsculas y con un solo espacio. */
+function searchKey(s: string): string {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 function toVariantDto(v: ProductVariant, productPrice: number): ProductVariantDto {

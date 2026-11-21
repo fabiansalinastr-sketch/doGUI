@@ -173,9 +173,31 @@ describe('Tienda: productos, variantes y kardex (e2e)', () => {
       .expect(400);
   });
 
+  it('la búsqueda no distingue tildes ni mayúsculas', async () => {
+    await http()
+      .post('/api/products')
+      .set(bearer(sa.owner))
+      .send({ name: 'Pantalón', priceCents: 2000, sizes: [], colors: ['Azul'] })
+      .expect(201);
+    const found = (await http().get('/api/products?q=PANTALON').set(bearer(sa.owner)).expect(200))
+      .body as ProductDto[];
+    expect(found.map((p) => p.name)).toEqual(['Pantalón']);
+    const byCode = (
+      await http()
+        .get(`/api/products?q=${found[0]!.variants[0]!.barcode}`)
+        .set(bearer(sa.owner))
+        .expect(200)
+    ).body as ProductDto[];
+    expect(byCode.map((p) => p.name)).toEqual(['Pantalón']);
+  });
+
   it('archivar y restaurar un producto', async () => {
     await http().post(`/api/products/${jean.id}/archive`).set(bearer(sa.owner)).expect(200);
-    expect((await http().get('/api/products').set(bearer(sa.owner))).body).toEqual([]);
+    expect(
+      ((await http().get('/api/products').set(bearer(sa.owner))).body as ProductDto[]).map(
+        (p) => p.name,
+      ),
+    ).toEqual(['Pantalón']);
     const archived = (await http().get('/api/products?archivados=1').set(bearer(sa.owner)))
       .body as ProductDto[];
     expect(archived.map((p) => p.name)).toEqual(['Jean slim']);
