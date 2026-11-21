@@ -838,8 +838,8 @@ function BackupStatus({ last }: { last: PlatformOverviewDto['lastBackup'] }) {
         )}
         {stale && (
           <p className="text-slate-300">
-            Ejecuta <code>scripts\respaldo.ps1</code> y prográmalo a diario (guía de instalación,
-            paso 11).
+            El servidor saca un respaldo cada día a las 3:00. Si este aviso sigue, revisa en el
+            servidor <code>/var/log/dogui-respaldo.log</code>.
           </p>
         )}
       </div>
