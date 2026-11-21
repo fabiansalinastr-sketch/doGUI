@@ -36,6 +36,7 @@ export interface PlatformOwnerDto {
 export interface PlatformRestaurantDto {
   id: string;
   name: string;
+  businessType: 'RESTAURANTE' | 'TIENDA';
   slug: string;
   ruc: string | null;
   createdAt: string;
@@ -84,6 +85,8 @@ export interface PlatformCreateRestaurantRequest {
   /** Si no se da, se genera una contraseña temporal. */
   ownerPassword?: string;
   ownerPin?: string;
+  /** RESTAURANTE (por defecto) o TIENDA. */
+  businessType?: 'RESTAURANTE' | 'TIENDA';
 }
 
 export interface PlatformCreateRestaurantResponse {

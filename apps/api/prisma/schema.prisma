@@ -135,6 +135,11 @@ model Restaurant {
   qrMode String @default("PEDIR")
   /// Carta QR: el cliente puede escribir indicaciones libres para la cocina (el dueño lo decide).
   cartaNotes Boolean @default(false)
+
+  /// Tipo de negocio: RESTAURANTE (mesas, cocina, carta) | TIENDA (inventario, productos).
+  businessType String @default("RESTAURANTE")
+  /// Contador para los códigos de barras internos (EAN-13 que empiezan en 2) de la tienda.
+  barcodeSeq   Int    @default(0)
   /// Estilo de la carta QR (NOCHE | CLARO | RUSTICO | ELEGANTE), color de la marca (#rrggbb) y logo.
   cartaStyle String  @default("NOCHE")
   cartaColor String?
@@ -163,6 +168,9 @@ model Restaurant {
   cashSessions  CashSession[]
   events        DomainEvent[]
   media         MediaFile[]
+  products      Product[]
+  variants      ProductVariant[]
+  stockMoves    StockMovement[]
 
   @@map("restaurants")
 }
@@ -207,6 +215,7 @@ model User {
   creditNotes      CreditNote[]
   tableRequests    TableRequest[]
   events           DomainEvent[]
+  stockMoves       StockMovement[]
 
   @@unique([restaurantId, pinLookup])
   @@index([restaurantId, role])
@@ -285,6 +294,7 @@ model Category {
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
   dishes     Dish[]
+  products   Product[]
 
   @@unique([restaurantId, name])
   @@map("categories")
@@ -736,4 +746,89 @@ model TableRequest {
   @@index([restaurantId, status, createdAt])
   @@index([tableId, deviceKey])
   @@map("table_requests")
+}
+
+// ─────────────────────────── Tienda: inventario ───────────────────────────
+
+/// Producto de una tienda (ej.: «Jean slim»). Sus combinaciones de talla y color son variantes.
+model Product {
+  id           String    @id @default(uuid()) @db.Uuid
+  restaurantId String    @db.Uuid
+  categoryId   String?   @db.Uuid
+  name         String
+  description  String?
+  brand        String?
+  photoUrl     String?
+  /// Precio de venta por defecto (cada variante puede tener otro).
+  priceCents   Int
+  /// IVA propio del producto (null = el general del negocio).
+  ivaRateBp    Int?
+  /// Ejes de las variantes, en el orden en que se muestran ([] = sin ese eje).
+  sizes        String[]
+  colors       String[]
+  archivedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant       @relation(fields: [restaurantId], references: [id])
+  category   Category?        @relation(fields: [categoryId], references: [id])
+  variants   ProductVariant[]
+
+  @@index([restaurantId])
+  @@map("products")
+}
+
+/// Una combinación vendible (talla × color) con su stock, costo promedio y código de barras.
+model ProductVariant {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  productId    String   @db.Uuid
+  /// "" cuando el producto no tiene ese eje.
+  size         String   @default("")
+  color        String   @default("")
+  barcode      String
+  /// null = el precio del producto.
+  priceCents   Int?
+  stock        Int      @default(0)
+  /// Costo promedio ponderado por unidad (se recalcula en cada entrada).
+  costCents    Int      @default(0)
+  /// Aviso de stock bajo cuando el stock llega a este número (0 = sin aviso).
+  minStock     Int      @default(0)
+  /// false = combinación que ya no se ofrece (se conserva por su historial).
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant      @relation(fields: [restaurantId], references: [id])
+  product    Product         @relation(fields: [productId], references: [id])
+  moves      StockMovement[]
+
+  @@unique([productId, size, color])
+  @@unique([restaurantId, barcode])
+  @@map("product_variants")
+}
+
+/// Kardex: cada cambio de stock queda registrado, con su costo y el stock resultante.
+model StockMovement {
+  id            String   @id @default(uuid()) @db.Uuid
+  restaurantId  String   @db.Uuid
+  variantId     String   @db.Uuid
+  /// ENTRADA | AJUSTE | VENTA | DEVOLUCION
+  kind          String
+  /// Unidades (+ entra, − sale).
+  quantity      Int
+  /// Costo unitario de esta entrada (solo ENTRADA).
+  unitCostCents Int?
+  stockAfter    Int
+  costAfter     Int
+  note          String?
+  createdById   String   @db.Uuid
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id])
+  variant    ProductVariant @relation(fields: [variantId], references: [id])
+  createdBy  User           @relation(fields: [createdById], references: [id])
+
+  @@index([restaurantId, variantId, createdAt])
+  @@map("stock_movements")
 }

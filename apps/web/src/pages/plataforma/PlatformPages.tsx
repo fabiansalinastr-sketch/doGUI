@@ -222,7 +222,7 @@ export function PlatformPage() {
               </label>
               <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
                 <Plus className="h-5 w-5" aria-hidden />
-                Nuevo restaurante
+                Nuevo negocio
               </button>
             </div>
 
@@ -309,7 +309,14 @@ function RestaurantCard({
     >
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-lg font-bold">{r.name}</p>
+          <p className="text-lg font-bold">
+            {r.name}
+            {r.businessType === 'TIENDA' && (
+              <span className="ml-2 rounded-full bg-sky-500/15 px-2 py-0.5 align-middle text-sm font-semibold text-sky-300">
+                Tienda
+              </span>
+            )}
+          </p>
           <p className="text-sm text-slate-400">
             {r.slug}
             {r.ruc && ` · RUC ${r.ruc}`} · desde {day(r.createdAt)}
@@ -505,6 +512,7 @@ const EMPTY: PlatformCreateRestaurantRequest = {
   ownerName: '',
   ownerEmail: '',
   ownerPin: '',
+  businessType: 'RESTAURANTE',
 };
 
 function CreateRestaurantModal({
@@ -544,6 +552,7 @@ function CreateRestaurantModal({
           ownerName: form.ownerName.trim(),
           ownerEmail: form.ownerEmail.trim(),
           ownerPin: clean(form.ownerPin),
+          businessType: form.businessType,
         },
       }),
     );
@@ -611,9 +620,35 @@ function CreateRestaurantModal({
   }
 
   return (
-    <Modal open={open} title="Nuevo restaurante" onClose={close}>
+    <Modal open={open} title="Nuevo negocio" onClose={close}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <Field label="Nombre del restaurante">
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="font-semibold">Tipo de negocio</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                ['RESTAURANTE', 'Restaurante', 'Mesas, cocina, carta QR y caja'],
+                ['TIENDA', 'Tienda', 'Inventario, tallas y colores, etiquetas'],
+              ] as const
+            ).map(([value, label, hint]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={form.businessType === value}
+                onClick={() => setForm({ ...form, businessType: value })}
+                className={`flex flex-col items-start rounded-xl p-3 text-left ring-2 ${
+                  form.businessType === value ? 'ring-brand-500' : 'ring-slate-700'
+                }`}
+              >
+                <span className="font-bold">{label}</span>
+                <span className="text-sm text-slate-400">{hint}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <Field
+          label={form.businessType === 'TIENDA' ? 'Nombre de la tienda' : 'Nombre del restaurante'}
+        >
           {(id) => (
             <TextInput id={id} value={form.name} onChange={(e) => set('name')(e.target.value)} />
           )}
@@ -706,7 +741,7 @@ function CreateRestaurantModal({
               action.busy || !form.name.trim() || !form.ownerName.trim() || !form.ownerEmail.trim()
             }
           >
-            Crear restaurante
+            Crear negocio
           </button>
         </div>
       </form>

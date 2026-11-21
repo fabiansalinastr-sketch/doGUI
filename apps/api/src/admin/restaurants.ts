@@ -18,6 +18,8 @@ export interface NewRestaurantInput {
   phone?: string;
   /** Identificador corto; si no se da, se genera desde el nombre. */
   slug?: string;
+  /** RESTAURANTE (por defecto) o TIENDA. */
+  businessType?: 'RESTAURANTE' | 'TIENDA';
   owner: {
     name: string;
     email: string;
@@ -101,6 +103,7 @@ export function normalizeInput(input: NewRestaurantInput): NewRestaurantInput {
     address: input.address?.trim() || undefined,
     phone,
     slug,
+    businessType: input.businessType === 'TIENDA' ? 'TIENDA' : 'RESTAURANTE',
     owner: { name: ownerName, email, password, pin },
   };
 }
@@ -150,6 +153,7 @@ export async function createRestaurant(
           ruc: input.ruc ?? null,
           address: input.address ?? null,
           phone: input.phone ?? null,
+          businessType: input.businessType ?? 'RESTAURANTE',
           ...DEFAULT_SETTINGS,
         },
       });
@@ -192,6 +196,9 @@ export async function createRestaurant(
 
 /** Tablas con restaurantId, de hijas a padres (para borrar sin violar llaves foráneas). */
 export const TENANT_TABLES = [
+  'stock_movements',
+  'product_variants',
+  'products',
   'media_files',
   'table_requests',
   'domain_events',

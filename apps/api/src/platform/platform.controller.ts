@@ -20,6 +20,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Transform } from 'class-transformer';
 import {
   IsEmail,
+  IsIn,
   IsOptional,
   IsString,
   Length,
@@ -96,6 +97,10 @@ class CreateRestaurantDto {
   @IsOptional()
   @Matches(/^\d{4}$/, { message: 'El PIN debe tener 4 dígitos.' })
   ownerPin?: string;
+
+  @IsOptional()
+  @IsIn(['RESTAURANTE', 'TIENDA'], { message: 'Tipo de negocio no válido.' })
+  businessType?: 'RESTAURANTE' | 'TIENDA';
 }
 
 class SuspendDto {

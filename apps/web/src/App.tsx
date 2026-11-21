@@ -31,6 +31,12 @@ import { InvoicePrintPage } from './pages/caja/InvoicePrintPage';
 import { InvoiceListPage } from './pages/caja/InvoiceListPage';
 import { MenuPage } from './pages/RolePages';
 import { VincularPage } from './pages/VincularPage';
+import { EntradaPage } from './pages/tienda/EntradaPage';
+import { EtiquetasPage } from './pages/tienda/EtiquetasPage';
+import { ProductoPage } from './pages/tienda/ProductoPage';
+import { ProductosPage } from './pages/tienda/ProductosPage';
+import { TiendaLayout } from './pages/tienda/TiendaLayout';
+import { TiendaResumenPage } from './pages/tienda/TiendaResumenPage';
 
 export function App() {
   const { pathname } = useLocation();
@@ -71,6 +77,28 @@ export function App() {
               </RequireAuth>
             }
           />
+          {/* Tienda: inventario y productos (negocios de tipo TIENDA). */}
+          <Route
+            path="/tienda/etiquetas"
+            element={
+              <RequireAuth roles={['DUENO']}>
+                <EtiquetasPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/tienda"
+            element={
+              <RequireAuth roles={['DUENO']}>
+                <TiendaLayout />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<TiendaResumenPage />} />
+            <Route path="productos" element={<ProductosPage />} />
+            <Route path="productos/:id" element={<ProductoPage />} />
+            <Route path="entrada" element={<EntradaPage />} />
+          </Route>
           <Route
             path="/admin/carteles-qr"
             element={

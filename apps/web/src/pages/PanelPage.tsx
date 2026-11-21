@@ -1,10 +1,11 @@
 import { ChefHat, NotebookPen, Settings2, Wallet } from 'lucide-react';
 import { type DeviceDto } from '@dogui/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { CashHistory } from './panel/CashHistory';
 import { LiveSection } from './panel/LiveSection';
 import { PeriodSection } from './panel/PeriodSection';
+import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { apiFetch, ApiError } from '@/lib/api';
 
@@ -102,7 +103,10 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id'];
 
 export function PanelPage() {
+  const { me } = useAuth();
   const [params, setParams] = useSearchParams();
+  // El panel de restaurante no aplica a una tienda: su inicio es /tienda.
+  if (me?.restaurant.businessType === 'TIENDA') return <Navigate to="/tienda" replace />;
   const tab: TabId = TABS.find((t) => t.id === params.get('vista'))?.id ?? 'ventas';
   return (
     <AppShell title="Panel del dueño">

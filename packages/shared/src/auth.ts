@@ -11,6 +11,12 @@ export const ROLE_HOME: Record<Role, string> = {
   SUPERVISOR: '/mesero',
 };
 
+/** Pantalla de inicio según el rol y el tipo de negocio (el dueño de una tienda va a /tienda). */
+export function homeFor(role: Role, businessType?: 'RESTAURANTE' | 'TIENDA'): string {
+  if (businessType === 'TIENDA' && role === 'DUENO') return '/tienda';
+  return ROLE_HOME[role];
+}
+
 export interface AuthUser {
   id: string;
   name: string;
@@ -40,6 +46,8 @@ export interface LinkDeviceResponse {
 export interface RestaurantSummary {
   id: string;
   name: string;
+  /** RESTAURANTE | TIENDA: decide qué pantallas ve el negocio. */
+  businessType: 'RESTAURANTE' | 'TIENDA';
   timezone: string;
   ivaRateBp: number;
   pricesIncludeIva: boolean;

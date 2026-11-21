@@ -137,6 +137,7 @@ export class PlatformService {
       return {
         id: r.id,
         name: r.name,
+        businessType: r.businessType === 'TIENDA' ? 'TIENDA' : 'RESTAURANTE',
         slug: r.slug,
         ruc: r.ruc,
         createdAt: r.createdAt.toISOString(),
@@ -204,6 +205,7 @@ export class PlatformService {
           ruc: dto.ruc,
           address: dto.address,
           phone: dto.phone,
+          businessType: dto.businessType,
           owner: {
             name: dto.ownerName,
             email: dto.ownerEmail,

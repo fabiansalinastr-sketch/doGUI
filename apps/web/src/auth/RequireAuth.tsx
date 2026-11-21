@@ -1,4 +1,4 @@
-import { ROLE_HOME, type Role, roleAllowed } from '@dogui/shared';
+import { homeFor, type Role, roleAllowed } from '@dogui/shared';
 import { type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Splash } from '@/components/Splash';
@@ -18,7 +18,7 @@ export function RequireAuth({ roles, children }: { roles?: Role[]; children: Rea
   }
   const role = me.user.role;
   if (roles && !roleAllowed(role, roles)) {
-    return <Navigate to={ROLE_HOME[role]} replace />;
+    return <Navigate to={homeFor(role, me.restaurant.businessType)} replace />;
   }
   return <>{children}</>;
 }
@@ -27,6 +27,6 @@ export function RequireAuth({ roles, children }: { roles?: Role[]; children: Rea
 export function HomeRedirect() {
   const { status, me, device } = useAuth();
   if (status === 'cargando') return <Splash />;
-  if (me) return <Navigate to={ROLE_HOME[me.user.role]} replace />;
+  if (me) return <Navigate to={homeFor(me.user.role, me.restaurant.businessType)} replace />;
   return <Navigate to={device ? '/pin' : '/login'} replace />;
 }

@@ -18,3 +18,4 @@ export * from './carta';
 export * from './options';
 export * from './cartaStyle';
 export * from './privacy';
+export * from './inventory';

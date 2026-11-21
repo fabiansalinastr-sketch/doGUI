@@ -588,3 +588,23 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - Respaldo diario de la base a las 03:00 (Ecuador) en `/opt/dogui-respaldos`, 14 días.
 - Publicar una versión nueva: `bash scripts/publicar-servidor.sh` (envía el último commit y
   reconstruye en el servidor).
+
+## Tienda: inventario de ropa (entrega 1)
+
+- **2026-11-21 · Nuevo tipo de negocio `TIENDA`** (`Restaurant.businessType`, por defecto
+  `RESTAURANTE`). Se elige al crear el negocio en la plataforma. Misma plataforma, mismo servidor,
+  mismos usuarios con PIN, caja y comprobantes a futuro; el dueño de una tienda entra a `/tienda`
+  (`homeFor()` en shared) y en Administrar solo ve Usuarios, Clientes y Ajustes.
+- **Producto → variantes talla × color** (`Product`, `ProductVariant`). Los ejes se guardan en el
+  producto (`sizes`, `colors`) y cada combinación es una variante con su stock, costo promedio,
+  precio propio opcional, mínimo y código de barras. Quitar una talla o un color **no borra**: deja
+  las variantes inactivas, porque tienen historial.
+- **Código interno EAN-13 que empieza en «20»** (rango para uso interno de cada comercio, no choca
+  con códigos de fábrica), correlativo por tienda (`Restaurant.barcodeSeq`). El dueño puede
+  reemplazarlo por el código de fábrica; es único por tienda.
+- **Kardex** (`StockMovement`): ENTRADA (con costo, recalcula el costo promedio ponderado),
+  AJUSTE (con motivo obligatorio; no cambia el costo), y VENTA/DEVOLUCION para la caja. El stock
+  nunca se edita sin dejar movimiento.
+- Etiquetas con `jsbarcode@3.11.6` (EAN-13 o CODE128), hoja A4 imprimible.
+- Siguientes entregas: venta en caja con escáner (descuenta stock), tienda online del QR
+  (catálogo, pedidos, retiro o envío) y rol de vendedor.

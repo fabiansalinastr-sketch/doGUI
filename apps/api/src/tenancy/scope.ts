@@ -33,6 +33,9 @@ export const TENANT_MODELS = new Set([
   'TableRequest',
   'DomainEvent',
   'MediaFile',
+  'Product',
+  'ProductVariant',
+  'StockMovement',
 ]);
 
 const WHERE_OPERATIONS = new Set([

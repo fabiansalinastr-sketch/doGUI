@@ -1,4 +1,4 @@
-import { ROLE_HOME, ROLE_LABELS } from '@dogui/shared';
+import { homeFor, ROLE_LABELS } from '@dogui/shared';
 import { ArrowLeft, ChefHat, House, LayoutGrid, LogOut, Users } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -15,7 +15,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   const { entries } = useOutbox();
   const online = useOnline();
   if (!me) return null;
-  const home = ROLE_HOME[me.user.role];
+  const home = homeFor(me.user.role, me.restaurant.businessType);
   // Supervisor: Mesas y Cocina son sus dos pantallas principales.
   const isHome = pathname === home || (me.user.role === 'SUPERVISOR' && pathname === '/cocina');
 

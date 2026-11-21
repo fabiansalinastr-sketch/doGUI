@@ -163,6 +163,7 @@ export class AuthService {
       restaurant: {
         id: r.id,
         name: r.name,
+        businessType: r.businessType === 'TIENDA' ? 'TIENDA' : 'RESTAURANTE',
         timezone: r.timezone,
         ivaRateBp: r.ivaRateBp,
         pricesIncludeIva: r.pricesIncludeIva,
