@@ -368,42 +368,7 @@ export class BillingService {
     if (!bill) throw new NotFoundException('No se encontró la cuenta.');
     if (bill.status !== 'ABIERTA') throw new ConflictException('Esta cuenta ya está cobrada.');
 
-    // Pagos: deben sumar exactamente el total (se permite pago mixto).
-    const paid = dto.payments.reduce((s, p) => s + p.amountCents, 0);
-    if (paid !== bill.totalCents) {
-      throw new BadRequestException(
-        `Los pagos suman ${formatCents(paid)} y la cuenta es de ${formatCents(bill.totalCents)}.`,
-      );
-    }
-    let changeCents = 0;
-    for (const p of dto.payments) {
-      if (p.method === 'EFECTIVO') {
-        const received = p.receivedCents ?? p.amountCents;
-        if (received < p.amountCents) {
-          throw new BadRequestException(
-            'El efectivo recibido es menor que el monto a cobrar en efectivo.',
-          );
-        }
-        changeCents += received - p.amountCents;
-      } else if (p.receivedCents !== undefined && p.receivedCents !== null) {
-        throw new BadRequestException('Solo el efectivo lleva monto recibido.');
-      }
-      if (p.method !== 'TRANSFERENCIA' && (p.payerName || p.proofMediaId)) {
-        throw new BadRequestException(
-          'El titular y la foto del comprobante son de transferencias.',
-        );
-      }
-    }
-    // Las fotos de comprobante deben ser de este restaurante y subidas como comprobante.
-    const proofIds = dto.payments.map((p) => p.proofMediaId).filter((x): x is string => !!x);
-    if (proofIds.length) {
-      const found = await this.tp.db.mediaFile.count({
-        where: { id: { in: proofIds }, kind: 'COMPROBANTE' },
-      });
-      if (found !== new Set(proofIds).size) {
-        throw new BadRequestException('La foto del comprobante no es válida. Vuelve a tomarla.');
-      }
-    }
+    const changeCents = await this.checkPayments(dto.payments, bill.totalCents);
 
     const r = await this.restaurant();
     const customer = await this.resolveCustomer(
@@ -518,12 +483,59 @@ export class BillingService {
   }
 
   /**
+   * Valida los pagos de un cobro (cuenta o venta de tienda) y devuelve el vuelto: deben sumar
+   * exactamente el total (pago mixto permitido), el efectivo recibido cubre su parte y la foto de
+   * una transferencia es un comprobante de este negocio.
+   */
+  async checkPayments(payments: PayBillRequest['payments'], totalCents: number): Promise<number> {
+    const paid = payments.reduce((s, p) => s + p.amountCents, 0);
+    if (paid !== totalCents) {
+      throw new BadRequestException(
+        `Los pagos suman ${formatCents(paid)} y la cuenta es de ${formatCents(totalCents)}.`,
+      );
+    }
+    let changeCents = 0;
+    const dto = { payments };
+    for (const p of dto.payments) {
+      if (p.method === 'EFECTIVO') {
+        const received = p.receivedCents ?? p.amountCents;
+        if (received < p.amountCents) {
+          throw new BadRequestException(
+            'El efectivo recibido es menor que el monto a cobrar en efectivo.',
+          );
+        }
+        changeCents += received - p.amountCents;
+      } else if (p.receivedCents !== undefined && p.receivedCents !== null) {
+        throw new BadRequestException('Solo el efectivo lleva monto recibido.');
+      }
+      if (p.method !== 'TRANSFERENCIA' && (p.payerName || p.proofMediaId)) {
+        throw new BadRequestException(
+          'El titular y la foto del comprobante son de transferencias.',
+        );
+      }
+    }
+    // Las fotos de comprobante deben ser de este restaurante y subidas como comprobante.
+    const proofIds = dto.payments.map((p) => p.proofMediaId).filter((x): x is string => !!x);
+    if (proofIds.length) {
+      const found = await this.tp.db.mediaFile.count({
+        where: { id: { in: proofIds }, kind: 'COMPROBANTE' },
+      });
+      if (found !== new Set(proofIds).size) {
+        throw new BadRequestException('La foto del comprobante no es válida. Vuelve a tomarla.');
+      }
+    }
+
+    return changeCents;
+  }
+
+  /**
    * Cliente del comprobante. Cédula/RUC: se valida el dígito verificador y se crea o vincula el
    * registro. Teléfono: se vincula el cliente (para clientes recurrentes) pero el comprobante va a
    * "Consumidor final", como exige el SRI. Sobre el límite configurado hay que identificar con
    * cédula o RUC.
    */
-  private async resolveCustomer(input: CustomerInput, totalCents: number, limitCents: number) {
+  /** Valida y guarda los datos del cliente del comprobante (también para ventas de tienda). */
+  async resolveCustomer(input: CustomerInput, totalCents: number, limitCents: number) {
     const overLimit = totalCents > limitCents;
     const limitMsg = `Sobre ${formatCents(limitCents)} el comprobante debe llevar cédula o RUC del cliente.`;
 

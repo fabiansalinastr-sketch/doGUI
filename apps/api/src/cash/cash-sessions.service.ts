@@ -24,12 +24,30 @@ const SESSION_INCLUDE = {
   payments: { select: { method: true, amountCents: true } },
   bills: { select: { status: true } },
   creditNotes: { select: { refundMethod: true, amountCents: true } },
+  // Tienda: cobros de ventas en esta caja y ventas anuladas desde esta caja (devoluciones).
+  salePayments: { select: { method: true, amountCents: true } },
+  salesVoided: { select: { refundMethod: true, totalCents: true } },
+  sales: { select: { status: true } },
 } satisfies Prisma.CashSessionInclude;
 
 type SessionWith = Prisma.CashSessionGetPayload<{ include: typeof SESSION_INCLUDE }>;
 
+/** Cobros y devoluciones de la caja: cuentas del restaurante y ventas de la tienda juntas. */
+function movements(s: SessionWith) {
+  return {
+    payments: [...s.payments, ...s.salePayments],
+    refunds: [
+      ...s.creditNotes,
+      ...s.salesVoided
+        .filter((v) => v.refundMethod)
+        .map((v) => ({ refundMethod: v.refundMethod!, amountCents: v.totalCents })),
+    ],
+  };
+}
+
 function toDto(s: SessionWith): CashSessionDto {
-  const summary = summarizeCash(s.openingCents, s.payments, s.creditNotes);
+  const m = movements(s);
+  const summary = summarizeCash(s.openingCents, m.payments, m.refunds);
   return {
     id: s.id,
     status: s.status,
@@ -44,10 +62,10 @@ function toDto(s: SessionWith): CashSessionDto {
     expectedCashCents: s.expectedCashCents ?? summary.expectedCashCents,
     countedCashCents: s.countedCashCents,
     differenceCents: s.differenceCents,
-    paymentsCount: s.payments.length,
-    billsPaid: s.bills.filter((b) => b.status === 'PAGADA').length,
+    paymentsCount: m.payments.length,
+    billsPaid: s.bills.filter((b) => b.status === 'PAGADA').length + s.sales.length,
     refundsCents: summary.refundsCents,
-    creditNotesCount: s.creditNotes.length,
+    creditNotesCount: s.creditNotes.length + s.salesVoided.length,
     billsOpen: s.bills.filter((b) => b.status === 'ABIERTA').length,
     notes: s.notes,
   };
@@ -141,7 +159,8 @@ export class CashSessionsService {
         `Hay ${open} cuenta(s) generadas sin cobrar en esta caja. Cóbralas o deshaz la división antes de cerrar.`,
       );
     }
-    const summary = summarizeCash(s.openingCents, s.payments, s.creditNotes);
+    const m = movements(s);
+    const summary = summarizeCash(s.openingCents, m.payments, m.refunds);
     const difference = countedCashCents - summary.expectedCashCents;
     if (difference !== 0 && !notes) {
       throw new BadRequestException('Hay diferencia en el efectivo: escribe una observación.');

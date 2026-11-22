@@ -5,7 +5,8 @@ import {
   SocketEvents,
   type TableOverviewDto,
 } from '@dogui/shared';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { ErrorText } from '@/components/ui';
 import { TableRequests } from '@/components/TableRequests';
@@ -70,7 +71,14 @@ export function CashBar({ session }: { session: CashSessionDto | null | undefine
   );
 }
 
+/** Caja: en una tienda se vende en /tienda/vender (el cajero puede llegar aquí al entrar). */
 export function CajaPage() {
+  const { me } = useAuth();
+  if (me?.restaurant.businessType === 'TIENDA') return <Navigate to="/tienda/vender" replace />;
+  return <CajaRestaurantePage />;
+}
+
+function CajaRestaurantePage() {
   const session = useApiGet<CashSessionDto | undefined>('/cash-sessions/current');
   const tables = useApiGet<TableOverviewDto[]>('/tables/overview');
   const now = useNow();

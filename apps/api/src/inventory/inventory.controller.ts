@@ -29,12 +29,12 @@ import { InventoryService } from './inventory.service';
 
 const UUID = new ParseUUIDPipe({ version: '4' });
 
-/** Inventario de la tienda: por ahora lo maneja el dueño. */
+/** Inventario de la tienda: lo maneja el dueño; caja puede ver productos y buscar por código. */
 @Controller()
 export class InventoryController {
   constructor(private readonly inv: InventoryService) {}
 
-  @Roles('DUENO')
+  @Roles('CAJERO')
   @Get('products')
   list(@Query('q') q?: string, @Query('archivados') archived?: string): Promise<ProductDto[]> {
     return this.inv.list(typeof q === 'string' ? q.slice(0, 80) : undefined, archived === '1');
@@ -84,7 +84,7 @@ export class InventoryController {
     return this.inv.kardex(id);
   }
 
-  @Roles('DUENO')
+  @Roles('CAJERO')
   @Get('variants/codigo/:code')
   byBarcode(@Param('code') code: string): Promise<BarcodeLookupDto> {
     return this.inv.byBarcode(code.slice(0, 32));

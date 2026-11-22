@@ -113,7 +113,7 @@ class DiscountDto {
   reason?: string;
 }
 
-class PaymentDto {
+export class PaymentDto {
   @IsIn(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'], { message: 'Método de pago no válido.' })
   method: 'EFECTIVO' | 'TARJETA' | 'TRANSFERENCIA';
 
@@ -148,7 +148,7 @@ class PaymentDto {
   proofMediaId?: string | null;
 }
 
-class CustomerDtoIn {
+export class CustomerDtoIn {
   @IsIn(['CONSUMIDOR_FINAL', 'CEDULA', 'RUC', 'TELEFONO'], {
     message: 'Tipo de cliente no válido.',
   })
@@ -358,5 +358,6 @@ export class CashController {
     CustomerPrivacyService,
     { provide: FacturacionService, useClass: FacturacionSimuladaService },
   ],
+  exports: [CashSessionsService, BillingService],
 })
 export class CashModule {}

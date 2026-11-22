@@ -36,6 +36,9 @@ export const TENANT_MODELS = new Set([
   'Product',
   'ProductVariant',
   'StockMovement',
+  'Sale',
+  'SaleItem',
+  'SalePayment',
 ]);
 
 const WHERE_OPERATIONS = new Set([

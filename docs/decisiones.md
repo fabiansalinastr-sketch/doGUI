@@ -608,3 +608,20 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - Etiquetas con `jsbarcode@3.11.6` (EAN-13 o CODE128), hoja A4 imprimible.
 - Siguientes entregas: venta en caja con escáner (descuenta stock), tienda online del QR
   (catálogo, pedidos, retiro o envío) y rol de vendedor.
+
+## Tienda: venta en caja (entrega 2)
+
+- **2026-11-22 · Ventas de mostrador** (`Sale`, `SaleItem`, `SalePayment`), aparte de las cuentas
+  del restaurante (que dependen de pedidos y mesas). Comparten lo demás: la caja abierta
+  (`CashSession`), la **misma numeración de comprobantes** (`Restaurant.invoiceSeq`), la validación
+  de pagos (`BillingService.checkPayments`: suma exacta, vuelto, foto de transferencia) y del
+  cliente (`resolveCustomer`: consumidor final con límite, cédula, RUC). El IVA se calcula con el
+  mismo `calculateBill` (sin servicio).
+- Cada venta descuenta el stock con un movimiento VENTA del kardex, solo si alcanza (`updateMany`
+  con `stock >= cantidad`: dos cajas no venden la última prenda a la vez). `clientId` evita cobrar
+  dos veces si se reintenta.
+- **Anular** (solo el dueño): devuelve las prendas al stock (DEVOLUCION) y el dinero sale de la
+  caja abierta (cuenta como devolución en el cierre). **Descuentos**: solo el dueño, con motivo.
+- El cierre de caja suma cuentas y ventas juntas; en una tienda habla de «ventas» y «anulaciones».
+- El cobro (`PaymentModal`) ahora es genérico: recibe el total y cómo registrar el cobro.
+- El cajero de una tienda entra a `/tienda/vender` (ve Vender y Ventas); el dueño ve todo.

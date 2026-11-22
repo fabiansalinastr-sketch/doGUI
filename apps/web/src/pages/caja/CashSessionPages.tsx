@@ -2,6 +2,7 @@ import { ArrowLeft, Check } from 'lucide-react';
 import { type CashSessionDto, formatCents, PAY_METHOD_LABELS, parseToCents } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { ErrorText, Field, TextArea, TextInput } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
@@ -11,6 +12,9 @@ import { ic } from '@/lib/icon';
 
 export function CashOpenPage() {
   const navigate = useNavigate();
+  const { me } = useAuth();
+  // En una tienda, la caja vive en «Vender».
+  const cajaHome = me?.restaurant.businessType === 'TIENDA' ? '/tienda/vender' : '/caja';
   const action = useAction();
   const [amount, setAmount] = useState('50,00');
 
@@ -26,14 +30,14 @@ export function CashOpenPage() {
         apiFetch('/cash-sessions/open', { method: 'POST', body: { openingCents } }),
       )
     ) {
-      navigate('/caja', { replace: true });
+      navigate(cajaHome, { replace: true });
     }
   }
 
   return (
     <AppShell title="Abrir caja">
       <form onSubmit={submit} className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-8">
-        <Link to="/caja" className="btn-secondary self-start text-base">
+        <Link to={cajaHome} className="btn-secondary self-start text-base">
           <ArrowLeft className={ic} aria-hidden /> Caja
         </Link>
         <Field
@@ -62,6 +66,9 @@ export function CashOpenPage() {
 
 export function CashClosePage() {
   const navigate = useNavigate();
+  const { me } = useAuth();
+  // En una tienda, la caja vive en «Vender».
+  const cajaHome = me?.restaurant.businessType === 'TIENDA' ? '/tienda/vender' : '/caja';
   const session = useApiGet<CashSessionDto | undefined>('/cash-sessions/current');
   const action = useAction();
   const [counted, setCounted] = useState('');
@@ -98,7 +105,7 @@ export function CashClosePage() {
           <button
             type="button"
             className="btn-primary"
-            onClick={() => navigate('/caja', { replace: true })}
+            onClick={() => navigate(cajaHome, { replace: true })}
           >
             Volver a caja
           </button>
@@ -110,7 +117,7 @@ export function CashClosePage() {
   return (
     <AppShell title="Cerrar caja">
       <form onSubmit={submit} className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 py-6">
-        <Link to="/caja" className="btn-secondary self-start text-base">
+        <Link to={cajaHome} className="btn-secondary self-start text-base">
           <ArrowLeft className={ic} aria-hidden /> Caja
         </Link>
         <ErrorText>{session.error}</ErrorText>
@@ -193,6 +200,8 @@ export function CashClosePage() {
 }
 
 function Summary({ s }: { s: CashSessionDto }) {
+  // En una tienda se habla de ventas y anulaciones; en un restaurante, de cuentas y notas de crédito.
+  const store = useAuth().me?.restaurant.businessType === 'TIENDA';
   const row = (label: string, value: string, strong?: boolean) => (
     <div
       className={`flex justify-between gap-4 py-1 ${strong ? 'text-xl font-extrabold' : 'text-lg'}`}
@@ -205,15 +214,17 @@ function Summary({ s }: { s: CashSessionDto }) {
     <section className="rounded-2xl bg-slate-900 p-5">
       <p className="mb-2 text-slate-400">
         Abierta a las {formatTime(s.openedAt)} por {s.openedByName}
-        {s.closedAt ? ` · cerrada a las ${formatTime(s.closedAt)}` : ''} · {s.billsPaid} cuenta(s)
-        cobrada(s)
+        {s.closedAt ? ` · cerrada a las ${formatTime(s.closedAt)}` : ''} · {s.billsPaid}{' '}
+        {store ? 'venta(s)' : 'cuenta(s) cobrada(s)'}
       </p>
       {(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'] as const).map((m) =>
         row(PAY_METHOD_LABELS[m], formatCents(s.totalsByMethod[m])),
       )}
       {s.creditNotesCount > 0 &&
         row(
-          `Ya restado: devuelto en ${s.creditNotesCount} nota(s) de crédito`,
+          store
+            ? `Ya restado: devuelto en ${s.creditNotesCount} anulación(es)`
+            : `Ya restado: devuelto en ${s.creditNotesCount} nota(s) de crédito`,
           formatCents(-s.refundsCents),
         )}
       {row('Total cobrado', formatCents(s.totalCents), true)}

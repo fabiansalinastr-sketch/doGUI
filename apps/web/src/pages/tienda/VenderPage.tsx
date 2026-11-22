@@ -1,0 +1,488 @@
+import { Lock, Minus, Percent, Plus, ScanLine, ShoppingCart, Trash2 } from 'lucide-react';
+import {
+  calculateBill,
+  type CashSessionDto,
+  formatCents,
+  parseToCents,
+  type ProductDto,
+  type ProductVariantDto,
+  type SaleDto,
+  variantLabel,
+} from '@dogui/shared';
+import { type FormEvent, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '@/auth/useAuth';
+import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
+import { useApiGet } from '@/hooks/useApi';
+import { apiFetch } from '@/lib/api';
+import { ic } from '@/lib/icon';
+import { normalize } from '@/lib/text';
+import { uuid } from '@/lib/uuid';
+import { PaymentModal } from '../caja/PaymentModal';
+
+interface CartLine {
+  variant: ProductVariantDto;
+  productName: string;
+  ivaRateBp: number | null;
+  quantity: number;
+}
+
+interface Discount {
+  type: 'MONTO' | 'PORCENTAJE';
+  value: number;
+  reason: string;
+}
+
+/**
+ * Vender en caja: se escanea cada prenda (un lector USB escribe el código y presiona Enter) o se
+ * busca por nombre; se cobra con el mismo cobro de siempre y el stock se descuenta solo.
+ */
+export function VenderPage() {
+  const { me } = useAuth();
+  const session = useApiGet<CashSessionDto | undefined>('/cash-sessions/current');
+  const products = useApiGet<ProductDto[]>('/products');
+  const [q, setQ] = useState('');
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [discount, setDiscount] = useState<Discount | null>(null);
+  const [choosing, setChoosing] = useState<ProductDto | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [discountOpen, setDiscountOpen] = useState(false);
+  // Un id por venta: si se corta la conexión y se reintenta, no se cobra dos veces.
+  const [clientId, setClientId] = useState(uuid);
+  const owner = me?.user.role === 'DUENO';
+
+  const term = normalize(q.trim());
+  const matches = useMemo(
+    () =>
+      term
+        ? (products.data ?? []).filter((p) =>
+            normalize(`${p.name} ${p.brand ?? ''} ${p.categoryName ?? ''}`).includes(term),
+          )
+        : [],
+    [products.data, term],
+  );
+
+  const totals = useMemo(() => {
+    if (!me) return null;
+    try {
+      return calculateBill(
+        cart.map((l) => ({
+          unitPriceCents: l.variant.priceCents,
+          quantity: l.quantity,
+          ivaRateBp: l.ivaRateBp,
+        })),
+        {
+          ivaRateBp: me.restaurant.ivaRateBp,
+          pricesIncludeIva: me.restaurant.pricesIncludeIva,
+          serviceEnabled: false,
+          serviceRateBp: 0,
+        },
+        discount,
+      );
+    } catch {
+      return null;
+    }
+  }, [cart, discount, me]);
+
+  function add(p: ProductDto, v: ProductVariantDto) {
+    setProblem(null);
+    const inCart = cart.find((l) => l.variant.id === v.id)?.quantity ?? 0;
+    if (inCart + 1 > v.stock) {
+      setProblem(`No hay más de ${p.name} ${variantLabel(v)}: quedan ${Math.max(v.stock, 0)}.`);
+      return;
+    }
+    setCart((c) =>
+      inCart
+        ? c.map((l) => (l.variant.id === v.id ? { ...l, quantity: l.quantity + 1 } : l))
+        : [...c, { variant: v, productName: p.name, ivaRateBp: p.ivaRateBp, quantity: 1 }],
+    );
+    setQ('');
+    setChoosing(null);
+    // El cursor vuelve al buscador: la siguiente prenda se escanea sin tocar la pantalla.
+    document.getElementById('vender-scan')?.focus();
+  }
+
+  /** Enter: código exacto → suma 1; un solo producto → elegir talla y color. */
+  function onScan(e: FormEvent) {
+    e.preventDefault();
+    const code = q.trim();
+    if (!code) return;
+    for (const p of products.data ?? []) {
+      const v = p.variants.find((x) => x.active && x.barcode === code);
+      if (v) return add(p, v);
+    }
+    if (matches.length === 1) return pick(matches[0]!);
+    setProblem(matches.length ? null : 'No hay ninguna prenda con ese código o nombre.');
+  }
+
+  function pick(p: ProductDto) {
+    const sellable = p.variants.filter((v) => v.active && v.stock > 0);
+    if (sellable.length === 1) return add(p, sellable[0]!);
+    setChoosing(p);
+  }
+
+  function setQty(id: string, n: number) {
+    setCart((c) =>
+      c
+        .map((l) =>
+          l.variant.id === id ? { ...l, quantity: Math.min(Math.max(n, 0), l.variant.stock) } : l,
+        )
+        .filter((l) => l.quantity > 0),
+    );
+  }
+
+  function reset() {
+    setCart([]);
+    setDiscount(null);
+    setClientId(uuid());
+    void products.reload();
+  }
+
+  if (session.loading && !session.data) return <p className="text-slate-400">Cargando…</p>;
+  if (!session.data) {
+    return (
+      <section className="flex flex-col items-start gap-3 rounded-2xl bg-slate-900 p-6">
+        <h2 className="flex items-center gap-2 text-2xl font-bold">
+          <Lock className="h-6 w-6 text-amber-400" aria-hidden /> La caja está cerrada
+        </h2>
+        <p className="text-slate-300">
+          Ábrela con el efectivo inicial del cajón para empezar a vender.
+        </p>
+        <Link to="/caja/apertura" className="btn-primary">
+          Abrir caja
+        </Link>
+      </section>
+    );
+  }
+
+  const units = cart.reduce((s, l) => s + l.quantity, 0);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto text-2xl font-bold">Vender</h2>
+        <span className="text-sm text-slate-400">Caja abierta por {session.data.openedByName}</span>
+        <Link to="/caja/cierre" className="btn-secondary text-base">
+          Cerrar caja
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex flex-col gap-3">
+          <form onSubmit={onScan} className="flex gap-2">
+            <TextInput
+              id="vender-scan"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setProblem(null);
+              }}
+              placeholder="Escanea la prenda o escribe su nombre"
+              aria-label="Código o nombre de la prenda"
+              autoFocus
+            />
+            <button type="submit" className="btn-primary shrink-0">
+              <ScanLine className="h-5 w-5" aria-hidden /> Agregar
+            </button>
+          </form>
+          <ErrorText>{problem ?? products.error}</ErrorText>
+
+          {choosing && (
+            <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-4 ring-1 ring-brand-500/50">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xl font-bold">{choosing.name}: elige talla y color</h3>
+                <button
+                  type="button"
+                  className="btn-secondary text-base"
+                  onClick={() => setChoosing(null)}
+                >
+                  Cancelar
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {choosing.variants
+                  .filter((v) => v.active)
+                  .map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      disabled={v.stock <= 0}
+                      onClick={() => add(choosing, v)}
+                      className="flex flex-col items-start rounded-xl bg-slate-800 px-4 py-2 text-left font-semibold hover:bg-slate-700 disabled:opacity-40"
+                    >
+                      {variantLabel(v)}
+                      <span className="text-sm font-normal text-slate-400">
+                        {v.stock > 0
+                          ? `${v.stock} disp. · ${formatCents(v.priceCents)}`
+                          : 'Agotada'}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            </section>
+          )}
+
+          {!choosing && matches.length > 0 && (
+            <ul className="flex max-h-[40vh] flex-col gap-2 overflow-y-auto">
+              {matches.slice(0, 30).map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => pick(p)}
+                    disabled={p.totalStock === 0}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-3 text-left ring-1 ring-slate-800 hover:ring-brand-500 disabled:opacity-50"
+                  >
+                    <span className="font-semibold">{p.name}</span>
+                    <span className="text-slate-400">
+                      {formatCents(p.priceCents)} ·{' '}
+                      {p.totalStock > 0 ? `${p.totalStock} disp.` : 'Agotado'}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-4 lg:sticky lg:top-[130px] lg:self-start">
+          <h3 className="flex items-center gap-2 text-xl font-bold">
+            <ShoppingCart className="h-5 w-5" aria-hidden /> Venta
+            {units > 0 && (
+              <span className="text-base font-normal text-slate-400">· {units} prendas</span>
+            )}
+          </h3>
+          {cart.length === 0 ? (
+            <p className="text-slate-400">Escanea las prendas para agregarlas.</p>
+          ) : (
+            <ul className="divide-y divide-slate-800">
+              {cart.map((l) => (
+                <li key={l.variant.id} className="flex flex-col gap-1 py-2">
+                  <div className="flex justify-between gap-2">
+                    <span className="min-w-0">
+                      <span className="font-semibold">{l.productName}</span>{' '}
+                      <span className="text-slate-400">{variantLabel(l.variant)}</span>
+                    </span>
+                    <span className="shrink-0 font-bold tabular-nums">
+                      {formatCents(l.variant.priceCents * l.quantity)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn-secondary min-h-0 px-2 py-1"
+                      aria-label={`Quitar uno de ${l.productName}`}
+                      onClick={() => setQty(l.variant.id, l.quantity - 1)}
+                    >
+                      <Minus className="h-4 w-4" aria-hidden />
+                    </button>
+                    <span className="w-8 text-center font-bold tabular-nums">{l.quantity}</span>
+                    <button
+                      type="button"
+                      className="btn-secondary min-h-0 px-2 py-1"
+                      aria-label={`Agregar uno de ${l.productName}`}
+                      disabled={l.quantity >= l.variant.stock}
+                      onClick={() => setQty(l.variant.id, l.quantity + 1)}
+                    >
+                      <Plus className="h-4 w-4" aria-hidden />
+                    </button>
+                    <span className="text-sm text-slate-400">
+                      a {formatCents(l.variant.priceCents)}
+                    </span>
+                    <button
+                      type="button"
+                      className="ml-auto rounded-lg p-2 text-slate-400 hover:bg-slate-800"
+                      aria-label={`Quitar ${l.productName}`}
+                      onClick={() => setQty(l.variant.id, 0)}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {totals && cart.length > 0 && (
+            <div className="flex flex-col gap-1 border-t border-slate-800 pt-3 tabular-nums">
+              {totals.discountCents > 0 && (
+                <Row label={`Descuento (${discount?.reason})`} cents={-totals.discountCents} />
+              )}
+              <Row label="Subtotal sin IVA" cents={totals.baseCents} />
+              <Row label="IVA" cents={totals.ivaCents} />
+              <div className="flex justify-between text-2xl font-extrabold">
+                <span>Total</span>
+                <span>{formatCents(totals.totalCents)}</span>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {owner && cart.length > 0 && (
+              <button
+                type="button"
+                className="btn-secondary text-base"
+                onClick={() => setDiscountOpen(true)}
+              >
+                <Percent className={ic} aria-hidden />{' '}
+                {discount ? 'Cambiar descuento' : 'Descuento'}
+              </button>
+            )}
+            {cart.length > 0 && (
+              <button type="button" className="btn-secondary text-base" onClick={reset}>
+                Vaciar
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            className="btn-primary h-14 text-xl"
+            disabled={cart.length === 0 || !totals}
+            onClick={() => setPaying(true)}
+          >
+            {totals && cart.length > 0 ? `Cobrar ${formatCents(totals.totalCents)}` : 'Cobrar'}
+          </button>
+        </section>
+      </div>
+
+      {paying && totals && me && (
+        <PaymentModal
+          totalCents={totals.totalCents}
+          title={`Cobrar ${formatCents(totals.totalCents)}`}
+          limitCents={me.restaurant.consumidorFinalLimitCents}
+          submit={async (body) => {
+            const r = await apiFetch<{ sale: SaleDto; changeCents: number }>('/sales', {
+              method: 'POST',
+              body: {
+                clientId,
+                items: cart.map((l) => ({ variantId: l.variant.id, quantity: l.quantity })),
+                discount,
+                ...body,
+              },
+            });
+            return {
+              changeCents: r.changeCents,
+              number: r.sale.number,
+              printPath: `/tienda/venta/${r.sale.id}`,
+            };
+          }}
+          onClose={() => setPaying(false)}
+          onPaid={reset}
+        />
+      )}
+      {discountOpen && totals && (
+        <DiscountModal
+          current={discount}
+          grossCents={totals.grossCents}
+          onClose={() => setDiscountOpen(false)}
+          onSave={(d) => {
+            setDiscount(d);
+            setDiscountOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Row({ label, cents }: { label: string; cents: number }) {
+  return (
+    <div className="flex justify-between text-slate-300">
+      <span>{label}</span>
+      <span>{formatCents(cents)}</span>
+    </div>
+  );
+}
+
+function DiscountModal({
+  current,
+  grossCents,
+  onClose,
+  onSave,
+}: {
+  current: Discount | null;
+  grossCents: number;
+  onClose(): void;
+  onSave(d: Discount | null): void;
+}) {
+  const [type, setType] = useState<Discount['type']>(current?.type ?? 'PORCENTAJE');
+  const [value, setValue] = useState(
+    current
+      ? current.type === 'PORCENTAJE'
+        ? String(current.value / 100)
+        : (current.value / 100).toFixed(2).replace('.', ',')
+      : '',
+  );
+  const [reason, setReason] = useState(current?.reason ?? '');
+  const [problem, setProblem] = useState<string | null>(null);
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    const n =
+      type === 'PORCENTAJE'
+        ? Math.round(Number(value.replace(',', '.')) * 100)
+        : parseToCents(value);
+    if (!n || n <= 0 || (type === 'PORCENTAJE' ? n > 10_000 : n > grossCents)) {
+      setProblem('Escribe un descuento válido (no mayor que la venta).');
+      return;
+    }
+    if (reason.trim().length < 3) {
+      setProblem('Escribe el motivo del descuento.');
+      return;
+    }
+    onSave({ type, value: n, reason: reason.trim() });
+  }
+
+  return (
+    <Modal open title="Descuento" onClose={onClose}>
+      <form onSubmit={save} className="flex flex-col gap-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Tipo">
+            {(id) => (
+              <Select
+                id={id}
+                value={type}
+                onChange={(e) => setType(e.target.value as Discount['type'])}
+              >
+                <option value="PORCENTAJE">Porcentaje (%)</option>
+                <option value="MONTO">Monto (USD)</option>
+              </Select>
+            )}
+          </Field>
+          <Field label={type === 'PORCENTAJE' ? 'Porcentaje' : 'Monto'}>
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="decimal"
+                required
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+        <Field label="Motivo" hint="Ej.: cliente frecuente, prenda con detalle, liquidación.">
+          {(id) => (
+            <TextInput
+              id={id}
+              required
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
+        </Field>
+        <ErrorText>{problem}</ErrorText>
+        <div className="flex gap-2">
+          <button type="submit" className="btn-primary flex-1">
+            Aplicar
+          </button>
+          {current && (
+            <button type="button" className="btn-secondary" onClick={() => onSave(null)}>
+              Quitar
+            </button>
+          )}
+        </div>
+      </form>
+    </Modal>
+  );
+}

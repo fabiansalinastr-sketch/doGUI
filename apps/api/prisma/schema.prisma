@@ -173,6 +173,9 @@ model Restaurant {
   stockMoves    StockMovement[]
 
   @@map("restaurants")
+  sales         Sale[]
+  saleItems     SaleItem[]
+  salePayments  SalePayment[]
 }
 
 model User {
@@ -220,6 +223,9 @@ model User {
   @@unique([restaurantId, pinLookup])
   @@index([restaurantId, role])
   @@map("users")
+  salesCreated     Sale[]         @relation("SaleCreatedBy")
+  salesVoided      Sale[]         @relation("SaleVoidedBy")
+  salePayments     SalePayment[]
 }
 
 /// Dispositivo compartido (tablet de cocina, celular de meseros) vinculado por el dueño.
@@ -496,6 +502,7 @@ model Customer {
   @@unique([restaurantId, idNumber])
   @@unique([restaurantId, phone])
   @@map("customers")
+  sales      Sale[]
 }
 
 model CashSession {
@@ -524,6 +531,9 @@ model CashSession {
 
   @@index([restaurantId, openedAt])
   @@map("cash_sessions")
+  sales        Sale[]        @relation("SaleSession")
+  salesVoided  Sale[]        @relation("SaleVoidSession")
+  salePayments SalePayment[]
 }
 
 /// Una "parte" de la cuenta de un pedido. Sin dividir, un pedido tiene una sola Bill.
@@ -806,6 +816,7 @@ model ProductVariant {
   @@unique([productId, size, color])
   @@unique([restaurantId, barcode])
   @@map("product_variants")
+  saleItems  SaleItem[]
 }
 
 /// Kardex: cada cambio de stock queda registrado, con su costo y el stock resultante.
@@ -831,4 +842,110 @@ model StockMovement {
 
   @@index([restaurantId, variantId, createdAt])
   @@map("stock_movements")
+}
+
+// ─────────────────────────── Tienda: ventas en caja ───────────────────────────
+
+/** Venta de mostrador de una tienda: su comprobante usa la misma numeración del negocio. */
+model Sale {
+  id            String         @id @default(uuid()) @db.Uuid
+  restaurantId  String         @db.Uuid
+  /// Id que genera la pantalla: un reintento no cobra dos veces.
+  clientId      String         @db.Uuid
+  cashSessionId String         @db.Uuid
+  /// 001-001-000000123
+  number        String
+  sequential    Int
+  /// VENDIDA | ANULADA
+  status        String         @default("VENDIDA")
+
+  customerId       String?        @db.Uuid
+  customerIdType   CustomerIdType
+  customerIdNumber String
+  customerName     String
+  customerEmail    String?
+  customerPhone    String?
+  aNombreDe        String?
+
+  ivaRateBp        Int
+  pricesIncludeIva Boolean
+  grossCents       Int
+  discountCents    Int     @default(0)
+  discountReason   String?
+  baseCents        Int
+  ivaCents         Int
+  totalCents       Int
+  /// Desglose por tarifa de IVA [{ivaRateBp, grossCents, baseCents, ivaCents}].
+  taxBreakdown     Json
+
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  /// Anulación: devuelve la mercadería al stock y el dinero sale de la caja donde se anuló.
+  voidedAt          DateTime?  @db.Timestamptz(3)
+  voidedById        String?    @db.Uuid
+  voidReason        String?
+  voidCashSessionId String?    @db.Uuid
+  refundMethod      PayMethod?
+
+  restaurant      Restaurant    @relation(fields: [restaurantId], references: [id])
+  cashSession     CashSession   @relation("SaleSession", fields: [cashSessionId], references: [id])
+  voidCashSession CashSession?  @relation("SaleVoidSession", fields: [voidCashSessionId], references: [id])
+  customer        Customer?     @relation(fields: [customerId], references: [id])
+  createdBy       User          @relation("SaleCreatedBy", fields: [createdById], references: [id])
+  voidedBy        User?         @relation("SaleVoidedBy", fields: [voidedById], references: [id])
+  items           SaleItem[]
+  payments        SalePayment[]
+
+  @@unique([restaurantId, clientId])
+  @@unique([restaurantId, number])
+  @@index([restaurantId, createdAt])
+  @@map("sales")
+}
+
+model SaleItem {
+  id             String @id @default(uuid()) @db.Uuid
+  restaurantId   String @db.Uuid
+  saleId         String @db.Uuid
+  variantId      String @db.Uuid
+  /// Copias al momento de vender (el producto puede cambiar después).
+  productName    String
+  variantLabel   String
+  barcode        String
+  quantity       Int
+  unitPriceCents Int
+  ivaRateBp      Int
+  /// Costo promedio al vender (para la ganancia).
+  unitCostCents  Int
+
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id])
+  sale       Sale           @relation(fields: [saleId], references: [id])
+  variant    ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@index([saleId])
+  @@map("sale_items")
+}
+
+model SalePayment {
+  id            String    @id @default(uuid()) @db.Uuid
+  restaurantId  String    @db.Uuid
+  saleId        String    @db.Uuid
+  cashSessionId String    @db.Uuid
+  method        PayMethod
+  amountCents   Int
+  receivedCents Int?
+  changeCents   Int?
+  reference     String?
+  payerName     String?
+  proofMediaId  String?   @db.Uuid
+  createdById   String    @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id])
+  sale        Sale        @relation(fields: [saleId], references: [id])
+  cashSession CashSession @relation(fields: [cashSessionId], references: [id])
+  createdBy   User        @relation(fields: [createdById], references: [id])
+
+  @@index([cashSessionId])
+  @@map("sale_payments")
 }

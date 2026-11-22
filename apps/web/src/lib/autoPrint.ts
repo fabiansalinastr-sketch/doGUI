@@ -25,7 +25,7 @@ export function setAutoPrint(on: boolean): void {
  * Abre el comprobante listo para imprimir; la pestaña se cierra sola después de imprimir.
  * Devuelve false si el navegador bloqueó la ventana (hay que permitir ventanas emergentes).
  */
-export function openReceiptToPrint(invoiceId: string): boolean {
-  const w = window.open(`/comprobante/${invoiceId}?imprimir=1&cerrar=1`, '_blank');
+export function openReceiptToPrint(path: string): boolean {
+  const w = window.open(`${path}?imprimir=1&cerrar=1`, '_blank');
   return w !== null;
 }

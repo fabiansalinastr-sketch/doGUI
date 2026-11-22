@@ -37,6 +37,9 @@ import { ProductoPage } from './pages/tienda/ProductoPage';
 import { ProductosPage } from './pages/tienda/ProductosPage';
 import { TiendaLayout } from './pages/tienda/TiendaLayout';
 import { TiendaResumenPage } from './pages/tienda/TiendaResumenPage';
+import { VenderPage } from './pages/tienda/VenderPage';
+import { VentaPage } from './pages/tienda/VentaPage';
+import { VentasPage } from './pages/tienda/VentasPage';
 
 export function App() {
   const { pathname } = useLocation();
@@ -87,17 +90,56 @@ export function App() {
             }
           />
           <Route
+            path="/tienda/venta/:id"
+            element={
+              <RequireAuth roles={['CAJERO']}>
+                <VentaPage />
+              </RequireAuth>
+            }
+          />
+          <Route
             path="/tienda"
             element={
-              <RequireAuth roles={['DUENO']}>
+              <RequireAuth roles={['CAJERO']}>
                 <TiendaLayout />
               </RequireAuth>
             }
           >
-            <Route index element={<TiendaResumenPage />} />
-            <Route path="productos" element={<ProductosPage />} />
-            <Route path="productos/:id" element={<ProductoPage />} />
-            <Route path="entrada" element={<EntradaPage />} />
+            <Route path="vender" element={<VenderPage />} />
+            <Route path="ventas" element={<VentasPage />} />
+            {/* Solo el dueño: inventario y resumen. */}
+            <Route
+              index
+              element={
+                <RequireAuth roles={['DUENO']}>
+                  <TiendaResumenPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="productos"
+              element={
+                <RequireAuth roles={['DUENO']}>
+                  <ProductosPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="productos/:id"
+              element={
+                <RequireAuth roles={['DUENO']}>
+                  <ProductoPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="entrada"
+              element={
+                <RequireAuth roles={['DUENO']}>
+                  <EntradaPage />
+                </RequireAuth>
+              }
+            />
           </Route>
           <Route
             path="/admin/carteles-qr"

@@ -11,9 +11,10 @@ export const ROLE_HOME: Record<Role, string> = {
   SUPERVISOR: '/mesero',
 };
 
-/** Pantalla de inicio según el rol y el tipo de negocio (el dueño de una tienda va a /tienda). */
+/** Pantalla de inicio según el rol y el tipo de negocio (en una tienda: dueño → /tienda, caja → vender). */
 export function homeFor(role: Role, businessType?: 'RESTAURANTE' | 'TIENDA'): string {
   if (businessType === 'TIENDA' && role === 'DUENO') return '/tienda';
+  if (businessType === 'TIENDA' && role === 'CAJERO') return '/tienda/vender';
   return ROLE_HOME[role];
 }
 

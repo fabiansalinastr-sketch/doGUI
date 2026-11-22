@@ -5,6 +5,7 @@ import {
   type BillTotals,
   calculateBill,
   formatCents,
+  type PayBillResponse,
   formatRate,
   PAY_METHOD_LABELS,
   SocketEvents,
@@ -360,7 +361,20 @@ export function BillPage() {
 
       {paying && (
         <PaymentModal
-          bill={paying}
+          totalCents={paying.totalCents}
+          title={`Cobrar ${paying.partsCount > 1 ? `parte ${paying.partNumber} de ${paying.partsCount} · ` : ''}${formatCents(paying.totalCents)}`}
+          submit={async (body) => {
+            const r = await apiFetch<PayBillResponse>(`/bills/${paying.id}/pay`, {
+              method: 'POST',
+              body,
+            });
+            return {
+              changeCents: r.changeCents,
+              number: r.invoiceNumber,
+              printPath: `/comprobante/${r.invoiceId}`,
+              note: r.orderClosed ? 'La mesa quedó libre.' : null,
+            };
+          }}
           limitCents={data.consumidorFinalLimitCents}
           onClose={() => setPaying(null)}
           onPaid={() => void reload()}

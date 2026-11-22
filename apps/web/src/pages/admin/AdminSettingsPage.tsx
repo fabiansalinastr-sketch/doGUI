@@ -353,8 +353,8 @@ export function AdminSettingsPage() {
               offLabel="No"
             />
             <span className="text-sm text-slate-400">
-              Si está en «No», la carta no muestra el campo «Indicaciones». Las notas rápidas de cada
-              plato siguen saliendo.
+              Si está en «No», la carta no muestra el campo «Indicaciones». Las notas rápidas de
+              cada plato siguen saliendo.
             </span>
           </div>
           <Field

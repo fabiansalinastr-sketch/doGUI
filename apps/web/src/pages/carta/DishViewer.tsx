@@ -84,7 +84,10 @@ export function DishViewer({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const notes = [...chips, allowNotes ? note.trim() : ''].filter(Boolean).join(', ').slice(0, MAX_NOTES_LENGTH);
+  const notes = [...chips, allowNotes ? note.trim() : '']
+    .filter(Boolean)
+    .join(', ')
+    .slice(0, MAX_NOTES_LENGTH);
   const orderable = canOrder && dish.available && maxUnits > 0;
   const hasMore = !!dish.description || orderable;
   const groups = dish.optionGroups ?? [];

@@ -12,6 +12,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { CartaModule } from './carta/carta.controller';
 import { InventoryModule } from './inventory/inventory.controller';
+import { SalesModule } from './sales/sales.controller';
 import { MediaModule } from './media/media.controller';
 import { PlatformModule } from './platform/platform.controller';
 import { ReportsModule } from './reports/reports.controller';
@@ -44,6 +45,7 @@ import { UsersModule } from './users/users.module';
     MediaModule,
     CartaModule,
     InventoryModule,
+    SalesModule,
   ],
 })
 export class AppModule {}

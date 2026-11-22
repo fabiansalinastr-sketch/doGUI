@@ -1,11 +1,11 @@
 import { Check, Printer } from 'lucide-react';
 import {
-  type BillDto,
   type CustomerDto,
   formatCents,
   parseToCents,
   PAY_METHOD_LABELS,
-  type PayBillResponse,
+  type CustomerInput,
+  type PaymentInput,
   type PayMethod,
   validarCedula,
   validarRuc,
@@ -56,19 +56,40 @@ function validId(type: IdType, v: string): boolean {
   return true;
 }
 
+/** Lo que devuelve un cobro: para mostrar el vuelto y abrir el comprobante. */
+export interface PaidResult {
+  changeCents: number;
+  number: string;
+  /** Dirección del comprobante para imprimir (sin parámetros). */
+  printPath: string;
+  /** Aviso extra (ej.: «La mesa quedó libre»). */
+  note?: string | null;
+}
+
+/**
+ * Cobro: cliente del comprobante y pagos (efectivo con vuelto, tarjeta, transferencia con foto).
+ * Sirve para la cuenta de un restaurante y para una venta de tienda: quien lo usa decide cómo
+ * se registra el cobro (`submit`).
+ */
 export function PaymentModal({
-  bill,
+  totalCents,
+  title,
   limitCents,
+  submit,
   onClose,
   onPaid,
 }: {
-  bill: BillDto;
+  totalCents: number;
+  title: string;
   limitCents: number;
+  submit(body: { customer: CustomerInput; payments: PaymentInput[] }): Promise<PaidResult>;
   onClose(): void;
   onPaid(): void;
 }) {
   const action = useAction();
-  const total = bill.totalCents;
+  // El total se fija al abrir: al cobrar, quien abrió el cobro puede vaciar su carrito o
+  // recargar la cuenta, y el aviso de «Cobro registrado» debe seguir mostrando lo cobrado.
+  const [total] = useState(totalCents);
   const overLimit = total > limitCents;
 
   const [idType, setIdType] = useState<IdType>(overLimit ? 'CEDULA' : 'CONSUMIDOR_FINAL');
@@ -87,7 +108,7 @@ export function PaymentModal({
       proofMediaId: null,
     },
   ]);
-  const [result, setResult] = useState<PayBillResponse | null>(null);
+  const [result, setResult] = useState<PaidResult | null>(null);
   const [autoPrint, setAutoPrintState] = useState(getAutoPrint);
   const [printBlocked, setPrintBlocked] = useState(false);
 
@@ -160,7 +181,7 @@ export function PaymentModal({
   }
 
   async function pay() {
-    const body = {
+    const body: { customer: CustomerInput; payments: PaymentInput[] } = {
       customer:
         idType === 'CONSUMIDOR_FINAL'
           ? { idType, name: name.trim() || null }
@@ -183,13 +204,11 @@ export function PaymentModal({
                 : {}),
             })),
     };
-    const r = await action.run(() =>
-      apiFetch<PayBillResponse>(`/bills/${bill.id}/pay`, { method: 'POST', body }),
-    );
+    const r = await action.run(() => submit(body));
     if (r) {
       setResult(r);
       onPaid();
-      if (autoPrint && !openReceiptToPrint(r.invoiceId)) setPrintBlocked(true);
+      if (autoPrint && !openReceiptToPrint(r.printPath)) setPrintBlocked(true);
     }
   }
 
@@ -204,8 +223,8 @@ export function PaymentModal({
             Vuelto: {formatCents(result.changeCents)}
           </p>
         )}
-        <p className="text-slate-300">Comprobante {result.invoiceNumber}</p>
-        {result.orderClosed && <p className="font-bold text-emerald-300">La mesa quedó libre.</p>}
+        <p className="text-slate-300">Comprobante {result.number}</p>
+        {result.note && <p className="font-bold text-emerald-300">{result.note}</p>}
         {printBlocked && (
           <p className="text-sm text-amber-300">
             El navegador bloqueó la impresión automática: permite las ventanas emergentes de doGui o
@@ -214,7 +233,7 @@ export function PaymentModal({
         )}
         <div className="grid grid-cols-2 gap-2">
           <a
-            href={`/comprobante/${result.invoiceId}?imprimir=1`}
+            href={`${result.printPath}?imprimir=1`}
             target="_blank"
             rel="noreferrer"
             className="btn-secondary"
@@ -232,7 +251,7 @@ export function PaymentModal({
   return (
     <Modal
       open
-      title={`Cobrar ${bill.partsCount > 1 ? `parte ${bill.partNumber} de ${bill.partsCount} · ` : ''}${formatCents(total)}`}
+      title={title}
       onClose={onClose}
       footer={
         <div className="flex w-full flex-col gap-2">
