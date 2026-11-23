@@ -22,3 +22,4 @@ export * from './inventory';
 export * from './sales';
 export * from './tiendaOnline';
 export * from './delivery';
+export * from './webOrders';

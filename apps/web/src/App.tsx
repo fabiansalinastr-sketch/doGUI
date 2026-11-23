@@ -39,6 +39,9 @@ import { TiendaLayout } from './pages/tienda/TiendaLayout';
 import { TiendaResumenPage } from './pages/tienda/TiendaResumenPage';
 import { PedidosWebPage } from './pages/tienda/PedidosWebPage';
 import { RepartoPage } from './pages/reparto/RepartoPage';
+import { PedidosOnlinePage } from './pages/pedidos-web/PedidosOnlinePage';
+import { PedirPage } from './pages/carta/PedirPage';
+import { PedidoWebPage } from './pages/carta/PedidoWebPage';
 import { TiendaOnlinePage } from './pages/tienda/TiendaOnlinePage';
 import { VenderPage } from './pages/tienda/VenderPage';
 import { VentaPage } from './pages/tienda/VentaPage';
@@ -57,11 +60,13 @@ export function App() {
     );
   }
   // Tienda online del cliente (QR de la tienda): tampoco usa sesión.
-  if (pathname.startsWith('/t/')) {
+  if (pathname.startsWith('/t/') || pathname.startsWith('/pedir/')) {
     return (
       <Routes>
         <Route path="/t/:slug" element={<TiendaPublicaPage />} />
         <Route path="/t/:slug/pedido/:token" element={<PedidoPublicoPage />} />
+        <Route path="/pedir/:slug" element={<PedirPage />} />
+        <Route path="/pedir/:slug/pedido/:token" element={<PedidoWebPage />} />
       </Routes>
     );
   }
@@ -187,6 +192,7 @@ export function App() {
             <Route path="usuarios" element={<AdminUsersPage />} />
             <Route path="clientes" element={<AdminCustomersPage />} />
             <Route path="ajustes" element={<AdminSettingsPage />} />
+            <Route path="pedidos-online" element={<TiendaOnlinePage kind="RESTAURANTE" />} />
           </Route>
           <Route
             path="/mesero"
@@ -225,6 +231,14 @@ export function App() {
             element={
               <RequireAuth roles={['MESERO']}>
                 <OrderComposerPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/pedidos-web"
+            element={
+              <RequireAuth roles={['CAJERO', 'MESERO']}>
+                <PedidosOnlinePage />
               </RequireAuth>
             }
           />

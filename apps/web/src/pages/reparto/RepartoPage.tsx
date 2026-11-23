@@ -14,7 +14,16 @@ import { useLiveReload } from '@/hooks/useLiveReload';
 import { apiFetch } from '@/lib/api';
 import { ic } from '@/lib/icon';
 
-const LIVE = [SocketEvents.STORE_ORDERS_CHANGED] as const;
+const LIVE = [
+  SocketEvents.STORE_ORDERS_CHANGED,
+  SocketEvents.WEB_ORDERS_CHANGED,
+  SocketEvents.ORDER_UPDATED,
+] as const;
+/** Ruta de la entrega según sea de la tienda o del restaurante. */
+const base = (j: DeliveryJobDto) =>
+  `/delivery/${j.kind === 'TIENDA' ? 'store-orders' : 'web-orders'}/${j.id}`;
+/** Hay que cobrar al entregar (y nadie lo cobró todavía). */
+const mustCollect = (j: DeliveryJobDto) => j.payment === 'AL_RECIBIR' && !j.paid && !j.collected;
 const hour = (iso: string) =>
   new Date(iso).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' });
 
@@ -26,9 +35,7 @@ export function RepartoPage() {
   useLiveReload(LIVE, () => list.reload());
 
   async function depart(j: DeliveryJobDto) {
-    if (
-      await action.run(() => apiFetch(`/delivery/store-orders/${j.id}/depart`, { method: 'POST' }))
-    ) {
+    if (await action.run(() => apiFetch(`${base(j)}/depart`, { method: 'POST' }))) {
       await list.reload();
     }
   }
@@ -46,7 +53,7 @@ export function RepartoPage() {
             <Bike className="h-12 w-12 text-slate-500" aria-hidden />
             <p className="text-lg font-semibold">No tienes entregas pendientes.</p>
             <p className="text-slate-400">
-              Cuando la tienda te asigne un pedido aparecerá aquí solo, sin recargar.
+              Cuando te asignen un pedido aparecerá aquí solo, sin recargar.
             </p>
           </div>
         )}
@@ -75,7 +82,7 @@ export function RepartoPage() {
 
 function JobCard({ job: j, busy, onMain }: { job: DeliveryJobDto; busy: boolean; onMain(): void }) {
   const wa = whatsappNumber(j.phone);
-  const collect = j.payment === 'AL_RECIBIR' && !j.paid;
+  const collect = mustCollect(j);
   return (
     <article className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-4 ring-1 ring-slate-800">
       <div className="flex flex-wrap items-center gap-2">
@@ -83,6 +90,16 @@ function JobCard({ job: j, busy, onMain }: { job: DeliveryJobDto; busy: boolean;
         {j.zoneName && (
           <span className="rounded-full bg-slate-700 px-2.5 py-0.5 text-sm font-bold">
             {j.zoneName}
+          </span>
+        )}
+        {j.kitchenReady === false && j.status !== 'ENVIADO' && (
+          <span className="rounded-full bg-sky-700 px-2.5 py-0.5 text-sm font-bold">
+            Aún en cocina
+          </span>
+        )}
+        {j.kitchenReady && j.status !== 'ENVIADO' && (
+          <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-sm font-bold">
+            Listo para salir
           </span>
         )}
         <span className="ml-auto text-sm text-slate-400">
@@ -143,7 +160,9 @@ function JobCard({ job: j, busy, onMain }: { job: DeliveryJobDto; busy: boolean;
           ? `Cobrar ${formatCents(j.totalCents)}`
           : j.paid
             ? `Pagado · ${formatCents(j.totalCents)}`
-            : `Transferencia · ${formatCents(j.totalCents)} (la tienda confirma el pago)`}
+            : j.collected
+              ? `Cobrado · ${formatCents(j.totalCents)} (entrégalo en caja)`
+              : `Transferencia · ${formatCents(j.totalCents)} (${j.kind === 'TIENDA' ? 'la tienda' : 'el local'} confirma el pago)`}
       </p>
 
       <button type="button" className="btn-primary text-lg" disabled={busy} onClick={onMain}>
@@ -169,10 +188,10 @@ function DeliverModal({
   onDone(): Promise<void>;
 }) {
   const action = useAction();
-  const collect = job.payment === 'AL_RECIBIR' && !job.paid;
+  const collect = mustCollect(job);
   async function finish() {
     const r = await action.run(() =>
-      apiFetch(`/delivery/store-orders/${job.id}/deliver`, {
+      apiFetch(`${base(job)}/deliver`, {
         method: 'POST',
         body: { collected: collect },
       }),

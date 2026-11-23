@@ -17,12 +17,14 @@ import {
   type DriverDto,
   MAX_PRICE_CENTS,
   type StoreOrderDto,
+  type WebOrderDto,
 } from '@dogui/shared';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { CurrentUser, Roles } from '../auth/decorators';
 import { trim } from '../common/dto';
 import { TiendaOnlineModule } from '../tienda-online/tienda-online.controller';
+import { WebOrdersModule } from '../web-orders/web-orders.controller';
 import { DeliveryService } from './delivery.service';
 
 const UUID = new ParseUUIDPipe({ version: '4' });
@@ -109,7 +111,7 @@ export class DeliveryController {
     return this.svc.removeZone(id);
   }
 
-  @Roles('CAJERO')
+  @Roles('CAJERO', 'MESERO')
   @Get('delivery/drivers')
   drivers(): Promise<DriverDto[]> {
     return this.svc.drivers();
@@ -138,10 +140,28 @@ export class DeliveryController {
   ): Promise<StoreOrderDto> {
     return this.svc.deliver(id, !!dto.collected, actor);
   }
+
+  @Roles('REPARTIDOR')
+  @Post('delivery/web-orders/:id/depart')
+  @HttpCode(200)
+  departWeb(@Param('id', UUID) id: string, @CurrentUser() actor: AuthUser): Promise<WebOrderDto> {
+    return this.svc.departWeb(id, actor);
+  }
+
+  @Roles('REPARTIDOR')
+  @Post('delivery/web-orders/:id/deliver')
+  @HttpCode(200)
+  deliverWeb(
+    @Param('id', UUID) id: string,
+    @Body() dto: DeliverDto,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<WebOrderDto> {
+    return this.svc.deliverWeb(id, !!dto.collected, actor);
+  }
 }
 
 @Module({
-  imports: [TiendaOnlineModule],
+  imports: [TiendaOnlineModule, WebOrdersModule],
   controllers: [DeliveryController],
   providers: [DeliveryService],
 })

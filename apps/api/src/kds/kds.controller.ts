@@ -97,5 +97,5 @@ export class KdsController {
   }
 }
 
-@Module({ controllers: [KdsController], providers: [KdsService] })
+@Module({ controllers: [KdsController], providers: [KdsService], exports: [KdsService] })
 export class KdsModule {}

@@ -14,7 +14,32 @@ const money = (c: number) => (c / 100).toFixed(2).replace('.', ',');
  * Ajustes de la tienda online: abrirla, cómo se entrega y se paga, y el enlace con su QR para
  * imprimir (vitrina, mostrador, bolsas, redes).
  */
-export function TiendaOnlinePage() {
+/** Textos que cambian entre la tienda online y los pedidos online del restaurante. */
+const TEXT = {
+  TIENDA: {
+    title: 'Tienda online',
+    path: '/t/',
+    closed:
+      'Cerrada, el enlace y el QR muestran «Tienda no disponible». Los productos se ocultan uno por uno al editarlos.',
+    place: 'la tienda',
+    whatsapp: 'WhatsApp de la tienda',
+    qrTitle: 'Compra desde tu celular',
+    qrText: 'Escanea y mira tallas, colores y precios',
+  },
+  RESTAURANTE: {
+    title: 'Pedidos online',
+    path: '/pedir/',
+    closed:
+      'Cerrada, el enlace muestra «no recibe pedidos». La carta es la misma del salón: los platos agotados no se pueden pedir.',
+    place: 'el local',
+    whatsapp: 'WhatsApp del local',
+    qrTitle: 'Pide a domicilio',
+    qrText: 'Escanea, elige tus platos y te lo llevamos',
+  },
+} as const;
+
+export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTAURANTE' }) {
+  const t = TEXT[kind];
   const s = useApiGet<StoreOnlineSettingsDto>('/store-online');
   const action = useAction();
   const [form, setForm] = useState<{
@@ -45,7 +70,7 @@ export function TiendaOnlinePage() {
     });
   }, [s.data]);
 
-  const url = s.data ? `${window.location.origin}/t/${s.data.slug}` : '';
+  const url = s.data ? `${window.location.origin}${t.path}${s.data.slug}` : '';
   useEffect(() => {
     if (!url) return;
     void QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 1, width: 720 }).then(setQr);
@@ -103,28 +128,25 @@ export function TiendaOnlinePage() {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
       <form onSubmit={save} className="flex flex-col gap-5 rounded-2xl bg-slate-900 p-5">
-        <h2 className="text-2xl font-bold">Tienda online</h2>
+        <h2 className="text-2xl font-bold">{t.title}</h2>
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold">¿Está abierta?</span>
           <Toggle
             checked={form.online}
             onChange={(v) => set('online', v)}
-            label="Tienda online abierta"
+            label={`${t.title}: abierta`}
             onLabel="Abierta"
             offLabel="Cerrada"
           />
-          <span className="text-sm text-slate-400">
-            Cerrada, el enlace y el QR muestran «Tienda no disponible». Los productos se ocultan uno
-            por uno al editarlos.
-          </span>
+          <span className="text-sm text-slate-400">{t.closed}</span>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <span className="font-semibold">Retiro en la tienda</span>
+            <span className="font-semibold">Retiro en {t.place}</span>
             <Toggle
               checked={form.retiro}
               onChange={(v) => set('retiro', v)}
-              label="Retiro en la tienda"
+              label={`Retiro en ${t.place}`}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -173,7 +195,7 @@ export function TiendaOnlinePage() {
           </div>
         )}
         <Field
-          label="WhatsApp de la tienda"
+          label={t.whatsapp}
           hint="Celular de Ecuador. Los clientes te escriben con su número de pedido."
         >
           {(id) => (
@@ -231,9 +253,9 @@ export function TiendaOnlinePage() {
         </div>
         {qr && (
           <div className="tienda-qr flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-center text-slate-900">
-            <p className="text-lg font-extrabold">Compra desde tu celular</p>
-            <img src={qr} alt="Código QR de la tienda online" className="w-full max-w-[260px]" />
-            <p className="text-sm font-semibold">Escanea y mira tallas, colores y precios</p>
+            <p className="text-lg font-extrabold">{t.qrTitle}</p>
+            <img src={qr} alt={`Código QR: ${t.title}`} className="w-full max-w-[260px]" />
+            <p className="text-sm font-semibold">{t.qrText}</p>
           </div>
         )}
         <button
@@ -254,9 +276,7 @@ export function TiendaOnlinePage() {
           <Printer className={ic} aria-hidden /> Imprimir el QR
         </button>
         {!s.data.online && (
-          <p className="text-sm text-amber-300">
-            La tienda está cerrada: ábrela para que el QR funcione.
-          </p>
+          <p className="text-sm text-amber-300">Está cerrada: ábrela para que el QR funcione.</p>
         )}
       </aside>
     </div>

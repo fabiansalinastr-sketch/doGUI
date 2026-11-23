@@ -15,6 +15,7 @@ import { InventoryModule } from './inventory/inventory.controller';
 import { SalesModule } from './sales/sales.controller';
 import { TiendaOnlineModule } from './tienda-online/tienda-online.controller';
 import { DeliveryModule } from './delivery/delivery.controller';
+import { WebOrdersModule } from './web-orders/web-orders.controller';
 import { MediaModule } from './media/media.controller';
 import { PlatformModule } from './platform/platform.controller';
 import { ReportsModule } from './reports/reports.controller';
@@ -50,6 +51,7 @@ import { UsersModule } from './users/users.module';
     SalesModule,
     TiendaOnlineModule,
     DeliveryModule,
+    WebOrdersModule,
   ],
 })
 export class AppModule {}

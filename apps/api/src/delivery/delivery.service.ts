@@ -13,12 +13,14 @@ import {
   type DriverDto,
   MAX_DELIVERY_ZONES,
   type StoreOrderDto,
+  type WebOrderDto,
 } from '@dogui/shared';
 import { type DeliveryZone } from '@prisma/client';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { requireRestaurantId } from '../tenancy/tenant-context';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
 import { TiendaOnlineService } from '../tienda-online/tienda-online.service';
+import { WebOrdersService } from '../web-orders/web-orders.service';
 
 const OPEN = ['CONFIRMADO', 'LISTO', 'ENVIADO'];
 
@@ -28,6 +30,7 @@ export class DeliveryService {
   constructor(
     private readonly tp: TenantPrismaService,
     private readonly store: TiendaOnlineService,
+    private readonly web: WebOrdersService,
   ) {}
 
   // ─────────────────────────── Zonas ───────────────────────────
@@ -102,8 +105,56 @@ export class DeliveryService {
     });
   }
 
-  /** Entregas abiertas del repartidor (el dueño ve todas las asignadas). */
+  /** Entregas abiertas del repartidor (el dueño ve todas las asignadas): tienda y restaurante. */
   async mine(actor: AuthUser): Promise<DeliveryJobDto[]> {
+    const [store, web] = await Promise.all([this.storeJobs(actor), this.webJobs(actor)]);
+    return [...store, ...web].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  private async webJobs(actor: AuthUser): Promise<DeliveryJobDto[]> {
+    const rows = await this.web.driverRows(actor);
+    return rows.map(({ row: o, lines }) => ({
+      kind: 'RESTAURANTE',
+      id: o.id,
+      number: o.number,
+      status: o.status as DeliveryJobDto['status'],
+      kitchenReady: this.web.kitchenReady(o),
+      customerName: o.customerName,
+      phone: o.phone,
+      address: o.address ?? '',
+      reference: o.reference,
+      zoneName: o.zoneName,
+      notes: o.notes,
+      payment: o.payment as DeliveryJobDto['payment'],
+      paid: o.order?.status === 'CERRADO',
+      collected: !!o.collectedAt,
+      totalCents: o.totalCents,
+      items: lines.map((l) => ({
+        name: l.options ? `${l.dishName} (${l.options})` : l.dishName,
+        quantity: l.quantity,
+      })),
+      createdAt: o.createdAt.toISOString(),
+      departedAt: o.departedAt?.toISOString() ?? null,
+    }));
+  }
+
+  /** Sale con un pedido del restaurante (aunque la cocina no haya marcado todo listo). */
+  async departWeb(id: string, actor: AuthUser): Promise<WebOrderDto> {
+    await this.web.driverJob(id, actor, 'ACEPTADO');
+    return this.web.advance(id, actor, { expect: 'ENVIADO' });
+  }
+
+  /** Entregado; si se paga al recibir, el repartidor confirma que cobró (caja lo registra luego). */
+  async deliverWeb(id: string, collected: boolean, actor: AuthUser): Promise<WebOrderDto> {
+    const w = await this.web.driverJob(id, actor, 'ENVIADO');
+    const mustCollect = w.payment === 'AL_RECIBIR' && !w.paid && !w.collectedAt;
+    if (mustCollect && !collected) {
+      throw new BadRequestException('Cobra el pedido antes de marcarlo entregado.');
+    }
+    return this.web.advance(id, actor, { expect: 'ENTREGADO', collected: mustCollect });
+  }
+
+  private async storeJobs(actor: AuthUser): Promise<DeliveryJobDto[]> {
     const rows = await this.tp.db.storeOrder.findMany({
       where: {
         delivery: 'ENVIO',
@@ -119,6 +170,7 @@ export class DeliveryService {
       id: o.id,
       number: o.number,
       status: o.status as DeliveryJobDto['status'],
+      kitchenReady: null,
       customerName: o.customerName,
       phone: o.phone,
       address: o.address ?? '',
@@ -127,6 +179,7 @@ export class DeliveryService {
       notes: o.notes,
       payment: o.payment as DeliveryJobDto['payment'],
       paid: !!o.paidAt,
+      collected: false,
       totalCents: o.totalCents,
       items: o.items.map((i) => ({
         name: i.variantLabel === 'Única' ? i.productName : `${i.productName} ${i.variantLabel}`,

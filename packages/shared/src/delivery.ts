@@ -59,12 +59,14 @@ export interface DriverDto {
 
 /** Una entrega en la pantalla del repartidor. */
 export interface DeliveryJobDto {
-  /** Por ahora solo pedidos de la tienda online; luego también los del restaurante. */
-  kind: 'TIENDA';
+  /** Pedido de la tienda online o del restaurante (carta online). */
+  kind: 'TIENDA' | 'RESTAURANTE';
   id: string;
   number: number;
-  /** CONFIRMADO | LISTO (por salir) · ENVIADO (en camino). */
-  status: 'CONFIRMADO' | 'LISTO' | 'ENVIADO';
+  /** Por salir (CONFIRMADO/LISTO en tienda, ACEPTADO en restaurante) · ENVIADO (en camino). */
+  status: 'CONFIRMADO' | 'LISTO' | 'ACEPTADO' | 'ENVIADO';
+  /** Restaurante: la cocina ya terminó (null en tienda). */
+  kitchenReady: boolean | null;
   customerName: string;
   phone: string;
   address: string;
@@ -73,6 +75,8 @@ export interface DeliveryJobDto {
   notes: string | null;
   payment: 'TRANSFERENCIA' | 'AL_RECIBIR';
   paid: boolean;
+  /** Restaurante: el repartidor ya cobró (falta registrarlo en caja). */
+  collected: boolean;
   totalCents: number;
   items: { name: string; quantity: number }[];
   createdAt: string;

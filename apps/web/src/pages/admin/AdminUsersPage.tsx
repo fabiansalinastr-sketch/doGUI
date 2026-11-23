@@ -17,8 +17,14 @@ interface Form {
 const ROLE_ORDER: Role[] = ['MESERO', 'COCINA', 'CAJERO', 'SUPERVISOR', 'REPARTIDOR', 'DUENO'];
 /** Roles que tienen sentido en una tienda (sin mesas ni cocina). */
 const STORE_ROLES: Role[] = ['CAJERO', 'REPARTIDOR', 'DUENO'];
-/** El reparto del restaurante llega en la siguiente entrega: por ahora el repartidor es de tiendas. */
-const RESTAURANT_ROLES: Role[] = ['MESERO', 'COCINA', 'CAJERO', 'SUPERVISOR', 'DUENO'];
+const RESTAURANT_ROLES: Role[] = [
+  'MESERO',
+  'COCINA',
+  'CAJERO',
+  'SUPERVISOR',
+  'REPARTIDOR',
+  'DUENO',
+];
 
 const ROLE_COLORS: Record<Role, string> = {
   DUENO: 'bg-brand-600/20 text-brand-100',
@@ -119,7 +125,7 @@ export function AdminUsersPage() {
           <p className="text-slate-400">
             {store
               ? 'Caja y repartidores entran con un PIN de 4 dígitos en un dispositivo vinculado. Cada repartidor vincula su celular una vez y ve solo sus entregas.'
-              : 'Meseros, cocina, caja y supervisor entran con un PIN de 4 dígitos en un dispositivo vinculado. El supervisor ve y maneja mesas y cocina, sin caja ni administración.'}
+              : 'Meseros, cocina, caja, supervisor y repartidores entran con un PIN de 4 dígitos en un dispositivo vinculado. El supervisor ve y maneja mesas y cocina, sin caja ni administración. El repartidor solo ve sus entregas.'}
           </p>
         </div>
         <button type="button" className="btn-primary" onClick={() => open('nuevo')}>

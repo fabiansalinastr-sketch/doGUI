@@ -13,7 +13,7 @@ import { type CartaLine } from '@/lib/carta';
 import { CartaPhoto } from './CartaPhoto';
 
 /** Panel que sube desde abajo (en celular ocupa casi toda la pantalla). */
-function SheetFrame({
+export function SheetFrame({
   title,
   onClose,
   children,
@@ -131,7 +131,15 @@ export function CartSheet({
   onChange,
   onClose,
   onSend,
+  sendLabel = 'Enviar pedido',
+  hint = 'El mesero lo confirma y pasa a la cocina.',
+  askName = true,
 }: {
+  /** Texto del botón y la nota de abajo (la carta online lo usa para «Continuar»). */
+  sendLabel?: string;
+  hint?: string | null;
+  /** Preguntar «¿A nombre de quién?» (la carta online lo pide en el siguiente paso). */
+  askName?: boolean;
   lines: CartaLine[];
   dishById: Map<string, CartaDishDto>;
   total: number;
@@ -189,11 +197,9 @@ export function CartSheet({
             onClick={() => void send()}
             className="flex h-14 items-center justify-center rounded-2xl bg-carta-accent text-lg font-extrabold text-carta-on-accent active:scale-[0.98] disabled:opacity-60"
           >
-            {sending ? 'Enviando…' : 'Enviar pedido'}
+            {sending ? 'Enviando…' : sendLabel}
           </button>
-          <p className="text-center text-sm text-carta-faint">
-            El mesero lo confirma y pasa a la cocina.
-          </p>
+          {hint && <p className="text-center text-sm text-carta-faint">{hint}</p>}
         </div>
       }
     >
@@ -233,7 +239,7 @@ export function CartSheet({
           );
         })}
       </ul>
-      {lines.length > 0 && (
+      {askName && lines.length > 0 && (
         <label className="block px-5 pb-6">
           <span className="mb-2 block font-bold">¿A nombre de quién? (opcional)</span>
           <input

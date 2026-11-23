@@ -62,7 +62,8 @@ export function toDishDto(d: Dish): DishDto {
   };
 }
 
-const notArchived = { archivedAt: null };
+/** Platos visibles: sin archivar y sin los internos de la app (ej.: la línea del envío). */
+const notArchived = { archivedAt: null, systemKind: null };
 
 @Injectable()
 export class MenuService {
@@ -162,6 +163,7 @@ export class MenuService {
 
   async categories(): Promise<CategoryDto[]> {
     const rows = await this.tp.db.category.findMany({
+      where: { systemKind: null },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       include: { _count: { select: { dishes: { where: notArchived } } } },
     });
@@ -210,7 +212,7 @@ export class MenuService {
 
   async dishes(includeArchived: boolean): Promise<DishDto[]> {
     const rows = await this.tp.db.dish.findMany({
-      where: includeArchived ? {} : notArchived,
+      where: includeArchived ? { systemKind: null } : notArchived,
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
     return rows.map(toDishDto);

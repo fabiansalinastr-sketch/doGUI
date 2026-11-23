@@ -108,7 +108,7 @@ export class CartaService {
           orderBy: { sortOrder: 'asc' },
           include: {
             dishes: {
-              where: { archivedAt: null },
+              where: { archivedAt: null, systemKind: null },
               orderBy: { sortOrder: 'asc' },
             },
           },
@@ -229,7 +229,7 @@ export class CartaService {
   }
 
   /** Platos existentes, disponibles y con cantidades razonables (se agrupan las repetidas). */
-  private async validItems(raw: CartaRequestItem[]): Promise<CartaRequestItem[]> {
+  async validItems(raw: CartaRequestItem[]): Promise<CartaRequestItem[]> {
     if (raw.length === 0) throw new BadRequestException('Agrega al menos un plato.');
     const units = raw.reduce((s, i) => s + i.quantity, 0);
     if (units > MAX_CARTA_UNITS) {
@@ -239,7 +239,7 @@ export class CartaService {
     }
     const ids = [...new Set(raw.map((i) => i.dishId))];
     const [dishes, { cartaNotes }] = await Promise.all([
-      this.tp.db.dish.findMany({ where: { id: { in: ids }, archivedAt: null } }),
+      this.tp.db.dish.findMany({ where: { id: { in: ids }, archivedAt: null, systemKind: null } }),
       this.tp.db.restaurant.findFirstOrThrow({ select: { cartaNotes: true } }),
     ]);
     const byId = new Map(dishes.map((d) => [d.id, d]));
@@ -525,12 +525,12 @@ export function onlyQuickNotes(notes: string | null | undefined, quick: string[]
   return kept.length ? [...new Set(kept)].join(', ') : null;
 }
 
-function groupsOf(d: Dish): DishOptionGroup[] {
+export function groupsOf(d: Dish): DishOptionGroup[] {
   return (d.optionGroups as unknown as DishOptionGroup[] | null) ?? [];
 }
 
 /** Precio por unidad con extras y texto de las opciones (para mostrar una solicitud). */
-function priceOf(
+export function priceOf(
   d: Dish | undefined,
   optionIds: string[] | undefined,
 ): { label: string | null; unitCents: number; ok: boolean } {

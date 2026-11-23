@@ -192,6 +192,7 @@ model Restaurant {
   storeOrders     StoreOrder[]
   storeOrderItems StoreOrderItem[]
   deliveryZones   DeliveryZone[]
+  webOrders       WebOrder[]
 
   @@map("restaurants")
 }
@@ -242,6 +243,8 @@ model User {
   salePayments       SalePayment[]
   storeOrdersHandled StoreOrder[]    @relation("StoreOrderHandledBy")
   storeDeliveries    StoreOrder[]    @relation("StoreOrderDriver")
+  webOrdersHandled   WebOrder[]      @relation("WebOrderHandledBy")
+  webDeliveries      WebOrder[]      @relation("WebOrderDriver")
 
   @@unique([restaurantId, pinLookup])
   @@index([restaurantId, role])
@@ -315,6 +318,8 @@ model Category {
   name         String
   sortOrder    Int      @default(0)
   active       Boolean  @default(true)
+  /// Categoría interna de la app (ENVIO): no se muestra en el menú.
+  systemKind   String?
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
@@ -351,6 +356,8 @@ model Dish {
   archivedAt      DateTime? @db.Timestamptz(3)
   /// Eliminado: si ya se vendió no se borra (lo usan pedidos y reportes), se oculta.
   deletedAt       DateTime? @db.Timestamptz(3)
+  /// Plato interno que crea la app (ENVIO = costo del envío a domicilio): no sale en menú ni carta.
+  systemKind      String?
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 
@@ -413,6 +420,7 @@ model Order {
   rounds     OrderRound[]
   items      OrderItem[]
   bills      Bill[]
+  webOrder   WebOrder?
 
   @@unique([restaurantId, clientId])
   @@unique([restaurantId, number])
@@ -1065,4 +1073,58 @@ model StoreOrderItem {
 
   @@index([orderId])
   @@map("store_order_items")
+}
+
+// ─────────────────────────── Restaurante: pedidos online (domicilio y retiro) ───────────────────────────
+
+/**
+ * Pedido que hace un cliente desde la carta online del restaurante (/pedir/<slug>). Al aceptarlo
+ * se crea un pedido normal en una mesa «Para llevar»: cocina, caja y comprobantes funcionan igual.
+ */
+model WebOrder {
+  id            String    @id @default(uuid()) @db.Uuid
+  restaurantId  String    @db.Uuid
+  clientId      String    @db.Uuid
+  number        Int
+  trackingToken String    @unique
+  /// NUEVO | ACEPTADO | ENVIADO | ENTREGADO | CANCELADO (si la cocina terminó se calcula aparte)
+  status        String    @default("NUEVO")
+  /// RETIRO | ENVIO
+  delivery      String
+  /// TRANSFERENCIA | AL_RECIBIR
+  payment       String
+  customerName  String
+  phone         String
+  address       String?
+  reference     String?
+  zoneName      String?
+  notes         String?
+  /// Platos pedidos: [{dishId, quantity, notes, optionIds}] (como la carta de la mesa).
+  items         Json
+  subtotalCents Int
+  shippingCents Int       @default(0)
+  /// Lo que se cobrará (platos + envío, con IVA y servicio como en caja).
+  totalCents    Int
+  /// Pedido del restaurante creado al aceptar.
+  orderId       String?   @unique @db.Uuid
+  handledById   String?   @db.Uuid
+  driverId      String?   @db.Uuid
+  /// El repartidor cobró al entregar (falta registrarlo en caja).
+  collectedAt   DateTime? @db.Timestamptz(3)
+  departedAt    DateTime? @db.Timestamptz(3)
+  deliveredAt   DateTime? @db.Timestamptz(3)
+  cancelReason  String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  order      Order?     @relation(fields: [orderId], references: [id])
+  handledBy  User?      @relation("WebOrderHandledBy", fields: [handledById], references: [id])
+  driver     User?      @relation("WebOrderDriver", fields: [driverId], references: [id], onDelete: Restrict)
+
+  @@unique([restaurantId, clientId])
+  @@unique([restaurantId, number])
+  @@index([restaurantId, status, createdAt])
+  @@index([driverId, status])
+  @@map("web_orders")
 }

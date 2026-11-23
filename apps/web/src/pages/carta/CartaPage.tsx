@@ -385,7 +385,13 @@ export function CartaPage() {
   );
 }
 
-function Shell({ carta, children }: { carta?: CartaDto | null; children: React.ReactNode }) {
+export function Shell({
+  carta,
+  children,
+}: {
+  carta?: Pick<CartaDto, 'style' | 'color'> | null;
+  children: React.ReactNode;
+}) {
   return (
     <div
       data-carta-style={cartaStyleKey(carta?.style)}
@@ -398,7 +404,7 @@ function Shell({ carta, children }: { carta?: CartaDto | null; children: React.R
 }
 
 /** Pestañas de categorías: fijas arriba, marcan la sección visible y llevan a ella. */
-function CategoryTabs({ categories }: { categories: { id: string; name: string }[] }) {
+export function CategoryTabs({ categories }: { categories: { id: string; name: string }[] }) {
   const [current, setCurrent] = useState<string | null>(categories[0]?.id ?? null);
   const bar = useRef<HTMLDivElement>(null);
 

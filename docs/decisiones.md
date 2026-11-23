@@ -675,3 +675,30 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   se conserva quién entregó cada pedido.
 - Siguientes partes: carta online del restaurante con domicilio y retiro (parte 2) y ubicación
   del repartidor en vivo en el mapa del cliente (parte 3).
+
+## Delivery (parte 2): pedidos online del restaurante
+
+- **2026-11-23 · Carta online** en `/pedir/<slug>` (enlace o QR del local): la misma carta del
+  salón (platos, opciones, agotados, estilo y color), con carrito y datos de entrega. Domicilio
+  con las zonas, el mínimo y el envío gratis de la parte 1, o retiro en el local. Se configura en
+  Administración → «Pedidos online»; usa los mismos ajustes que la tienda online (un negocio es
+  tienda o restaurante, nunca ambos), así que no hay columnas duplicadas.
+- **Pedido web** (`WebOrder`): queda «Recibido» hasta que caja o un mesero lo acepta. Al
+  aceptarlo se crea un pedido normal en una mesa interna «Para llevar» (la misma que usa caja para
+  llevar): cocina, avisos, cuenta, comprobante y cierre de caja funcionan sin cambios. El estado
+  «Listo» se calcula de los platos (todos listos o entregados), no se guarda.
+- **El envío va en la cuenta** como una línea más («Envío a domicilio · Norte») de un plato
+  interno (`systemKind = ENVIO`, en una categoría inactiva también interna) que no sale en el
+  menú, la carta ni la administración. La línea nace entregada para no aparecer en cocina. Así el
+  envío entra al cierre de caja, al comprobante (con IVA general) y a los reportes.
+- **Total exacto**: el pedido calcula con `calculateBill` lo mismo que cobrará caja (IVA y
+  servicio según el restaurante), así el cliente y el repartidor ven el monto real.
+- **Repartidor**: el rol sirve ahora también en restaurantes. Ve si la comida «aún está en
+  cocina» o «lista para salir». Al salir, los platos listos pasan a entregados (dejan de avisar
+  al mesero). Si se paga al recibir, confirma que cobró; el pago se registra en caja cuando
+  vuelve (el pedido muestra «el repartidor cobró, regístralo en caja»).
+- **Cancelar**: antes de aceptar basta el motivo; después se cancelan sus platos (si la cocina ya
+  empezó, solo dueño, supervisor o cajero) y se libera la mesa. Si ya se cobró, se anula en caja.
+- El personal llega desde el botón «Pedidos online» del encabezado (con la cantidad de nuevos),
+  visible en restaurantes con la carta online abierta o con pedidos en curso.
+- Pendiente (parte 3): ubicación del repartidor en vivo en el mapa del cliente.

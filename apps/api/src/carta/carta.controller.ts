@@ -49,7 +49,7 @@ const UUID = new ParseUUIDPipe({ version: '4' });
 /** Códigos de QR: base64url de 24 caracteres. */
 const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 
-class CartaItemDto {
+export class CartaItemDto {
   @IsUUID('4', { message: 'El plato no es válido.' })
   dishId: string;
 
@@ -193,5 +193,6 @@ export class CartaStaffController {
   imports: [OrdersModule],
   controllers: [CartaPublicController, CartaStaffController],
   providers: [CartaService],
+  exports: [CartaService],
 })
 export class CartaModule {}
