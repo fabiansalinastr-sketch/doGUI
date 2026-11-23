@@ -636,3 +636,22 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   administrador); la sesión dura como una de PIN (horas), no como una con contraseña (días); no
   sirve con negocios suspendidos. En la app, un aviso ámbar indica el modo soporte y «Volver a la
   plataforma» cierra esa sesión. El aviso vive en `sessionStorage` (solo esa pestaña).
+
+## Tienda online por QR (entrega 3)
+
+- **2026-11-23 · Catálogo público** en `/t/<slug>` (sin cuenta): se activa en Tienda → «Tienda
+  online». Solo tiendas activas y no suspendidas. Cada producto puede ocultarse
+  (`Product.online`). El cliente no ve cantidades de stock: solo «disponible», «últimas unidades»
+  o «agotado».
+- **Pedido** (`StoreOrder`, `StoreOrderItem`): retiro en la tienda y/o envío con costo fijo; pago
+  al recibir o por transferencia (la tienda escribe sus datos bancarios). Límites contra abuso:
+  60 unidades por pedido, 3 pedidos abiertos por teléfono, 8 pedidos por minuto por IP.
+  `clientId` evita pedidos duplicados al reintentar.
+- **El stock se descuenta al confirmar**, no al recibir el pedido: así un pedido falso no aparta
+  prendas. Confirmar crea un movimiento VENTA («Pedido web #N») solo si alcanza; cancelar un pedido
+  confirmado las devuelve (DEVOLUCION).
+- El cliente sigue su pedido con un enlace privado (`trackingToken`): estados, datos para
+  transferir y botón de WhatsApp. La tienda gestiona los pedidos en «Pedidos web» (en vivo) y marca
+  el pago a mano.
+- Pendiente: pasar el pedido a la caja con comprobante; por ahora el pago web no entra en el
+  cierre de caja.

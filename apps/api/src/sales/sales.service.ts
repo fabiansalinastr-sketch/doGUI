@@ -274,7 +274,7 @@ export class SalesService {
   }
 }
 
-async function moveStock(
+export async function moveStock(
   tx: Tx,
   variantId: string,
   quantity: number,

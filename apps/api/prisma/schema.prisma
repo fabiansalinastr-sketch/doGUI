@@ -140,6 +140,16 @@ model Restaurant {
   businessType String @default("RESTAURANTE")
   /// Contador para los códigos de barras internos (EAN-13 que empiezan en 2) de la tienda.
   barcodeSeq   Int    @default(0)
+
+  /// Tienda online (catálogo por QR en /t/<slug>): si está abierta y cómo se entrega y se paga.
+  tiendaOnline     Boolean @default(false)
+  tiendaRetiro     Boolean @default(true)
+  tiendaEnvio      Boolean @default(false)
+  tiendaEnvioCents Int     @default(0)
+  tiendaWhatsapp   String?
+  /// Datos para transferir (banco, tipo y número de cuenta, titular, cédula/RUC).
+  tiendaPagoInfo   String?
+  storeOrderSeq    Int     @default(0)
   /// Estilo de la carta QR (NOCHE | CLARO | RUSTICO | ELEGANTE), color de la marca (#rrggbb) y logo.
   cartaStyle String  @default("NOCHE")
   cartaColor String?
@@ -176,6 +186,8 @@ model Restaurant {
   sales         Sale[]
   saleItems     SaleItem[]
   salePayments  SalePayment[]
+  storeOrders     StoreOrder[]
+  storeOrderItems StoreOrderItem[]
 }
 
 model User {
@@ -226,6 +238,7 @@ model User {
   salesCreated     Sale[]         @relation("SaleCreatedBy")
   salesVoided      Sale[]         @relation("SaleVoidedBy")
   salePayments     SalePayment[]
+  storeOrdersHandled StoreOrder[]
 }
 
 /// Dispositivo compartido (tablet de cocina, celular de meseros) vinculado por el dueño.
@@ -776,6 +789,8 @@ model Product {
   /// Ejes de las variantes, en el orden en que se muestran ([] = sin ese eje).
   sizes        String[]
   colors       String[]
+  /// Se muestra en la tienda online.
+  online       Boolean   @default(true)
   archivedAt   DateTime? @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
@@ -817,6 +832,7 @@ model ProductVariant {
   @@unique([restaurantId, barcode])
   @@map("product_variants")
   saleItems  SaleItem[]
+  storeOrderItems StoreOrderItem[]
 }
 
 /// Kardex: cada cambio de stock queda registrado, con su costo y el stock resultante.
@@ -948,4 +964,67 @@ model SalePayment {
 
   @@index([cashSessionId])
   @@map("sale_payments")
+}
+
+// ─────────────────────────── Tienda: pedidos de la tienda online ───────────────────────────
+
+/** Pedido que hace un cliente desde la tienda online (QR). La tienda lo confirma y lo prepara. */
+model StoreOrder {
+  id            String    @id @default(uuid()) @db.Uuid
+  restaurantId  String    @db.Uuid
+  /// Id que genera el celular del cliente: un reintento no crea otro pedido.
+  clientId      String    @db.Uuid
+  /// Número corto para hablar con el cliente (#12).
+  number        Int
+  /// Para que el cliente siga su pedido sin cuenta (enlace privado).
+  trackingToken String    @unique
+  /// NUEVO | CONFIRMADO | LISTO | ENVIADO | ENTREGADO | CANCELADO
+  status        String    @default("NUEVO")
+  /// RETIRO | ENVIO
+  delivery      String
+  /// TRANSFERENCIA | AL_RECIBIR
+  payment       String
+  customerName  String
+  phone         String
+  email         String?
+  address       String?
+  notes         String?
+  subtotalCents Int
+  shippingCents Int       @default(0)
+  totalCents    Int
+  /// La tienda marcó el pedido como pagado.
+  paidAt        DateTime? @db.Timestamptz(3)
+  cancelReason  String?
+  /// El stock se descontó al confirmar (para devolverlo si se cancela).
+  stockTaken    Boolean   @default(false)
+  handledById   String?   @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant       @relation(fields: [restaurantId], references: [id])
+  handledBy  User?            @relation(fields: [handledById], references: [id])
+  items      StoreOrderItem[]
+
+  @@unique([restaurantId, clientId])
+  @@unique([restaurantId, number])
+  @@index([restaurantId, status, createdAt])
+  @@map("store_orders")
+}
+
+model StoreOrderItem {
+  id             String @id @default(uuid()) @db.Uuid
+  restaurantId   String @db.Uuid
+  orderId        String @db.Uuid
+  variantId      String @db.Uuid
+  productName    String
+  variantLabel   String
+  quantity       Int
+  unitPriceCents Int
+
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id])
+  order      StoreOrder     @relation(fields: [orderId], references: [id])
+  variant    ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@index([orderId])
+  @@map("store_order_items")
 }

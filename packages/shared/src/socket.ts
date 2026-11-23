@@ -25,6 +25,8 @@ export const SocketEvents = {
   BILL_PAID: 'bill.paid',
   /** Al personal: llegó, se confirmó o se atendió una solicitud de la carta QR. */
   TABLE_REQUESTS_CHANGED: 'tableRequests.changed',
+  /** A la tienda: llegó o cambió un pedido de la tienda online. */
+  STORE_ORDERS_CHANGED: 'storeOrders.changed',
   /** El servidor rechazó la conexión (token inválido o vencido). */
   AUTH_ERROR: 'auth.error',
 } as const;

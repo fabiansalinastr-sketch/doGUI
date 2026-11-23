@@ -135,6 +135,8 @@ export interface ProductDto {
   sizes: string[];
   colors: string[];
   archived: boolean;
+  /** Se muestra en la tienda online. */
+  online: boolean;
   /** Unidades en stock de todas las variantes activas. */
   totalStock: number;
   /** Variantes activas con stock en o bajo su mínimo. */
@@ -150,6 +152,7 @@ export interface ProductInput {
   categoryId?: string | null;
   priceCents: number;
   ivaRateBp?: number | null;
+  online?: boolean;
   sizes: string[];
   colors: string[];
 }

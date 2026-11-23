@@ -387,3 +387,24 @@
     animation: none;
   }
 }
+
+/* Tienda online: al imprimir el QR sale solo el cartel. */
+@media print {
+  body.imprimir-qr * {
+    visibility: hidden;
+  }
+  body.imprimir-qr .tienda-qr,
+  body.imprimir-qr .tienda-qr * {
+    visibility: visible;
+  }
+  body.imprimir-qr .tienda-qr {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding-top: 20mm;
+  }
+  body.imprimir-qr .tienda-qr img {
+    max-width: 120mm;
+  }
+}

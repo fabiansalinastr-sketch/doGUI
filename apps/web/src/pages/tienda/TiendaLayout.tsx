@@ -1,5 +1,7 @@
 import {
   Boxes,
+  Globe,
+  QrCode,
   LayoutDashboard,
   PackagePlus,
   ReceiptText,
@@ -16,8 +18,10 @@ const TABS = [
   { to: '/tienda', label: 'Resumen', Icon: LayoutDashboard, end: true, ownerOnly: true },
   { to: '/tienda/vender', label: 'Vender', Icon: ShoppingCart },
   { to: '/tienda/ventas', label: 'Ventas', Icon: ReceiptText },
+  { to: '/tienda/pedidos', label: 'Pedidos web', Icon: Globe },
   { to: '/tienda/productos', label: 'Productos', Icon: Boxes, ownerOnly: true },
   { to: '/tienda/entrada', label: 'Entrada de mercadería', Icon: PackagePlus, ownerOnly: true },
+  { to: '/tienda/online', label: 'Tienda online', Icon: QrCode, ownerOnly: true },
   { to: '/admin/usuarios', label: 'Usuarios', Icon: Users, ownerOnly: true },
   { to: '/admin/ajustes', label: 'Ajustes', Icon: Settings2, ownerOnly: true },
 ];

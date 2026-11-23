@@ -10,7 +10,7 @@ import {
 } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
 import { PhotoPicker } from '@/components/PhotoPicker';
-import { ErrorText, Field, Modal, Select, TextArea, TextInput } from '@/components/ui';
+import { ErrorText, Field, Modal, Select, TextArea, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
 
@@ -43,6 +43,7 @@ export function ProductForm({
   const [photoUrl, setPhotoUrl] = useState(product?.photoUrl ?? '');
   const [sizes, setSizes] = useState<string[]>(product?.sizes ?? []);
   const [colors, setColors] = useState<string[]>(product?.colors ?? []);
+  const [online, setOnline] = useState(product?.online ?? true);
   const [problem, setProblem] = useState<string | null>(null);
 
   const combos = Math.max(sizes.length, 1) * Math.max(colors.length, 1);
@@ -73,6 +74,7 @@ export function ProductForm({
       photoUrl: photoUrl.trim() || null,
       sizes,
       colors,
+      online,
     };
     const saved = await action.run(() =>
       apiFetch<ProductDto>(product ? `/products/${product.id}` : '/products', {
@@ -181,6 +183,16 @@ export function ProductForm({
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold">Foto</span>
           <PhotoPicker value={photoUrl} name={name || 'producto'} onChange={setPhotoUrl} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="font-semibold">Mostrar en la tienda online</span>
+          <Toggle
+            checked={online}
+            onChange={setOnline}
+            label="Mostrar en la tienda online"
+            onLabel="Visible"
+            offLabel="Oculto"
+          />
         </div>
 
         <ErrorText>{problem ?? action.error}</ErrorText>

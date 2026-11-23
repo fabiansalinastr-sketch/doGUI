@@ -1,0 +1,222 @@
+import { Copy, ExternalLink, Printer } from 'lucide-react';
+import { parseToCents, type StoreOnlineSettingsDto } from '@dogui/shared';
+import QRCode from 'qrcode';
+import { type FormEvent, useEffect, useState } from 'react';
+import { ErrorText, Field, TextArea, TextInput, Toggle } from '@/components/ui';
+import { useAction, useApiGet } from '@/hooks/useApi';
+import { apiFetch } from '@/lib/api';
+import { ic } from '@/lib/icon';
+
+/**
+ * Ajustes de la tienda online: abrirla, cómo se entrega y se paga, y el enlace con su QR para
+ * imprimir (vitrina, mostrador, bolsas, redes).
+ */
+export function TiendaOnlinePage() {
+  const s = useApiGet<StoreOnlineSettingsDto>('/store-online');
+  const action = useAction();
+  const [form, setForm] = useState<{
+    online: boolean;
+    retiro: boolean;
+    envio: boolean;
+    envio$: string;
+    whatsapp: string;
+    pagoInfo: string;
+  } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [qr, setQr] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!s.data) return;
+    setForm({
+      online: s.data.online,
+      retiro: s.data.retiro,
+      envio: s.data.envio,
+      envio$: (s.data.envioCents / 100).toFixed(2).replace('.', ','),
+      whatsapp: s.data.whatsapp ?? '',
+      pagoInfo: s.data.pagoInfo ?? '',
+    });
+  }, [s.data]);
+
+  const url = s.data ? `${window.location.origin}/t/${s.data.slug}` : '';
+  useEffect(() => {
+    if (!url) return;
+    void QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 1, width: 720 }).then(setQr);
+  }, [url]);
+
+  if (!form || !s.data) return <p className="text-slate-400">{s.error ?? 'Cargando…'}</p>;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!form) return;
+    const envioCents = parseToCents(form.envio$);
+    if (form.envio && (envioCents === null || envioCents < 0)) {
+      action.setError('Escribe el costo del envío, por ejemplo 3,00.');
+      return;
+    }
+    setSaved(false);
+    const r = await action.run(() =>
+      apiFetch<StoreOnlineSettingsDto>('/store-online', {
+        method: 'PATCH',
+        body: {
+          online: form.online,
+          retiro: form.retiro,
+          envio: form.envio,
+          envioCents: envioCents ?? 0,
+          whatsapp: form.whatsapp.trim() || null,
+          pagoInfo: form.pagoInfo.trim() || null,
+        },
+      }),
+    );
+    if (r) {
+      s.setData(r);
+      setSaved(true);
+    }
+  }
+
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
+    setSaved(false);
+    setForm({ ...form, [k]: v });
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <form onSubmit={save} className="flex flex-col gap-5 rounded-2xl bg-slate-900 p-5">
+        <h2 className="text-2xl font-bold">Tienda online</h2>
+        <div className="flex flex-col gap-1.5">
+          <span className="font-semibold">¿Está abierta?</span>
+          <Toggle
+            checked={form.online}
+            onChange={(v) => set('online', v)}
+            label="Tienda online abierta"
+            onLabel="Abierta"
+            offLabel="Cerrada"
+          />
+          <span className="text-sm text-slate-400">
+            Cerrada, el enlace y el QR muestran «Tienda no disponible». Los productos se ocultan uno
+            por uno al editarlos.
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <span className="font-semibold">Retiro en la tienda</span>
+            <Toggle
+              checked={form.retiro}
+              onChange={(v) => set('retiro', v)}
+              label="Retiro en la tienda"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="font-semibold">Envío a domicilio</span>
+            <Toggle
+              checked={form.envio}
+              onChange={(v) => set('envio', v)}
+              label="Envío a domicilio"
+            />
+          </div>
+        </div>
+        {form.envio && (
+          <Field
+            label="Costo del envío (USD)"
+            hint="Un valor fijo; puedes coordinar otro por WhatsApp."
+          >
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="decimal"
+                value={form.envio$}
+                onChange={(e) => set('envio$', e.target.value)}
+                className="max-w-xs"
+              />
+            )}
+          </Field>
+        )}
+        <Field
+          label="WhatsApp de la tienda"
+          hint="Celular de Ecuador. Los clientes te escriben con su número de pedido."
+        >
+          {(id) => (
+            <TextInput
+              id={id}
+              inputMode="tel"
+              placeholder="0991234567"
+              value={form.whatsapp}
+              onChange={(e) => set('whatsapp', e.target.value)}
+              className="max-w-xs"
+            />
+          )}
+        </Field>
+        <Field
+          label="Datos para transferencias"
+          hint="Banco, tipo y número de cuenta, titular y cédula/RUC. Se muestran al cliente que elige transferencia."
+        >
+          {(id) => (
+            <TextArea
+              id={id}
+              value={form.pagoInfo}
+              onChange={(e) => set('pagoInfo', e.target.value)}
+              placeholder={
+                'Banco Pichincha · Ahorros 2200000000\nTitular: Nombre Apellido · C.I. 0900000000'
+              }
+            />
+          )}
+        </Field>
+        <ErrorText>{action.error}</ErrorText>
+        <div className="flex items-center gap-3">
+          <button type="submit" className="btn-primary" disabled={action.busy}>
+            {action.busy ? 'Guardando…' : 'Guardar'}
+          </button>
+          {saved && <span className="font-semibold text-emerald-300">Guardado.</span>}
+        </div>
+      </form>
+
+      <aside className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-5">
+        <h3 className="text-xl font-bold">Enlace y QR</h3>
+        <p className="break-all font-mono text-sm text-slate-300">{url}</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn-secondary text-base"
+            onClick={() => {
+              void navigator.clipboard?.writeText(url).then(() => setCopied(true));
+            }}
+          >
+            <Copy className={ic} aria-hidden /> {copied ? 'Copiado' : 'Copiar'}
+          </button>
+          <a href={url} target="_blank" rel="noreferrer" className="btn-secondary text-base">
+            <ExternalLink className={ic} aria-hidden /> Abrir
+          </a>
+        </div>
+        {qr && (
+          <div className="tienda-qr flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-center text-slate-900">
+            <p className="text-lg font-extrabold">Compra desde tu celular</p>
+            <img src={qr} alt="Código QR de la tienda online" className="w-full max-w-[260px]" />
+            <p className="text-sm font-semibold">Escanea y mira tallas, colores y precios</p>
+          </div>
+        )}
+        <button
+          type="button"
+          className="btn-primary text-base"
+          onClick={() => {
+            // Solo sale el cartel del QR (ver «imprimir-qr» en index.css).
+            document.body.classList.add('imprimir-qr');
+            window.addEventListener(
+              'afterprint',
+              () => document.body.classList.remove('imprimir-qr'),
+              { once: true },
+            );
+            window.print();
+          }}
+          disabled={!qr}
+        >
+          <Printer className={ic} aria-hidden /> Imprimir el QR
+        </button>
+        {!s.data.online && (
+          <p className="text-sm text-amber-300">
+            La tienda está cerrada: ábrela para que el QR funcione.
+          </p>
+        )}
+      </aside>
+    </div>
+  );
+}

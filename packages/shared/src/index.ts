@@ -20,3 +20,4 @@ export * from './cartaStyle';
 export * from './privacy';
 export * from './inventory';
 export * from './sales';
+export * from './tiendaOnline';

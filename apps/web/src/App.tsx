@@ -37,9 +37,13 @@ import { ProductoPage } from './pages/tienda/ProductoPage';
 import { ProductosPage } from './pages/tienda/ProductosPage';
 import { TiendaLayout } from './pages/tienda/TiendaLayout';
 import { TiendaResumenPage } from './pages/tienda/TiendaResumenPage';
+import { PedidosWebPage } from './pages/tienda/PedidosWebPage';
+import { TiendaOnlinePage } from './pages/tienda/TiendaOnlinePage';
 import { VenderPage } from './pages/tienda/VenderPage';
 import { VentaPage } from './pages/tienda/VentaPage';
 import { VentasPage } from './pages/tienda/VentasPage';
+import { PedidoPublicoPage } from './pages/tienda-online/PedidoPublicoPage';
+import { TiendaPublicaPage } from './pages/tienda-online/TiendaPublicaPage';
 
 export function App() {
   const { pathname } = useLocation();
@@ -48,6 +52,15 @@ export function App() {
     return (
       <Routes>
         <Route path="/m/:token" element={<CartaPage />} />
+      </Routes>
+    );
+  }
+  // Tienda online del cliente (QR de la tienda): tampoco usa sesión.
+  if (pathname.startsWith('/t/')) {
+    return (
+      <Routes>
+        <Route path="/t/:slug" element={<TiendaPublicaPage />} />
+        <Route path="/t/:slug/pedido/:token" element={<PedidoPublicoPage />} />
       </Routes>
     );
   }
@@ -107,6 +120,15 @@ export function App() {
           >
             <Route path="vender" element={<VenderPage />} />
             <Route path="ventas" element={<VentasPage />} />
+            <Route path="pedidos" element={<PedidosWebPage />} />
+            <Route
+              path="online"
+              element={
+                <RequireAuth roles={['DUENO']}>
+                  <TiendaOnlinePage />
+                </RequireAuth>
+              }
+            />
             {/* Solo el dueño: inventario y resumen. */}
             <Route
               index

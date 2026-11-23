@@ -1,0 +1,778 @@
+import {
+  ArrowLeft,
+  MessageCircle,
+  Minus,
+  Plus,
+  Search,
+  Shirt,
+  ShoppingBag,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  formatCents,
+  type PublicProductDto,
+  type PublicStoreDto,
+  type PublicStoreOrderDto,
+  type PublicVariantDto,
+  variantLabel,
+} from '@dogui/shared';
+import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { errorMessage } from '@/hooks/useApi';
+import { apiFetch } from '@/lib/api';
+import { normalize } from '@/lib/text';
+import { uuid } from '@/lib/uuid';
+
+interface CartLine {
+  variantId: string;
+  productId: string;
+  quantity: number;
+}
+
+const cartKey = (slug: string) => `dogui.tienda.${slug}.carrito`;
+function readCart(slug: string): CartLine[] {
+  try {
+    const raw = localStorage.getItem(cartKey(slug));
+    return raw ? (JSON.parse(raw) as CartLine[]) : [];
+  } catch {
+    return [];
+  }
+}
+function writeCart(slug: string, lines: CartLine[]) {
+  try {
+    localStorage.setItem(cartKey(slug), JSON.stringify(lines));
+  } catch {
+    /* sin almacenamiento: el carrito vive mientras la página esté abierta */
+  }
+}
+
+const priceText = (p: PublicProductDto) =>
+  p.minPriceCents === p.maxPriceCents
+    ? formatCents(p.minPriceCents)
+    : `${formatCents(p.minPriceCents)} – ${formatCents(p.maxPriceCents)}`;
+
+/**
+ * Tienda online que abre el cliente con el QR (o el enlace) de la tienda: catálogo, ficha de la
+ * prenda con su talla y color, carrito (guardado en el celular) y el pedido.
+ */
+export function TiendaPublicaPage() {
+  const { slug = '' } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const [store, setStore] = useState<PublicStoreDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState<string | null>(null);
+  const [open, setOpen] = useState<PublicProductDto | null>(null);
+  const [cart, setCart] = useState<CartLine[]>(() => readCart(slug));
+  const [view, setView] = useState<'catalogo' | 'carrito' | 'datos'>('catalogo');
+
+  useEffect(() => {
+    apiFetch<PublicStoreDto>(`/tienda-publica/${encodeURIComponent(slug)}`, { auth: false })
+      .then((s) => {
+        setStore(s);
+        document.title = s.name;
+      })
+      .catch((e: unknown) => setError(errorMessage(e)));
+  }, [slug]);
+  useEffect(() => writeCart(slug, cart), [slug, cart]);
+
+  const variants = useMemo(() => {
+    const m = new Map<string, { p: PublicProductDto; v: PublicVariantDto }>();
+    for (const p of store?.products ?? []) for (const v of p.variants) m.set(v.id, { p, v });
+    return m;
+  }, [store]);
+  // Lo que ya no existe o se agotó sale del carrito al cargar la tienda.
+  const lines = cart.filter((l) => variants.get(l.variantId)?.v.available);
+  const units = lines.reduce((s, l) => s + l.quantity, 0);
+  const subtotal = lines.reduce(
+    (s, l) => s + variants.get(l.variantId)!.v.priceCents * l.quantity,
+    0,
+  );
+
+  const term = normalize(q.trim());
+  const shown = (store?.products ?? []).filter(
+    (p) =>
+      (!cat || p.categoryId === cat) &&
+      (!term || normalize(`${p.name} ${p.brand ?? ''}`).includes(term)),
+  );
+
+  if (error) return <Centered title="Tienda no disponible" text={error} />;
+  if (!store) return <Centered title="Cargando la tienda…" />;
+
+  const accent = store.color ?? '#ef6210';
+  const style = { '--acc': accent } as CSSProperties;
+
+  function add(p: PublicProductDto, v: PublicVariantDto, n: number) {
+    setCart((c) => {
+      const i = c.findIndex((l) => l.variantId === v.id);
+      if (i >= 0)
+        return c.map((l, k) => (k === i ? { ...l, quantity: Math.min(l.quantity + n, 20) } : l));
+      return [...c, { variantId: v.id, productId: p.id, quantity: n }];
+    });
+    setOpen(null);
+  }
+
+  return (
+    <div style={style} className="min-h-screen bg-[#f7f7f5] pb-28 text-[#14213d]">
+      <header className="sticky top-0 z-20 border-b border-black/5 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+          {view !== 'catalogo' && (
+            <button
+              type="button"
+              aria-label="Volver"
+              onClick={() => setView(view === 'datos' ? 'carrito' : 'catalogo')}
+              className="-ml-2 rounded-full p-2 hover:bg-black/5"
+            >
+              <ArrowLeft className="h-6 w-6" aria-hidden />
+            </button>
+          )}
+          {store.logoUrl ? (
+            <img
+              src={store.logoUrl}
+              alt=""
+              className="h-11 w-11 rounded-xl object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--acc)] text-xl font-extrabold text-white">
+              {store.name.slice(0, 1)}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-extrabold leading-tight">{store.name}</h1>
+            <p className="truncate text-sm text-slate-500">
+              {view === 'catalogo'
+                ? 'Tienda online'
+                : view === 'carrito'
+                  ? 'Tu pedido'
+                  : 'Tus datos'}
+            </p>
+          </div>
+          {store.whatsapp && (
+            <a
+              href={`https://wa.me/${store.whatsapp}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Escribir por WhatsApp"
+              className="rounded-full bg-[#25d366] p-2.5 text-white"
+            >
+              <MessageCircle className="h-5 w-5" aria-hidden />
+            </a>
+          )}
+        </div>
+      </header>
+
+      {view === 'catalogo' && (
+        <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-4">
+          <label className="relative block">
+            <Search
+              className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+              aria-hidden
+            />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar prendas"
+              aria-label="Buscar prendas"
+              className="h-12 w-full rounded-2xl border border-black/10 bg-white pl-12 pr-4 text-base outline-none focus:border-[var(--acc)]"
+            />
+          </label>
+          {store.categories.length > 1 && (
+            <nav
+              className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]"
+              aria-label="Categorías"
+            >
+              {[{ id: null, name: 'Todo' }, ...store.categories].map((c) => (
+                <button
+                  key={c.id ?? 'todo'}
+                  type="button"
+                  onClick={() => setCat(c.id)}
+                  className={`h-10 shrink-0 rounded-full px-4 font-bold ${
+                    cat === c.id
+                      ? 'bg-[var(--acc)] text-white'
+                      : 'bg-white text-slate-600 ring-1 ring-black/10'
+                  }`}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </nav>
+          )}
+          {shown.length === 0 ? (
+            <p className="py-16 text-center text-slate-500">
+              {store.products.length
+                ? 'Nada coincide con la búsqueda.'
+                : 'Pronto tendremos prendas aquí.'}
+            </p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {shown.map((p) => {
+                const soldOut = p.variants.every((v) => !v.available);
+                return (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      onClick={() => setOpen(p)}
+                      className="group flex w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-[0_2px_10px_rgba(20,33,61,0.06)] ring-1 ring-black/5 transition-transform active:scale-[0.98]"
+                    >
+                      <div className="relative aspect-square w-full bg-slate-100">
+                        {p.photoUrl ? (
+                          <img
+                            src={p.photoUrl}
+                            alt=""
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className={`h-full w-full object-cover ${soldOut ? 'opacity-50 grayscale' : ''}`}
+                          />
+                        ) : (
+                          <Shirt
+                            className="absolute inset-0 m-auto h-10 w-10 text-slate-300"
+                            aria-hidden
+                          />
+                        )}
+                        {soldOut && (
+                          <span className="absolute left-2 top-2 rounded-full bg-slate-900/80 px-2.5 py-1 text-xs font-bold text-white">
+                            Agotado
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-0.5 p-3">
+                        <span className="line-clamp-2 font-bold leading-snug">{p.name}</span>
+                        <span className="font-extrabold text-[var(--acc)]">{priceText(p)}</span>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </main>
+      )}
+
+      {view === 'carrito' && (
+        <CartView
+          lines={lines}
+          variants={variants}
+          onQty={(id, n) =>
+            setCart((c) =>
+              c
+                .map((l) => (l.variantId === id ? { ...l, quantity: n } : l))
+                .filter((l) => l.quantity > 0),
+            )
+          }
+          subtotal={subtotal}
+          onNext={() => setView('datos')}
+        />
+      )}
+
+      {view === 'datos' && (
+        <CheckoutView
+          store={store}
+          lines={lines}
+          subtotal={subtotal}
+          onDone={(o) => {
+            setCart([]);
+            navigate(`/t/${slug}/pedido/${o.trackingToken}`, { replace: true });
+          }}
+        />
+      )}
+
+      {view === 'catalogo' && units > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#f7f7f5] via-[#f7f7f5] to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
+          <button
+            type="button"
+            onClick={() => setView('carrito')}
+            className="mx-auto flex h-14 w-full max-w-xl items-center justify-between rounded-2xl bg-[var(--acc)] px-5 text-lg font-extrabold text-white shadow-lg active:scale-[0.98]"
+          >
+            <span className="flex items-center gap-2">
+              <ShoppingBag className="h-5 w-5" aria-hidden /> Ver pedido ({units})
+            </span>
+            <span>{formatCents(subtotal)}</span>
+          </button>
+        </div>
+      )}
+
+      {open && <ProductSheet product={open} onClose={() => setOpen(null)} onAdd={add} />}
+    </div>
+  );
+}
+
+function Centered({ title, text }: { title: string; text?: string }) {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-[#f7f7f5] px-6 text-center text-[#14213d]">
+      <p className="text-2xl font-extrabold">{title}</p>
+      {text && <p className="text-slate-500">{text}</p>}
+    </div>
+  );
+}
+
+/** Ficha de la prenda: foto, color, talla (las agotadas tachadas), cantidad y agregar. */
+function ProductSheet({
+  product: p,
+  onClose,
+  onAdd,
+}: {
+  product: PublicProductDto;
+  onClose(): void;
+  onAdd(p: PublicProductDto, v: PublicVariantDto, n: number): void;
+}) {
+  const firstAvail = p.variants.find((v) => v.available);
+  const [color, setColor] = useState(firstAvail?.color ?? p.colors[0] ?? '');
+  const [size, setSize] = useState(p.sizes.length ? '' : '');
+  const [n, setN] = useState(1);
+  const find = (s: string, c: string) => p.variants.find((v) => v.size === s && v.color === c);
+  const chosen = p.sizes.length ? (size ? find(size, color) : undefined) : find('', color);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-label={p.name}
+        className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl"
+      >
+        <div className="relative aspect-[4/3] w-full shrink-0 bg-slate-100">
+          {p.photoUrl ? (
+            <img
+              src={p.photoUrl}
+              alt={p.name}
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <Shirt className="absolute inset-0 m-auto h-14 w-14 text-slate-300" aria-hidden />
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="absolute right-3 top-3 rounded-full bg-white/90 p-2 shadow"
+          >
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+        <div className="flex flex-col gap-4 overflow-y-auto p-5">
+          <div>
+            <h2 className="text-2xl font-extrabold leading-tight">{p.name}</h2>
+            {p.brand && <p className="text-slate-500">{p.brand}</p>}
+            <p className="mt-1 text-xl font-extrabold text-[var(--acc)]">
+              {formatCents(chosen?.priceCents ?? p.minPriceCents)}
+            </p>
+            {p.description && <p className="mt-2 text-slate-600">{p.description}</p>}
+          </div>
+
+          {p.colors.length > 0 && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 font-bold">
+                Color: <span className="font-normal">{color}</span>
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {p.colors.map((c) => {
+                  const any = p.variants.some((v) => v.color === c && v.available);
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      disabled={!any}
+                      aria-pressed={color === c}
+                      onClick={() => {
+                        setColor(c);
+                        if (size && !find(size, c)?.available) setSize('');
+                      }}
+                      className={`h-10 rounded-full px-4 font-bold ring-1 disabled:opacity-40 disabled:line-through ${
+                        color === c
+                          ? 'bg-[#14213d] text-white ring-[#14213d]'
+                          : 'bg-white ring-black/15'
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+
+          {p.sizes.length > 0 && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 font-bold">Talla</legend>
+              <div className="flex flex-wrap gap-2">
+                {p.sizes.map((s) => {
+                  const v = find(s, color);
+                  const ok = !!v?.available;
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      disabled={!ok}
+                      aria-pressed={size === s}
+                      onClick={() => setSize(s)}
+                      className={`relative h-11 min-w-[3rem] rounded-xl px-3 font-extrabold ring-1 disabled:text-slate-300 disabled:line-through ${
+                        size === s
+                          ? 'bg-[var(--acc)] text-white ring-[var(--acc)]'
+                          : 'bg-white ring-black/15'
+                      }`}
+                    >
+                      {s}
+                      {ok && v!.few && (
+                        <span className="absolute -right-1 -top-2 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-[#14213d]">
+                          ¡Últimas!
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+
+          <div className="flex items-center justify-between">
+            <span className="font-bold">Cantidad</span>
+            <Stepper value={n} onChange={setN} />
+          </div>
+          <button
+            type="button"
+            disabled={!chosen?.available}
+            onClick={() => chosen && onAdd(p, chosen, n)}
+            className="h-14 rounded-2xl bg-[var(--acc)] text-lg font-extrabold text-white disabled:opacity-40"
+          >
+            {!chosen && p.sizes.length
+              ? 'Elige tu talla'
+              : chosen?.available
+                ? 'Agregar al pedido'
+                : 'Agotado'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stepper({
+  value,
+  onChange,
+  max = 20,
+}: {
+  value: number;
+  onChange(n: number): void;
+  max?: number;
+}) {
+  return (
+    <span className="flex items-center gap-1 rounded-full bg-slate-100 p-1">
+      <button
+        type="button"
+        aria-label="Menos"
+        onClick={() => onChange(Math.max(1, value - 1))}
+        className="rounded-full p-2 hover:bg-white"
+      >
+        <Minus className="h-4 w-4" aria-hidden />
+      </button>
+      <span className="w-8 text-center font-extrabold tabular-nums">{value}</span>
+      <button
+        type="button"
+        aria-label="Más"
+        onClick={() => onChange(Math.min(max, value + 1))}
+        className="rounded-full p-2 hover:bg-white"
+      >
+        <Plus className="h-4 w-4" aria-hidden />
+      </button>
+    </span>
+  );
+}
+
+function CartView({
+  lines,
+  variants,
+  onQty,
+  subtotal,
+  onNext,
+}: {
+  lines: CartLine[];
+  variants: Map<string, { p: PublicProductDto; v: PublicVariantDto }>;
+  onQty(variantId: string, n: number): void;
+  subtotal: number;
+  onNext(): void;
+}) {
+  if (lines.length === 0) {
+    return <p className="py-16 text-center text-slate-500">Tu pedido está vacío.</p>;
+  }
+  return (
+    <main className="mx-auto flex max-w-xl flex-col gap-3 px-4 py-4">
+      {lines.map((l) => {
+        const { p, v } = variants.get(l.variantId)!;
+        return (
+          <div
+            key={l.variantId}
+            className="flex gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/5"
+          >
+            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+              {p.photoUrl ? (
+                <img
+                  src={p.photoUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Shirt className="absolute inset-0 m-auto h-7 w-7 text-slate-300" aria-hidden />
+              )}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col justify-between">
+              <div>
+                <p className="truncate font-bold">{p.name}</p>
+                <p className="text-sm text-slate-500">{variantLabel(v)}</p>
+              </div>
+              <div className="flex items-center justify-between">
+                <Stepper value={l.quantity} onChange={(n) => onQty(l.variantId, n)} />
+                <span className="font-extrabold tabular-nums">
+                  {formatCents(v.priceCents * l.quantity)}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label={`Quitar ${p.name}`}
+              onClick={() => onQty(l.variantId, 0)}
+              className="self-start rounded-full p-2 text-slate-400 hover:bg-slate-100"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        );
+      })}
+      <div className="flex justify-between px-1 text-lg font-extrabold">
+        <span>Subtotal</span>
+        <span>{formatCents(subtotal)}</span>
+      </div>
+      <button
+        type="button"
+        onClick={onNext}
+        className="h-14 rounded-2xl bg-[var(--acc)] text-lg font-extrabold text-white"
+      >
+        Continuar
+      </button>
+    </main>
+  );
+}
+
+function CheckoutView({
+  store,
+  lines,
+  subtotal,
+  onDone,
+}: {
+  store: PublicStoreDto;
+  lines: CartLine[];
+  subtotal: number;
+  onDone(o: PublicStoreOrderDto): void;
+}) {
+  const [clientId] = useState(uuid);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [delivery, setDelivery] = useState<'RETIRO' | 'ENVIO'>(store.retiro ? 'RETIRO' : 'ENVIO');
+  const [address, setAddress] = useState('');
+  const [payment, setPayment] = useState<'TRANSFERENCIA' | 'AL_RECIBIR'>('TRANSFERENCIA');
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const shipping = delivery === 'ENVIO' ? store.envioCents : 0;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const o = await apiFetch<PublicStoreOrderDto>(
+        `/tienda-publica/${encodeURIComponent(store.slug)}/pedidos`,
+        {
+          method: 'POST',
+          auth: false,
+          body: {
+            clientId,
+            items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+            delivery,
+            payment,
+            customerName: name,
+            phone,
+            email: email.trim() || null,
+            address: delivery === 'ENVIO' ? address : null,
+            notes: notes.trim() || null,
+          },
+        },
+      );
+      onDone(o);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const input =
+    'h-12 w-full rounded-xl border border-black/15 bg-white px-4 text-base outline-none focus:border-[var(--acc)]';
+  const option = (on: boolean) =>
+    `flex cursor-pointer items-start gap-3 rounded-2xl bg-white p-4 ring-2 ${on ? 'ring-[var(--acc)]' : 'ring-black/10'}`;
+
+  return (
+    <form onSubmit={submit} className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-4">
+      <label className="flex flex-col gap-1.5">
+        <span className="font-bold">Tu nombre</span>
+        <input
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="name"
+          className={input}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className="font-bold">Celular (WhatsApp)</span>
+        <input
+          required
+          inputMode="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          autoComplete="tel"
+          placeholder="0991234567"
+          className={input}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className="font-bold">Correo (opcional)</span>
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+          className={input}
+        />
+      </label>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 font-bold">¿Cómo lo recibes?</legend>
+        {store.retiro && (
+          <label className={option(delivery === 'RETIRO')}>
+            <input
+              type="radio"
+              name="entrega"
+              className="mt-1"
+              checked={delivery === 'RETIRO'}
+              onChange={() => setDelivery('RETIRO')}
+            />
+            <span>
+              <span className="block font-bold">Retiro en la tienda (gratis)</span>
+              {store.address && <span className="text-sm text-slate-500">{store.address}</span>}
+            </span>
+          </label>
+        )}
+        {store.envio && (
+          <label className={option(delivery === 'ENVIO')}>
+            <input
+              type="radio"
+              name="entrega"
+              className="mt-1"
+              checked={delivery === 'ENVIO'}
+              onChange={() => setDelivery('ENVIO')}
+            />
+            <span>
+              <span className="block font-bold">
+                Envío a domicilio ({formatCents(store.envioCents)})
+              </span>
+              <span className="text-sm text-slate-500">
+                La tienda te confirma el tiempo de entrega.
+              </span>
+            </span>
+          </label>
+        )}
+        {delivery === 'ENVIO' && (
+          <input
+            required
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder="Dirección y referencia"
+            autoComplete="street-address"
+            className={input}
+          />
+        )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 font-bold">¿Cómo pagas?</legend>
+        <label className={option(payment === 'TRANSFERENCIA')}>
+          <input
+            type="radio"
+            name="pago"
+            className="mt-1"
+            checked={payment === 'TRANSFERENCIA'}
+            onChange={() => setPayment('TRANSFERENCIA')}
+          />
+          <span>
+            <span className="block font-bold">Transferencia</span>
+            <span className="text-sm text-slate-500">
+              Te mostramos los datos al hacer el pedido.
+            </span>
+          </span>
+        </label>
+        <label className={option(payment === 'AL_RECIBIR')}>
+          <input
+            type="radio"
+            name="pago"
+            className="mt-1"
+            checked={payment === 'AL_RECIBIR'}
+            onChange={() => setPayment('AL_RECIBIR')}
+          />
+          <span className="block font-bold">
+            {delivery === 'ENVIO' ? 'Al recibir' : 'Al retirar'} (efectivo o tarjeta)
+          </span>
+        </label>
+      </fieldset>
+
+      <label className="flex flex-col gap-1.5">
+        <span className="font-bold">Nota para la tienda (opcional)</span>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={2}
+          maxLength={300}
+          className="w-full rounded-xl border border-black/15 bg-white px-4 py-3 text-base outline-none focus:border-[var(--acc)]"
+        />
+      </label>
+
+      <div className="flex flex-col gap-1 rounded-2xl bg-white p-4 ring-1 ring-black/5 tabular-nums">
+        <div className="flex justify-between text-slate-600">
+          <span>Prendas</span>
+          <span>{formatCents(subtotal)}</span>
+        </div>
+        {shipping > 0 && (
+          <div className="flex justify-between text-slate-600">
+            <span>Envío</span>
+            <span>{formatCents(shipping)}</span>
+          </div>
+        )}
+        <div className="flex justify-between text-xl font-extrabold">
+          <span>Total</span>
+          <span>{formatCents(subtotal + shipping)}</span>
+        </div>
+      </div>
+      {error && (
+        <p className="font-semibold text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={busy || lines.length === 0}
+        className="h-14 rounded-2xl bg-[var(--acc)] text-lg font-extrabold text-white disabled:opacity-50"
+      >
+        {busy ? 'Enviando…' : 'Hacer pedido'}
+      </button>
+      <p className="text-center text-sm text-slate-500">
+        La tienda revisa el pedido y te confirma por WhatsApp.
+      </p>
+    </form>
+  );
+}

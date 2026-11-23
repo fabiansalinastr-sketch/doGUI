@@ -1,0 +1,228 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Module,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  type AuthUser,
+  type CreateStoreOrderRequest,
+  MAX_PRICE_CENTS,
+  type PublicStoreDto,
+  type PublicStoreOrderDto,
+  type StoreOnlineSettingsDto,
+  type StoreOrderDto,
+} from '@dogui/shared';
+import { Throttle } from '@nestjs/throttler';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { CurrentUser, Public, Roles } from '../auth/decorators';
+import { trim } from '../common/dto';
+import { TiendaOnlineService } from './tienda-online.service';
+
+const UUID = new ParseUUIDPipe({ version: '4' });
+
+class OrderItemDto {
+  @IsUUID('4', { message: 'Alguna prenda no es válida.' })
+  variantId: string;
+
+  @IsInt({ message: 'La cantidad debe ser un número entero.' })
+  @Min(1, { message: 'La cantidad debe ser al menos 1.' })
+  @Max(60)
+  quantity: number;
+}
+
+class CreateOrderDto {
+  @IsUUID('4', { message: 'Falta el identificador del pedido.' })
+  clientId: string;
+
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Agrega al menos una prenda.' })
+  @ArrayMaxSize(40, { message: 'Demasiadas prendas distintas en un pedido.' })
+  @ValidateNested({ each: true })
+  @Type(() => OrderItemDto)
+  items: OrderItemDto[];
+
+  @IsIn(['RETIRO', 'ENVIO'], { message: 'Elige cómo recibir el pedido.' })
+  delivery: 'RETIRO' | 'ENVIO';
+
+  @IsIn(['TRANSFERENCIA', 'AL_RECIBIR'], { message: 'Elige cómo vas a pagar.' })
+  payment: 'TRANSFERENCIA' | 'AL_RECIBIR';
+
+  @Transform(trim)
+  @IsString({ message: 'Escribe tu nombre.' })
+  @Length(2, 80, { message: 'Escribe tu nombre (entre 2 y 80 caracteres).' })
+  customerName: string;
+
+  @Transform(trim)
+  @Matches(/^[\d\s+-]{7,16}$/, { message: 'Escribe un número de celular válido.' })
+  phone: string;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @Transform(trim)
+  @IsEmail({}, { message: 'El correo no es válido.' })
+  @MaxLength(150)
+  email?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(250, { message: 'La dirección admite hasta 250 caracteres.' })
+  address?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(300, { message: 'La nota admite hasta 300 caracteres.' })
+  notes?: string | null;
+}
+
+class CancelDto {
+  @Transform(trim)
+  @IsString({ message: 'Escribe el motivo.' })
+  @Length(3, 200, { message: 'Escribe el motivo (entre 3 y 200 caracteres).' })
+  reason: string;
+}
+
+class PaidDto {
+  @IsBoolean({ message: 'Indica sí o no.' })
+  paid: boolean;
+}
+
+class SettingsDto {
+  @IsOptional()
+  @IsBoolean()
+  online?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  retiro?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  envio?: boolean;
+
+  @IsOptional()
+  @IsInt({ message: 'El costo de envío debe estar en centavos.' })
+  @Min(0)
+  @Max(MAX_PRICE_CENTS)
+  envioCents?: number;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  whatsapp?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500, { message: 'Los datos de pago admiten hasta 500 caracteres.' })
+  pagoInfo?: string | null;
+}
+
+/** Tienda online: catálogo y pedidos del cliente (públicos) y su gestión (tienda). */
+@Controller()
+export class TiendaOnlineController {
+  constructor(private readonly svc: TiendaOnlineService) {}
+
+  @Public()
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Get('tienda-publica/:slug')
+  catalog(@Param('slug') slug: string): Promise<PublicStoreDto> {
+    return this.svc.catalog(slug);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 8, ttl: 60_000 } })
+  @Post('tienda-publica/:slug/pedidos')
+  @HttpCode(200)
+  createOrder(
+    @Param('slug') slug: string,
+    @Body() dto: CreateOrderDto,
+  ): Promise<PublicStoreOrderDto> {
+    return this.svc.createOrder(slug, dto as CreateStoreOrderRequest);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('tienda-publica/pedido/:token')
+  tracking(@Param('token') token: string): Promise<PublicStoreOrderDto> {
+    return this.svc.tracking(token);
+  }
+
+  @Roles('CAJERO')
+  @Get('store-orders')
+  list(@Query('todos') all?: string): Promise<StoreOrderDto[]> {
+    return this.svc.list(all !== '1');
+  }
+
+  @Roles('CAJERO')
+  @Post('store-orders/:id/advance')
+  @HttpCode(200)
+  advance(@Param('id', UUID) id: string, @CurrentUser() actor: AuthUser): Promise<StoreOrderDto> {
+    return this.svc.advance(id, actor);
+  }
+
+  @Roles('CAJERO')
+  @Post('store-orders/:id/cancel')
+  @HttpCode(200)
+  cancel(
+    @Param('id', UUID) id: string,
+    @Body() dto: CancelDto,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<StoreOrderDto> {
+    return this.svc.cancel(id, dto.reason, actor);
+  }
+
+  @Roles('CAJERO')
+  @Post('store-orders/:id/paid')
+  @HttpCode(200)
+  paid(@Param('id', UUID) id: string, @Body() dto: PaidDto): Promise<StoreOrderDto> {
+    return this.svc.setPaid(id, dto.paid);
+  }
+
+  @Roles('DUENO')
+  @Get('store-online')
+  settings(): Promise<StoreOnlineSettingsDto> {
+    return this.svc.settings();
+  }
+
+  @Roles('DUENO')
+  @Patch('store-online')
+  updateSettings(@Body() dto: SettingsDto): Promise<StoreOnlineSettingsDto> {
+    return this.svc.updateSettings(dto);
+  }
+}
+
+@Module({ controllers: [TiendaOnlineController], providers: [TiendaOnlineService] })
+export class TiendaOnlineModule {}

@@ -1,0 +1,179 @@
+/**
+ * Tienda online: el catálogo que ve el cliente por el QR de la tienda y sus pedidos.
+ */
+
+export const StoreOrderStatus = {
+  NUEVO: 'NUEVO',
+  CONFIRMADO: 'CONFIRMADO',
+  LISTO: 'LISTO',
+  ENVIADO: 'ENVIADO',
+  ENTREGADO: 'ENTREGADO',
+  CANCELADO: 'CANCELADO',
+} as const;
+export type StoreOrderStatus = (typeof StoreOrderStatus)[keyof typeof StoreOrderStatus];
+
+export const STORE_ORDER_STATUS_LABELS: Record<StoreOrderStatus, string> = {
+  NUEVO: 'Nuevo',
+  CONFIRMADO: 'Confirmado',
+  LISTO: 'Listo para retirar',
+  ENVIADO: 'En camino',
+  ENTREGADO: 'Entregado',
+  CANCELADO: 'Cancelado',
+};
+
+export type StoreDelivery = 'RETIRO' | 'ENVIO';
+export type StorePayment = 'TRANSFERENCIA' | 'AL_RECIBIR';
+
+/** Siguiente paso de un pedido según cómo se entrega (lo usa la tienda para avanzar). */
+export function nextStoreOrderStatus(
+  status: StoreOrderStatus,
+  delivery: StoreDelivery,
+): StoreOrderStatus | null {
+  if (status === 'NUEVO') return 'CONFIRMADO';
+  if (status === 'CONFIRMADO') return delivery === 'ENVIO' ? 'ENVIADO' : 'LISTO';
+  if (status === 'LISTO' || status === 'ENVIADO') return 'ENTREGADO';
+  return null;
+}
+
+/** Máximo de prendas por pedido web (para frenar pedidos absurdos). */
+export const MAX_STORE_ORDER_UNITS = 60;
+/** Pedidos nuevos (sin confirmar) que puede tener abiertos un mismo celular. */
+export const MAX_PENDING_STORE_ORDERS = 3;
+
+// ─────────────────────────── Catálogo público ───────────────────────────
+
+export interface PublicVariantDto {
+  id: string;
+  size: string;
+  color: string;
+  priceCents: number;
+  /** Hay stock para venderla. */
+  available: boolean;
+  /** Quedan pocas (1 o 2): «¡Últimas!». */
+  few: boolean;
+}
+
+export interface PublicProductDto {
+  id: string;
+  name: string;
+  brand: string | null;
+  description: string | null;
+  photoUrl: string | null;
+  categoryId: string | null;
+  priceCents: number;
+  /** Precio más bajo y más alto entre sus variantes (si tienen precios distintos). */
+  minPriceCents: number;
+  maxPriceCents: number;
+  sizes: string[];
+  colors: string[];
+  variants: PublicVariantDto[];
+}
+
+export interface PublicStoreDto {
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+  color: string | null;
+  address: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  retiro: boolean;
+  envio: boolean;
+  envioCents: number;
+  /** Datos para transferir (se muestran al elegir transferencia). */
+  pagoInfo: string | null;
+  categories: { id: string; name: string }[];
+  products: PublicProductDto[];
+}
+
+export interface StoreOrderItemInput {
+  variantId: string;
+  quantity: number;
+}
+
+export interface CreateStoreOrderRequest {
+  clientId: string;
+  items: StoreOrderItemInput[];
+  delivery: StoreDelivery;
+  payment: StorePayment;
+  customerName: string;
+  phone: string;
+  email?: string | null;
+  address?: string | null;
+  notes?: string | null;
+}
+
+/** Lo que ve el cliente de su pedido (por el enlace privado). */
+export interface PublicStoreOrderDto {
+  number: number;
+  trackingToken: string;
+  status: StoreOrderStatus;
+  delivery: StoreDelivery;
+  payment: StorePayment;
+  customerName: string;
+  items: { productName: string; variantLabel: string; quantity: number; unitPriceCents: number }[];
+  subtotalCents: number;
+  shippingCents: number;
+  totalCents: number;
+  paid: boolean;
+  cancelReason: string | null;
+  createdAt: string;
+  store: {
+    name: string;
+    slug: string;
+    whatsapp: string | null;
+    address: string | null;
+    pagoInfo: string | null;
+  };
+}
+
+// ─────────────────────────── Gestión (tienda) ───────────────────────────
+
+export interface StoreOrderDto {
+  id: string;
+  number: number;
+  status: StoreOrderStatus;
+  delivery: StoreDelivery;
+  payment: StorePayment;
+  customerName: string;
+  phone: string;
+  email: string | null;
+  address: string | null;
+  notes: string | null;
+  items: {
+    variantId: string;
+    productName: string;
+    variantLabel: string;
+    quantity: number;
+    unitPriceCents: number;
+    /** Stock actual de esa prenda (para saber si alcanza antes de confirmar). */
+    stock: number;
+  }[];
+  subtotalCents: number;
+  shippingCents: number;
+  totalCents: number;
+  paid: boolean;
+  cancelReason: string | null;
+  handledByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoreOnlineSettingsDto {
+  slug: string;
+  online: boolean;
+  retiro: boolean;
+  envio: boolean;
+  envioCents: number;
+  whatsapp: string | null;
+  pagoInfo: string | null;
+}
+
+/** Normaliza un celular de Ecuador para WhatsApp: «0991234567» → «593991234567». */
+export function whatsappNumber(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const d = raw.replace(/\D/g, '');
+  if (/^09\d{8}$/.test(d)) return `593${d.slice(1)}`;
+  if (/^5939\d{8}$/.test(d)) return d;
+  return null;
+}

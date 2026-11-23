@@ -1,0 +1,458 @@
+import { randomBytes } from 'node:crypto';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  type AuthUser,
+  type CreateStoreOrderRequest,
+  MAX_PENDING_STORE_ORDERS,
+  MAX_STORE_ORDER_UNITS,
+  nextStoreOrderStatus,
+  type PublicProductDto,
+  type PublicStoreDto,
+  type PublicStoreOrderDto,
+  SocketEvents,
+  type StoreDelivery,
+  type StoreOnlineSettingsDto,
+  type StoreOrderDto,
+  type StoreOrderStatus,
+  type StorePayment,
+  variantLabel,
+  whatsappNumber,
+} from '@dogui/shared';
+import { type Prisma, type Restaurant } from '@prisma/client';
+import { isUniqueViolation } from '../common/prisma-errors';
+import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeService } from '../realtime/realtime.service';
+import { moveStock } from '../sales/sales.service';
+import { requireRestaurantId, runWithTenant } from '../tenancy/tenant-context';
+import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
+
+/** Usuario ficticio para el contexto de las rutas públicas (el cliente no es un usuario). */
+const CUSTOMER_USER_ID = '00000000-0000-4000-8000-000000000000';
+
+const ORDER_INCLUDE = {
+  items: { include: { variant: { select: { stock: true } } } },
+  handledBy: { select: { name: true } },
+} satisfies Prisma.StoreOrderInclude;
+type OrderRow = Prisma.StoreOrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
+
+@Injectable()
+export class TiendaOnlineService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tp: TenantPrismaService,
+    private readonly realtime: RealtimeService,
+  ) {}
+
+  // ─────────────────────────── Cliente (rutas públicas) ───────────────────────────
+
+  /** Busca la tienda por su identificador y ejecuta `fn` con ese negocio en contexto. */
+  private async withStore<T>(slug: string, fn: (r: Restaurant) => Promise<T>): Promise<T> {
+    const r =
+      slug.length <= 80 ? await this.prisma.restaurant.findUnique({ where: { slug } }) : null;
+    if (!r || r.businessType !== 'TIENDA' || !r.tiendaOnline || r.suspendedAt) {
+      throw new NotFoundException('Esta tienda no está disponible.');
+    }
+    return runWithTenant(
+      { restaurantId: r.id, userId: CUSTOMER_USER_ID, role: 'MESERO', deviceId: null },
+      () => fn(r),
+    );
+  }
+
+  catalog(slug: string): Promise<PublicStoreDto> {
+    return this.withStore(slug, async (r) => {
+      const products = await this.tp.db.product.findMany({
+        where: { archivedAt: null, online: true },
+        orderBy: { name: 'asc' },
+        include: { variants: { where: { active: true } }, category: true },
+      });
+      const shown: PublicProductDto[] = products
+        .filter((p) => p.variants.length > 0)
+        .map((p) => {
+          const prices = p.variants.map((v) => v.priceCents ?? p.priceCents);
+          return {
+            id: p.id,
+            name: p.name,
+            brand: p.brand,
+            description: p.description,
+            photoUrl: p.photoUrl,
+            categoryId: p.categoryId,
+            priceCents: p.priceCents,
+            minPriceCents: Math.min(...prices),
+            maxPriceCents: Math.max(...prices),
+            sizes: p.sizes,
+            colors: p.colors,
+            // El cliente no ve cuántas hay: solo si hay y si quedan pocas.
+            variants: p.variants.map((v) => ({
+              id: v.id,
+              size: v.size,
+              color: v.color,
+              priceCents: v.priceCents ?? p.priceCents,
+              available: v.stock > 0,
+              few: v.stock > 0 && v.stock <= 2,
+            })),
+          };
+        });
+      const catIds = new Set(shown.map((p) => p.categoryId).filter(Boolean));
+      const categories = products
+        .map((p) => p.category)
+        .filter(
+          (c, i, all): c is NonNullable<typeof c> =>
+            !!c && catIds.has(c.id) && all.findIndex((x) => x?.id === c.id) === i,
+        )
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+        .map((c) => ({ id: c.id, name: c.name }));
+      return {
+        slug: r.slug,
+        name: r.name,
+        logoUrl: r.logoUrl,
+        color: r.cartaColor,
+        address: r.address,
+        phone: r.phone,
+        whatsapp: whatsappNumber(r.tiendaWhatsapp),
+        retiro: r.tiendaRetiro,
+        envio: r.tiendaEnvio,
+        envioCents: r.tiendaEnvio ? r.tiendaEnvioCents : 0,
+        pagoInfo: r.tiendaPagoInfo,
+        categories,
+        products: shown,
+      };
+    });
+  }
+
+  createOrder(slug: string, dto: CreateStoreOrderRequest): Promise<PublicStoreOrderDto> {
+    return this.withStore(slug, async (r) => {
+      // Reintento del mismo celular: se devuelve el pedido ya creado.
+      const again = await this.tp.db.storeOrder.findFirst({ where: { clientId: dto.clientId } });
+      if (again) return this.publicDto(again.trackingToken);
+
+      if (dto.delivery === 'RETIRO' && !r.tiendaRetiro) {
+        throw new BadRequestException('Esta tienda no tiene retiro en el local. Elige envío.');
+      }
+      if (dto.delivery === 'ENVIO' && !r.tiendaEnvio) {
+        throw new BadRequestException('Esta tienda no hace envíos. Elige retiro en el local.');
+      }
+      if (dto.delivery === 'ENVIO' && !dto.address?.trim()) {
+        throw new BadRequestException('Escribe la dirección para el envío.');
+      }
+      const phone = dto.phone.replace(/[\s-]/g, '');
+      const pending = await this.tp.db.storeOrder.count({ where: { phone, status: 'NUEVO' } });
+      if (pending >= MAX_PENDING_STORE_ORDERS) {
+        throw new ConflictException(
+          'Ya tienes pedidos esperando confirmación. Espera a que la tienda los revise.',
+        );
+      }
+
+      const qty = new Map<string, number>();
+      for (const i of dto.items) qty.set(i.variantId, (qty.get(i.variantId) ?? 0) + i.quantity);
+      const units = [...qty.values()].reduce((s, n) => s + n, 0);
+      if (units > MAX_STORE_ORDER_UNITS) {
+        throw new BadRequestException(`Hasta ${MAX_STORE_ORDER_UNITS} prendas por pedido.`);
+      }
+      const variants = await this.tp.db.productVariant.findMany({
+        where: {
+          id: { in: [...qty.keys()] },
+          active: true,
+          product: { archivedAt: null, online: true },
+        },
+        include: { product: true },
+      });
+      if (variants.length !== qty.size) {
+        throw new BadRequestException('Alguna prenda ya no está disponible. Actualiza la página.');
+      }
+      for (const v of variants) {
+        if (v.stock < qty.get(v.id)!) {
+          throw new ConflictException(
+            v.stock > 0
+              ? `De ${v.product.name} ${variantLabel(v)} solo quedan ${v.stock}.`
+              : `${v.product.name} ${variantLabel(v)} se agotó. Quítalo del pedido.`,
+          );
+        }
+      }
+      const lines = variants.map((v) => ({
+        v,
+        quantity: qty.get(v.id)!,
+        unitPriceCents: v.priceCents ?? v.product.priceCents,
+      }));
+      const subtotal = lines.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
+      const shipping = dto.delivery === 'ENVIO' ? r.tiendaEnvioCents : 0;
+      const restaurantId = requireRestaurantId();
+      const trackingToken = randomBytes(16).toString('base64url');
+
+      try {
+        await this.tp.db.$transaction(async (tx) => {
+          const seq = await tx.restaurant.update({
+            where: { id: restaurantId },
+            data: { storeOrderSeq: { increment: 1 } },
+            select: { storeOrderSeq: true },
+          });
+          const order = await tx.storeOrder.create({
+            data: {
+              restaurantId,
+              clientId: dto.clientId,
+              number: seq.storeOrderSeq,
+              trackingToken,
+              delivery: dto.delivery,
+              payment: dto.payment,
+              customerName: dto.customerName.trim(),
+              phone,
+              email: dto.email?.trim().toLowerCase() || null,
+              address: dto.delivery === 'ENVIO' ? dto.address!.trim() : null,
+              notes: dto.notes?.trim() || null,
+              subtotalCents: subtotal,
+              shippingCents: shipping,
+              totalCents: subtotal + shipping,
+            },
+          });
+          await tx.storeOrderItem.createMany({
+            data: lines.map((l) => ({
+              restaurantId,
+              orderId: order.id,
+              variantId: l.v.id,
+              productName: l.v.product.name,
+              variantLabel: variantLabel(l.v),
+              quantity: l.quantity,
+              unitPriceCents: l.unitPriceCents,
+            })),
+          });
+        });
+      } catch (e) {
+        if (isUniqueViolation(e)) {
+          const done = await this.tp.db.storeOrder.findFirst({ where: { clientId: dto.clientId } });
+          if (done) return this.publicDto(done.trackingToken);
+        }
+        throw e;
+      }
+      this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED, { kind: 'nuevo' });
+      return this.publicDto(trackingToken);
+    });
+  }
+
+  /** Seguimiento del pedido por su enlace privado (no hace falta cuenta). */
+  async tracking(token: string): Promise<PublicStoreOrderDto> {
+    if (token.length > 64) throw new NotFoundException('No encontramos ese pedido.');
+    const o = await this.prisma.storeOrder.findUnique({
+      where: { trackingToken: token },
+      select: { restaurantId: true },
+    });
+    if (!o) throw new NotFoundException('No encontramos ese pedido.');
+    return runWithTenant(
+      { restaurantId: o.restaurantId, userId: CUSTOMER_USER_ID, role: 'MESERO', deviceId: null },
+      () => this.publicDto(token),
+    );
+  }
+
+  private async publicDto(token: string): Promise<PublicStoreOrderDto> {
+    const o = await this.tp.db.storeOrder.findFirst({
+      where: { trackingToken: token },
+      include: { items: true },
+    });
+    if (!o) throw new NotFoundException('No encontramos ese pedido.');
+    const r = await this.tp.db.restaurant.findFirstOrThrow();
+    return {
+      number: o.number,
+      trackingToken: o.trackingToken,
+      status: o.status as StoreOrderStatus,
+      delivery: o.delivery as StoreDelivery,
+      payment: o.payment as StorePayment,
+      customerName: o.customerName,
+      items: o.items.map((i) => ({
+        productName: i.productName,
+        variantLabel: i.variantLabel,
+        quantity: i.quantity,
+        unitPriceCents: i.unitPriceCents,
+      })),
+      subtotalCents: o.subtotalCents,
+      shippingCents: o.shippingCents,
+      totalCents: o.totalCents,
+      paid: !!o.paidAt,
+      cancelReason: o.cancelReason,
+      createdAt: o.createdAt.toISOString(),
+      store: {
+        name: r.name,
+        slug: r.slug,
+        whatsapp: whatsappNumber(r.tiendaWhatsapp),
+        address: r.address,
+        pagoInfo: r.tiendaPagoInfo,
+      },
+    };
+  }
+
+  // ─────────────────────────── Tienda (personal) ───────────────────────────
+
+  async list(open: boolean): Promise<StoreOrderDto[]> {
+    const rows = await this.tp.db.storeOrder.findMany({
+      where: open ? { status: { in: ['NUEVO', 'CONFIRMADO', 'LISTO', 'ENVIADO'] } } : {},
+      orderBy: { createdAt: open ? 'asc' : 'desc' },
+      take: open ? 200 : 100,
+      include: ORDER_INCLUDE,
+    });
+    return rows.map(toDto);
+  }
+
+  /** Avanza al siguiente paso. Al confirmar se descuenta el stock (si alcanza). */
+  async advance(id: string, actor: AuthUser): Promise<StoreOrderDto> {
+    const o = await this.find(id);
+    const next = nextStoreOrderStatus(o.status as StoreOrderStatus, o.delivery as StoreDelivery);
+    if (!next) throw new ConflictException('Este pedido ya está cerrado.');
+    await this.tp.db.$transaction(async (tx) => {
+      const { count } = await tx.storeOrder.updateMany({
+        where: { id, status: o.status },
+        data: {
+          status: next,
+          handledById: actor.id,
+          ...(next === 'CONFIRMADO' ? { stockTaken: true } : {}),
+        },
+      });
+      if (count !== 1) throw new ConflictException('Otra persona ya cambió este pedido.');
+      if (next === 'CONFIRMADO') {
+        for (const i of o.items) {
+          try {
+            await moveStock(
+              tx,
+              i.variantId,
+              -i.quantity,
+              'VENTA',
+              `Pedido web #${o.number}`,
+              actor,
+            );
+          } catch {
+            throw new ConflictException(
+              `No alcanza el stock de ${i.productName} ${i.variantLabel}. Ajusta el stock o cancela el pedido.`,
+            );
+          }
+        }
+      }
+    });
+    this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED);
+    return toDto(await this.find(id));
+  }
+
+  /** Cancela: si el stock ya se había descontado, vuelve a la tienda. */
+  async cancel(id: string, reason: string, actor: AuthUser): Promise<StoreOrderDto> {
+    const o = await this.find(id);
+    if (o.status === 'ENTREGADO' || o.status === 'CANCELADO') {
+      throw new ConflictException('Este pedido ya está cerrado.');
+    }
+    await this.tp.db.$transaction(async (tx) => {
+      const { count } = await tx.storeOrder.updateMany({
+        where: { id, status: o.status },
+        data: {
+          status: 'CANCELADO',
+          cancelReason: reason.trim(),
+          handledById: actor.id,
+          stockTaken: false,
+        },
+      });
+      if (count !== 1) throw new ConflictException('Otra persona ya cambió este pedido.');
+      if (o.stockTaken) {
+        for (const i of o.items) {
+          await moveStock(
+            tx,
+            i.variantId,
+            i.quantity,
+            'DEVOLUCION',
+            `Pedido web #${o.number} cancelado`,
+            actor,
+          );
+        }
+      }
+    });
+    this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED);
+    return toDto(await this.find(id));
+  }
+
+  async setPaid(id: string, paid: boolean): Promise<StoreOrderDto> {
+    await this.find(id);
+    await this.tp.db.storeOrder.update({
+      where: { id },
+      data: { paidAt: paid ? new Date() : null },
+    });
+    this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED);
+    return toDto(await this.find(id));
+  }
+
+  async settings(): Promise<StoreOnlineSettingsDto> {
+    const r = await this.tp.db.restaurant.findFirstOrThrow();
+    return toSettings(r);
+  }
+
+  async updateSettings(
+    dto: Partial<Omit<StoreOnlineSettingsDto, 'slug'>>,
+  ): Promise<StoreOnlineSettingsDto> {
+    if (dto.whatsapp && !whatsappNumber(dto.whatsapp)) {
+      throw new BadRequestException(
+        'El WhatsApp debe ser un celular de Ecuador (ej.: 0991234567).',
+      );
+    }
+    const current = await this.tp.db.restaurant.findFirstOrThrow();
+    if (!(dto.retiro ?? current.tiendaRetiro) && !(dto.envio ?? current.tiendaEnvio)) {
+      throw new BadRequestException('Deja al menos una forma de entrega: retiro o envío.');
+    }
+    const r = await this.tp.db.restaurant.update({
+      where: { id: requireRestaurantId() },
+      data: {
+        tiendaOnline: dto.online,
+        tiendaRetiro: dto.retiro,
+        tiendaEnvio: dto.envio,
+        tiendaEnvioCents: dto.envioCents,
+        tiendaWhatsapp: dto.whatsapp === undefined ? undefined : dto.whatsapp?.trim() || null,
+        tiendaPagoInfo: dto.pagoInfo === undefined ? undefined : dto.pagoInfo?.trim() || null,
+      },
+    });
+    return toSettings(r);
+  }
+
+  private async find(id: string): Promise<OrderRow> {
+    const o = await this.tp.db.storeOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
+    if (!o) throw new NotFoundException('No se encontró el pedido.');
+    return o;
+  }
+}
+
+function toSettings(r: Restaurant): StoreOnlineSettingsDto {
+  return {
+    slug: r.slug,
+    online: r.tiendaOnline,
+    retiro: r.tiendaRetiro,
+    envio: r.tiendaEnvio,
+    envioCents: r.tiendaEnvioCents,
+    whatsapp: r.tiendaWhatsapp,
+    pagoInfo: r.tiendaPagoInfo,
+  };
+}
+
+function toDto(o: OrderRow): StoreOrderDto {
+  return {
+    id: o.id,
+    number: o.number,
+    status: o.status as StoreOrderStatus,
+    delivery: o.delivery as StoreDelivery,
+    payment: o.payment as StorePayment,
+    customerName: o.customerName,
+    phone: o.phone,
+    email: o.email,
+    address: o.address,
+    notes: o.notes,
+    items: o.items.map((i) => ({
+      variantId: i.variantId,
+      productName: i.productName,
+      variantLabel: i.variantLabel,
+      quantity: i.quantity,
+      unitPriceCents: i.unitPriceCents,
+      stock: i.variant.stock,
+    })),
+    subtotalCents: o.subtotalCents,
+    shippingCents: o.shippingCents,
+    totalCents: o.totalCents,
+    paid: !!o.paidAt,
+    cancelReason: o.cancelReason,
+    handledByName: o.handledBy?.name ?? null,
+    createdAt: o.createdAt.toISOString(),
+    updatedAt: o.updatedAt.toISOString(),
+  };
+}

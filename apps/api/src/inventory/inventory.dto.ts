@@ -33,6 +33,10 @@ const PRICE = { message: 'El precio debe estar en centavos (número entero).' };
 
 class ProductFields {
   @IsOptional()
+  @IsBoolean({ message: 'Indica si se muestra en la tienda online.' })
+  online?: boolean;
+
+  @IsOptional()
   @Transform(trim)
   @IsString()
   @MaxLength(500, { message: 'La descripción admite hasta 500 caracteres.' })
