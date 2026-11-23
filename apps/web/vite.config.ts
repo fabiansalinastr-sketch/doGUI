@@ -22,11 +22,11 @@ export default defineConfig({
       // minutos aunque la app no se cierre, en momentos en que no estorba.
       registerType: 'autoUpdate',
       injectRegister: false,
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon-32.png', 'favicon-64.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'doGui — Restaurante',
+        name: 'doGui',
         short_name: 'doGui',
-        description: 'Pedidos, cocina y caja para tu restaurante',
+        description: 'Restaurantes e inventarios: pedidos, cocina, caja, stock y ventas',
         lang: 'es-EC',
         start_url: '/',
         display: 'standalone',
@@ -43,7 +43,6 @@ export default defineConfig({
             type: 'image/png',
             purpose: 'maskable',
           },
-          { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
       workbox: {
