@@ -1,3 +1,4 @@
+import { type AuthUser } from './auth';
 import { type Role } from './enums';
 
 /**
@@ -87,6 +88,16 @@ export interface PlatformCreateRestaurantRequest {
   ownerPin?: string;
   /** RESTAURANTE (por defecto) o TIENDA. */
   businessType?: 'RESTAURANTE' | 'TIENDA';
+}
+
+/** Entrar a un negocio como su dueño desde la plataforma (soporte): una sesión normal de dueño. */
+export interface PlatformEnterResponse {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  user: AuthUser;
+  restaurantName: string;
+  businessType: 'RESTAURANTE' | 'TIENDA';
 }
 
 export interface PlatformCreateRestaurantResponse {

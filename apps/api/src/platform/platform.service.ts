@@ -8,8 +8,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
+  type AuthUser,
   DomainEventType,
   localDateKey,
+  type PlatformEnterResponse,
   type PlatformCreateRestaurantRequest,
   type PlatformCreateRestaurantResponse,
   type PlatformLoginResponse,
@@ -23,6 +25,7 @@ import { Prisma } from '@prisma/client';
 import { resetOwnerPassword } from '../admin/restablecer-clave';
 import { createRestaurant, ProvisioningError } from '../admin/restaurants';
 import { hashSecret, needsRehash, verifySecret } from '../auth/crypto';
+import { TokensService } from '../auth/tokens.service';
 import { type Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -57,6 +60,7 @@ export class PlatformService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
     private readonly realtime: RealtimeService,
+    private readonly tokens: TokensService,
   ) {}
 
   async login(email: string, password: string): Promise<PlatformLoginResponse> {
@@ -238,6 +242,43 @@ export class PlatformService {
    * Contraseña olvidada de un dueño: se reemplaza por una temporal (las contraseñas están
    * cifradas y no se pueden recuperar) y se cierran sus sesiones abiertas.
    */
+  /**
+   * Soporte: el administrador entra al negocio como su dueño, sin su contraseña. Queda registrado
+   * en el historial del negocio y la sesión dura lo de una sesión con PIN (horas, no días).
+   */
+  async enterAsOwner(
+    restaurantId: string,
+    admin: PlatformAdminContext,
+  ): Promise<PlatformEnterResponse> {
+    const r = await this.prisma.restaurant.findUnique({ where: { id: restaurantId } });
+    if (!r) throw new NotFoundException('No se encontró el negocio.');
+    if (r.suspendedAt) {
+      throw new BadRequestException('El negocio está suspendido: reactívalo para entrar.');
+    }
+    const owner = await this.prisma.user.findFirst({
+      where: { restaurantId, role: 'DUENO', active: true, deletedAt: null },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!owner) throw new NotFoundException('Este negocio no tiene un dueño activo.');
+    const user: AuthUser = {
+      id: owner.id,
+      name: owner.name,
+      role: 'DUENO',
+      restaurantId,
+      deviceId: null,
+    };
+    const tokens = await this.tokens.issue(user, 'pin');
+    await this.audit(restaurantId, DomainEventType.ACCESO_COMO_DUENO, admin, {
+      ownerId: owner.id,
+    });
+    return {
+      ...tokens,
+      user,
+      restaurantName: r.name,
+      businessType: r.businessType === 'TIENDA' ? 'TIENDA' : 'RESTAURANTE',
+    };
+  }
+
   async resetOwnerPassword(
     userId: string,
     admin: PlatformAdminContext,

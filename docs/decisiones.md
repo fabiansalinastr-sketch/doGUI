@@ -625,3 +625,14 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - El cierre de caja suma cuentas y ventas juntas; en una tienda habla de «ventas» y «anulaciones».
 - El cobro (`PaymentModal`) ahora es genérico: recibe el total y cómo registrar el cobro.
 - El cajero de una tienda entra a `/tienda/vender` (ve Vender y Ventas); el dueño ve todo.
+
+## Plataforma: pestañas por tipo de negocio y «Entrar como dueño»
+
+- **2026-11-22 · Dos pestañas en la plataforma**: Restaurantes (cocina, mesas, carta) y Tiendas
+  (inventario, ventas). El resumen habla de «negocios».
+- **Entrar como dueño (soporte)**: `POST /plataforma/restaurantes/:id/entrar` emite una sesión
+  normal del dueño más antiguo y activo, sin su contraseña. Salvaguardas: solo con sesión de
+  plataforma; queda en el historial del negocio (`plataforma.acceso_como_dueno` con el correo del
+  administrador); la sesión dura como una de PIN (horas), no como una con contraseña (días); no
+  sirve con negocios suspendidos. En la app, un aviso ámbar indica el modo soporte y «Volver a la
+  plataforma» cierra esa sesión. El aviso vive en `sessionStorage` (solo esa pestaña).

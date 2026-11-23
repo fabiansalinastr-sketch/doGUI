@@ -21,6 +21,7 @@ import {
   writeCachedMe,
   type DeviceInfo,
 } from './session';
+import { setSupport } from '@/lib/support';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('cargando');
@@ -124,6 +125,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { email, password },
         auth: false,
       });
+      // Un ingreso normal deja de ser «modo soporte».
+      setSupport(null);
       setSession(r);
       return (await loadMe()).user.role;
     },
@@ -140,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           body: { deviceToken: d.token, pin },
           auth: false,
         });
+        setSupport(null);
         setSession(r);
         return (await loadMe()).user.role;
       } catch (e) {

@@ -12,6 +12,7 @@ import {
 import {
   type PlatformAdminDto,
   type PlatformCreateRestaurantResponse,
+  type PlatformEnterResponse,
   type PlatformLoginResponse,
   type PlatformOverviewDto,
   type PlatformResetPasswordResponse,
@@ -148,6 +149,17 @@ export class PlatformController {
     @CurrentAdmin() admin: PlatformAdminContext,
   ): Promise<PlatformCreateRestaurantResponse> {
     return this.platform.createRestaurant(dto, admin);
+  }
+
+  /** Soporte: entrar al negocio como su dueño (queda registrado en el negocio). */
+  @UseGuards(PlatformGuard)
+  @Post('restaurantes/:id/entrar')
+  @HttpCode(200)
+  enterAsOwner(
+    @Param('id', UUID) id: string,
+    @CurrentAdmin() admin: PlatformAdminContext,
+  ): Promise<PlatformEnterResponse> {
+    return this.platform.enterAsOwner(id, admin);
   }
 
   /** Dueño que olvidó su contraseña: genera una temporal (se muestra una sola vez). */

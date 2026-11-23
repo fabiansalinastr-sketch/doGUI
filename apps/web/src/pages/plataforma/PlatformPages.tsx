@@ -1,7 +1,9 @@
 import {
   formatCents,
+  homeFor,
   type PlatformCreateRestaurantRequest,
   type PlatformCreateRestaurantResponse,
+  type PlatformEnterResponse,
   type PlatformOverviewDto,
   type PlatformOwnerDto,
   type PlatformResetPasswordResponse,
@@ -12,10 +14,13 @@ import {
 } from '@dogui/shared';
 import {
   Ban,
+  Boxes,
+  ChefHat,
   Check,
   Copy,
   DatabaseBackup,
   KeyRound,
+  LogIn,
   LogOut,
   Monitor,
   Plus,
@@ -28,7 +33,9 @@ import { LogoMark, Wordmark } from '@/components/Brand';
 import { StatTile } from '@/components/charts';
 import { ErrorText, Field, Modal, TextArea, TextInput } from '@/components/ui';
 import { errorMessage, useAction } from '@/hooks/useApi';
+import { setSession, writeCachedMe } from '@/auth/session';
 import { ApiError } from '@/lib/api';
+import { setSupport } from '@/lib/support';
 import { normalize } from '@/lib/text';
 import {
   clearPlatformSession,
@@ -123,6 +130,12 @@ export function PlatformPage() {
   const [data, setData] = useState<PlatformOverviewDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  // Dos pestañas: restaurantes (cocina, mesas) y tiendas (inventario).
+  const [kind, setKind] = useState<'RESTAURANTE' | 'TIENDA'>(() =>
+    new URLSearchParams(window.location.search).get('tipo') === 'tiendas'
+      ? 'TIENDA'
+      : 'RESTAURANTE',
+  );
   const [creating, setCreating] = useState(false);
   const [suspending, setSuspending] = useState<PlatformRestaurantDto | null>(null);
   const [resetDone, setResetDone] = useState<PlatformResetPasswordResponse | null>(null);
@@ -145,15 +158,16 @@ export function PlatformPage() {
   const shown = useMemo(() => {
     const q = normalize(query.trim());
     if (!data) return [];
-    if (!q) return data.restaurants;
-    return data.restaurants.filter((r) =>
+    const ofKind = data.restaurants.filter((r) => r.businessType === kind);
+    if (!q) return ofKind;
+    return ofKind.filter((r) =>
       normalize(
         [r.name, r.slug, r.ruc ?? '', ...r.owners.flatMap((o) => [o.name, o.email ?? ''])].join(
           ' ',
         ),
       ).includes(q),
     );
-  }, [data, query]);
+  }, [data, query, kind]);
 
   if (!session) return <Navigate to="/plataforma/login" replace />;
 
@@ -183,14 +197,14 @@ export function PlatformPage() {
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatTile label="Restaurantes" value={data.totals.restaurants}>
+              <StatTile label="Negocios" value={data.totals.restaurants}>
                 <p className="text-sm text-slate-400">
                   {data.totals.active} activos
                   {data.totals.suspended > 0 && ` · ${data.totals.suspended} suspendidos`}
                 </p>
               </StatTile>
               <StatTile label="Usuarios activos" value={data.totals.users}>
-                <p className="text-sm text-slate-400">en todos los restaurantes</p>
+                <p className="text-sm text-slate-400">en todos los negocios</p>
               </StatTile>
               <StatTile label="Dueños" value={data.totals.owners}>
                 <p className="text-sm text-slate-400">
@@ -199,14 +213,57 @@ export function PlatformPage() {
                 </p>
               </StatTile>
               <StatTile label="Ventas del mes" value={formatCents(data.totals.salesMonthCents)}>
-                <p className="text-sm text-slate-400">todos los restaurantes · {data.month}</p>
+                <p className="text-sm text-slate-400">todos los negocios · {data.month}</p>
               </StatTile>
             </div>
 
             <BackupStatus last={data.lastBackup} />
 
+            <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Tipo de negocio">
+              {(
+                [
+                  ['RESTAURANTE', 'Restaurantes', 'Cocina, mesas, carta QR y caja', ChefHat],
+                  ['TIENDA', 'Tiendas', 'Inventario, ventas y etiquetas', Boxes],
+                ] as const
+              ).map(([value, label, hint, Icon]) => {
+                const on = kind === value;
+                const count = data.restaurants.filter((r) => r.businessType === value).length;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => {
+                      setKind(value);
+                      window.history.replaceState(
+                        null,
+                        '',
+                        value === 'TIENDA' ? '?tipo=tiendas' : '?',
+                      );
+                    }}
+                    className={`flex items-center gap-3 rounded-2xl p-4 text-left ring-2 transition-colors ${
+                      on
+                        ? 'bg-brand-500/15 ring-brand-500'
+                        : 'bg-slate-900 ring-slate-800 hover:ring-slate-600'
+                    }`}
+                  >
+                    <Icon className="h-8 w-8 shrink-0 text-brand-400" aria-hidden />
+                    <span className="min-w-0">
+                      <span className="block text-lg font-bold">
+                        {label} <span className="text-slate-400">({count})</span>
+                      </span>
+                      <span className="block truncate text-sm text-slate-400">{hint}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="mr-auto text-xl font-bold">Restaurantes</h2>
+              <h2 className="mr-auto text-xl font-bold">
+                {kind === 'TIENDA' ? 'Tiendas' : 'Restaurantes'}
+              </h2>
               <label className="relative min-w-[16rem] flex-1 sm:flex-none">
                 <span className="sr-only">Buscar restaurante, dueño o correo</span>
                 <Search
@@ -229,8 +286,10 @@ export function PlatformPage() {
             {shown.length === 0 ? (
               <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">
                 {query
-                  ? 'Ningún restaurante coincide con la búsqueda.'
-                  : 'Aún no hay restaurantes.'}
+                  ? 'Ningún negocio coincide con la búsqueda.'
+                  : kind === 'TIENDA'
+                    ? 'Aún no hay tiendas. Créala con «Nuevo negocio» → Tienda.'
+                    : 'Aún no hay restaurantes.'}
               </p>
             ) : (
               <ul className="flex flex-col gap-3">
@@ -238,6 +297,7 @@ export function PlatformPage() {
                   <RestaurantCard
                     key={r.id}
                     r={r}
+                    adminName={session.admin.name}
                     onSuspend={() => setSuspending(r)}
                     onReactivated={load}
                     onPasswordReset={setResetDone}
@@ -265,11 +325,13 @@ export function PlatformPage() {
 
 function RestaurantCard({
   r,
+  adminName,
   onSuspend,
   onReactivated,
   onPasswordReset,
 }: {
   r: PlatformRestaurantDto;
+  adminName: string;
   onSuspend(): void;
   onReactivated(): Promise<void>;
   onPasswordReset(r: PlatformResetPasswordResponse): void;
@@ -292,6 +354,19 @@ function RestaurantCard({
       }),
     );
     if (res) onPasswordReset(res);
+  }
+
+  /** Soporte: entra al negocio como su dueño (queda registrado en el negocio). */
+  async function enter() {
+    const res = await action.run(() =>
+      platformFetch<PlatformEnterResponse>(`/restaurantes/${r.id}/entrar`, { method: 'POST' }),
+    );
+    if (!res) return;
+    writeCachedMe(null);
+    setSession(res);
+    setSupport({ adminName, business: res.restaurantName });
+    // Recarga completa: la app arranca con la sesión del dueño de este negocio.
+    window.location.assign(homeFor('DUENO', res.businessType));
   }
 
   async function reactivate() {
@@ -409,7 +484,18 @@ function RestaurantCard({
       </div>
 
       <ErrorText>{action.error}</ErrorText>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {!suspended && r.owners.length > 0 && (
+          <button
+            type="button"
+            className="btn-primary mr-auto px-4 text-base"
+            disabled={action.busy}
+            onClick={() => void enter()}
+          >
+            <LogIn className="h-5 w-5" aria-hidden />
+            Entrar como dueño
+          </button>
+        )}
         {suspended ? (
           <button
             type="button"

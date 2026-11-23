@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
 import {
   type LoginResponse,
+  type MeResponse,
   type PlatformCreateRestaurantResponse,
+  type PlatformEnterResponse,
   type PlatformLoginResponse,
   type PlatformOverviewDto,
   type PlatformResetPasswordResponse,
@@ -215,5 +217,32 @@ describe('Plataforma doGui (e2e)', () => {
     } finally {
       await prisma.backupRun.delete({ where: { id: run.id } });
     }
+  });
+
+  it('entrar como dueño: solo la plataforma, queda registrado y se puede usar el negocio', async () => {
+    const owner = (await loginOwner(app, r)).accessToken;
+    await http()
+      .post(`/api/plataforma/restaurantes/${r.id}/entrar`)
+      .set('Authorization', `Bearer ${owner}`)
+      .expect(401);
+    const res = (
+      await http().post(`/api/plataforma/restaurantes/${r.id}/entrar`).set(asAdmin()).expect(200)
+    ).body as PlatformEnterResponse;
+    expect(res).toMatchObject({
+      user: { role: 'DUENO', restaurantId: r.id },
+      businessType: 'RESTAURANTE',
+    });
+    const me = (
+      await http().get('/api/auth/me').set('Authorization', `Bearer ${res.accessToken}`).expect(200)
+    ).body as MeResponse;
+    expect(me.restaurant.id).toBe(r.id);
+    const ev = await prisma.domainEvent.findFirst({
+      where: { restaurantId: r.id, type: 'plataforma.acceso_como_dueno' },
+    });
+    expect(ev?.payload).toMatchObject({ adminEmail: email });
+    await http()
+      .post(`/api/plataforma/restaurantes/${randomUUID()}/entrar`)
+      .set(asAdmin())
+      .expect(404);
   });
 });

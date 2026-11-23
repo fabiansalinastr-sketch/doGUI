@@ -6,6 +6,7 @@ import { useAuth } from '@/auth/useAuth';
 import { LogoMark } from '@/components/Brand';
 import { useOnline } from '@/lib/network';
 import { useOutbox } from '@/offline/outbox';
+import { getSupport, setSupport } from '@/lib/support';
 
 /** Encabezado común: restaurante, usuario y "Cambiar usuario" (vuelve al PIN). */
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
@@ -51,8 +52,34 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
     navigate(device ? '/pin' : '/login', { replace: true });
   }
 
+  const support = me.user.role === 'DUENO' ? getSupport() : null;
+
+  async function backToPlatform() {
+    await logout();
+    setSupport(null);
+    navigate('/plataforma', { replace: true });
+  }
+
   return (
     <div className="flex flex-1 flex-col">
+      {support && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950"
+        >
+          <span className="mr-auto">
+            Modo soporte: estás en «{support.business}» como dueño, desde la plataforma (queda
+            registrado).
+          </span>
+          <button
+            type="button"
+            onClick={() => void backToPlatform()}
+            className="rounded-lg bg-slate-950 px-3 py-1.5 text-amber-200 hover:bg-slate-800"
+          >
+            Volver a la plataforma
+          </button>
+        </div>
+      )}
       <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-slate-800 bg-slate-950/95 px-4 py-2 backdrop-blur">
         <LogoMark className="h-9 w-9" />
         <div className="min-w-0 flex-1">
