@@ -1,5 +1,5 @@
-import { Boxes, PackagePlus, TriangleAlert } from 'lucide-react';
-import { formatCents, type InventorySummaryDto } from '@dogui/shared';
+import { Boxes, ChevronRight, PackagePlus, QrCode, TriangleAlert } from 'lucide-react';
+import { formatCents, type InventorySummaryDto, type StoreOnlineSettingsDto } from '@dogui/shared';
 import { Link } from 'react-router-dom';
 import { ErrorText } from '@/components/ui';
 import { useApiGet } from '@/hooks/useApi';
@@ -25,6 +25,7 @@ export function TiendaResumenPage() {
         <Link to="/tienda/productos?nuevo=1" className="btn-primary">
           <Boxes className={ic} aria-hidden /> Crear el primer producto
         </Link>
+        <TiendaOnlineCard />
       </section>
     );
   }
@@ -56,6 +57,8 @@ export function TiendaResumenPage() {
         </Link>
       </div>
 
+      <TiendaOnlineCard />
+
       <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-5">
         <h2 className="flex items-center gap-2 text-xl font-bold">
           <TriangleAlert className="h-5 w-5 text-amber-400" aria-hidden /> Stock bajo
@@ -86,5 +89,39 @@ export function TiendaResumenPage() {
         )}
       </section>
     </>
+  );
+}
+
+/** Acceso directo a la tienda online: en el celular su pestaña queda fuera de la vista. */
+function TiendaOnlineCard() {
+  const st = useApiGet<StoreOnlineSettingsDto>('/store-online');
+  const on = st.data?.online ?? false;
+  return (
+    <Link
+      to="/tienda/online"
+      className="flex w-full items-center gap-4 rounded-2xl bg-slate-900 p-5 ring-1 ring-slate-700 hover:ring-brand-500"
+    >
+      <QrCode className="h-9 w-9 shrink-0 text-brand-400" aria-hidden />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-xl font-bold">Tienda online</span>
+          {st.data && (
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${on ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-200'}`}
+            >
+              {on ? 'Activa' : 'Apagada'}
+            </span>
+          )}
+        </span>
+        <span className="text-slate-400">
+          {!st.data
+            ? 'Catálogo para tus clientes con QR y pedidos por internet.'
+            : on
+              ? 'Mira el enlace, imprime el QR o cambia cómo entregas.'
+              : 'Actívala para que tus clientes compren desde el QR.'}
+        </span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-slate-500" aria-hidden />
+    </Link>
   );
 }

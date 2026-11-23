@@ -1,5 +1,6 @@
 import {
   Boxes,
+  ChevronRight,
   Globe,
   QrCode,
   LayoutDashboard,
@@ -9,7 +10,8 @@ import {
   ShoppingCart,
   Users,
 } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { ic } from '@/lib/icon';
@@ -19,9 +21,9 @@ const TABS = [
   { to: '/tienda/vender', label: 'Vender', Icon: ShoppingCart },
   { to: '/tienda/ventas', label: 'Ventas', Icon: ReceiptText },
   { to: '/tienda/pedidos', label: 'Pedidos web', Icon: Globe },
+  { to: '/tienda/online', label: 'Tienda online', Icon: QrCode, ownerOnly: true },
   { to: '/tienda/productos', label: 'Productos', Icon: Boxes, ownerOnly: true },
   { to: '/tienda/entrada', label: 'Entrada de mercadería', Icon: PackagePlus, ownerOnly: true },
-  { to: '/tienda/online', label: 'Tienda online', Icon: QrCode, ownerOnly: true },
   { to: '/admin/usuarios', label: 'Usuarios', Icon: Users, ownerOnly: true },
   { to: '/admin/ajustes', label: 'Ajustes', Icon: Settings2, ownerOnly: true },
 ];
@@ -30,26 +32,59 @@ const TABS = [
 export function TiendaLayout() {
   const { me } = useAuth();
   const owner = me?.user.role === 'DUENO';
+  const nav = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  // En el celular las pestañas no caben: se avisa que hay más a la derecha.
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const n = nav.current;
+    if (n) setMore(n.scrollLeft + n.clientWidth < n.scrollWidth - 8);
+  }, []);
+  useEffect(() => {
+    nav.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    measure();
+  }, [pathname, measure]);
+  useEffect(() => {
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure]);
+
   return (
     <AppShell title="Tienda">
-      <nav
-        className="z-30 flex [@media(min-height:560px)]:sticky [@media(min-height:560px)]:top-[57px] gap-2 overflow-x-auto border-b border-slate-800 bg-slate-950 px-4 py-2"
-        aria-label="Secciones de la tienda"
-      >
-        {TABS.filter((t) => owner || !t.ownerOnly).map(({ to, label, Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              `${isActive ? 'btn-primary' : 'btn-secondary'} shrink-0 text-base`
-            }
+      <div className="relative z-30 [@media(min-height:560px)]:sticky [@media(min-height:560px)]:top-[57px]">
+        <nav
+          ref={nav}
+          onScroll={measure}
+          className="flex gap-2 overflow-x-auto border-b border-slate-800 bg-slate-950 px-4 py-2"
+          aria-label="Secciones de la tienda"
+        >
+          {TABS.filter((t) => owner || !t.ownerOnly).map(({ to, label, Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                `${isActive ? 'btn-primary' : 'btn-secondary'} shrink-0 text-base`
+              }
+            >
+              <Icon className={ic} aria-hidden />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        {more && (
+          <button
+            type="button"
+            aria-label="Ver más secciones"
+            className="absolute inset-y-0 right-0 flex w-14 items-center justify-end bg-gradient-to-l from-slate-950 via-slate-950/90 to-transparent pr-2"
+            onClick={() => nav.current?.scrollBy({ left: 220, behavior: 'smooth' })}
           >
-            <Icon className={ic} aria-hidden />
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+            <ChevronRight className="h-6 w-6 text-slate-200" aria-hidden />
+          </button>
+        )}
+      </div>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5">
         <Outlet />
       </div>
