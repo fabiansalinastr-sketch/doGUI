@@ -371,3 +371,19 @@
   border-radius: 22px;
   color: rgb(var(--carta-text));
 }
+
+/* Entrada del dueño: la marca y las opciones suben suavemente al abrir. */
+@keyframes login-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.login-rise {
+  animation: login-rise 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-rise {
+    animation: none;
+  }
+}
