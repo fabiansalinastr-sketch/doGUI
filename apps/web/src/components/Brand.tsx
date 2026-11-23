@@ -2,7 +2,14 @@ import { APP_NAME } from '@dogui/shared';
 
 /** Isotipo (la D y la G de la marca). Decorativo: el nombre siempre va en texto al lado. */
 export function LogoMark({ className = 'h-10 w-10' }: { className?: string }) {
-  return <img src="/icon-192.png" alt="" className={`shrink-0 ${className}`} draggable={false} />;
+  return (
+    <img
+      src="/brand/dogui-icono.svg"
+      alt=""
+      className={`shrink-0 ${className}`}
+      draggable={false}
+    />
+  );
 }
 
 /** Logotipo completo: isotipo arriba y «doGui» debajo, como en la marca. */

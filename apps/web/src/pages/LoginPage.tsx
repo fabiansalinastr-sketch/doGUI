@@ -89,14 +89,14 @@ export function LoginPage() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-8 px-5 py-10">
         <header className="login-rise flex flex-col items-center gap-4">
           <img
-            src="/brand/dogui-isotipo.png"
+            src="/brand/dogui-icono.svg"
             alt=""
             draggable={false}
-            className={`transition-all duration-300 ease-out ${mode ? 'h-20 w-20' : 'h-32 w-32 sm:h-36 sm:w-36'}`}
+            className={`rounded-[22.5%] shadow-[0_10px_28px_rgba(11,42,87,0.16),0_0_0_1px_rgba(11,42,87,0.06)] transition-all duration-300 ease-out ${mode ? 'h-20 w-20' : 'h-32 w-32 sm:h-36 sm:w-36'}`}
           />
           <h1>
             <img
-              src="/brand/dogui-nombre.png"
+              src="/brand/dogui-nombre.svg"
               alt="doGui"
               draggable={false}
               className={`w-auto transition-all duration-300 ease-out ${mode ? 'h-9' : 'h-14 sm:h-16'}`}
