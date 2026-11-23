@@ -38,6 +38,7 @@ import { ProductosPage } from './pages/tienda/ProductosPage';
 import { TiendaLayout } from './pages/tienda/TiendaLayout';
 import { TiendaResumenPage } from './pages/tienda/TiendaResumenPage';
 import { PedidosWebPage } from './pages/tienda/PedidosWebPage';
+import { RepartoPage } from './pages/reparto/RepartoPage';
 import { TiendaOnlinePage } from './pages/tienda/TiendaOnlinePage';
 import { VenderPage } from './pages/tienda/VenderPage';
 import { VentaPage } from './pages/tienda/VentaPage';
@@ -224,6 +225,14 @@ export function App() {
             element={
               <RequireAuth roles={['MESERO']}>
                 <OrderComposerPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/reparto"
+            element={
+              <RequireAuth roles={['REPARTIDOR']}>
+                <RepartoPage />
               </RequireAuth>
             }
           />

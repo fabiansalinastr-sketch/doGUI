@@ -10,6 +10,7 @@ export const Role = {
   COCINA: 'COCINA',
   CAJERO: 'CAJERO',
   SUPERVISOR: 'SUPERVISOR',
+  REPARTIDOR: 'REPARTIDOR',
 } as const;
 export type Role = (typeof Role)[keyof typeof Role];
 
@@ -19,6 +20,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   COCINA: 'Cocina',
   CAJERO: 'Cajero',
   SUPERVISOR: 'Supervisor',
+  REPARTIDOR: 'Repartidor',
 };
 
 /**

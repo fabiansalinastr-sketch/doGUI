@@ -1,3 +1,5 @@
+import { type PublicDeliveryZone } from './delivery';
+
 /**
  * Tienda online: el catálogo que ve el cliente por el QR de la tienda y sus pedidos.
  */
@@ -79,7 +81,14 @@ export interface PublicStoreDto {
   whatsapp: string | null;
   retiro: boolean;
   envio: boolean;
+  /** Precio fijo del envío (se usa si la tienda no tiene zonas). */
   envioCents: number;
+  /** Zonas de reparto: si hay, el cliente elige la suya y paga su costo. */
+  zones: PublicDeliveryZone[];
+  /** Compra mínima para envío (0 = sin mínimo). */
+  envioMinCents: number;
+  /** Envío gratis desde este monto (null = nunca). */
+  envioGratisDesdeCents: number | null;
   /** Datos para transferir (se muestran al elegir transferencia). */
   pagoInfo: string | null;
   categories: { id: string; name: string }[];
@@ -100,6 +109,10 @@ export interface CreateStoreOrderRequest {
   phone: string;
   email?: string | null;
   address?: string | null;
+  /** Referencia para encontrar la casa (color de la puerta, junto a…). */
+  reference?: string | null;
+  /** Zona de reparto (obligatoria para envío si la tienda tiene zonas). */
+  zoneId?: string | null;
   notes?: string | null;
 }
 
@@ -117,6 +130,9 @@ export interface PublicStoreOrderDto {
   totalCents: number;
   paid: boolean;
   cancelReason: string | null;
+  zoneName: string | null;
+  /** Primer nombre del repartidor asignado. */
+  driverName: string | null;
   createdAt: string;
   store: {
     name: string;
@@ -155,6 +171,12 @@ export interface StoreOrderDto {
   paid: boolean;
   cancelReason: string | null;
   handledByName: string | null;
+  zoneName: string | null;
+  reference: string | null;
+  driverId: string | null;
+  driverName: string | null;
+  departedAt: string | null;
+  deliveredAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -165,6 +187,8 @@ export interface StoreOnlineSettingsDto {
   retiro: boolean;
   envio: boolean;
   envioCents: number;
+  envioMinCents: number;
+  envioGratisDesdeCents: number | null;
   whatsapp: string | null;
   pagoInfo: string | null;
 }

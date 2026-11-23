@@ -14,7 +14,11 @@ interface Form {
   password: string;
 }
 
-const ROLE_ORDER: Role[] = ['MESERO', 'COCINA', 'CAJERO', 'SUPERVISOR', 'DUENO'];
+const ROLE_ORDER: Role[] = ['MESERO', 'COCINA', 'CAJERO', 'SUPERVISOR', 'REPARTIDOR', 'DUENO'];
+/** Roles que tienen sentido en una tienda (sin mesas ni cocina). */
+const STORE_ROLES: Role[] = ['CAJERO', 'REPARTIDOR', 'DUENO'];
+/** El reparto del restaurante llega en la siguiente entrega: por ahora el repartidor es de tiendas. */
+const RESTAURANT_ROLES: Role[] = ['MESERO', 'COCINA', 'CAJERO', 'SUPERVISOR', 'DUENO'];
 
 const ROLE_COLORS: Record<Role, string> = {
   DUENO: 'bg-brand-600/20 text-brand-100',
@@ -22,10 +26,13 @@ const ROLE_COLORS: Record<Role, string> = {
   COCINA: 'bg-amber-600/20 text-amber-200',
   CAJERO: 'bg-emerald-600/20 text-emerald-200',
   SUPERVISOR: 'bg-violet-600/20 text-violet-200',
+  REPARTIDOR: 'bg-rose-600/20 text-rose-200',
 };
 
 export function AdminUsersPage() {
   const { me } = useAuth();
+  const store = me?.restaurant.businessType === 'TIENDA';
+  const roles = ROLE_ORDER.filter((r) => (store ? STORE_ROLES : RESTAURANT_ROLES).includes(r));
   const users = useApiGet<UserDto[]>('/users');
   const action = useAction();
   const [editing, setEditing] = useState<UserDto | 'nuevo' | null>(null);
@@ -43,7 +50,7 @@ export function AdminUsersPage() {
     setEditing(u);
     setForm(
       u === 'nuevo'
-        ? { name: '', role: 'MESERO', pin: '', email: '', password: '' }
+        ? { name: '', role: store ? 'CAJERO' : 'MESERO', pin: '', email: '', password: '' }
         : { name: u.name, role: u.role, pin: '', email: u.email ?? '', password: '' },
     );
   }
@@ -110,8 +117,9 @@ export function AdminUsersPage() {
         <div className="mr-auto">
           <h2 className="text-2xl font-bold">Usuarios</h2>
           <p className="text-slate-400">
-            Meseros, cocina, caja y supervisor entran con un PIN de 4 dígitos en un dispositivo
-            vinculado. El supervisor ve y maneja mesas y cocina, sin caja ni administración.
+            {store
+              ? 'Caja y repartidores entran con un PIN de 4 dígitos en un dispositivo vinculado. Cada repartidor vincula su celular una vez y ve solo sus entregas.'
+              : 'Meseros, cocina, caja y supervisor entran con un PIN de 4 dígitos en un dispositivo vinculado. El supervisor ve y maneja mesas y cocina, sin caja ni administración.'}
           </p>
         </div>
         <button type="button" className="btn-primary" onClick={() => open('nuevo')}>
@@ -226,7 +234,7 @@ export function AdminUsersPage() {
                 disabled={!isNew && (editing as UserDto).id === me?.user.id}
                 onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
               >
-                {ROLE_ORDER.map((r) => (
+                {(roles.includes(form.role) ? roles : [...roles, form.role]).map((r) => (
                   <option key={r} value={r}>
                     {ROLE_LABELS[r]}
                   </option>

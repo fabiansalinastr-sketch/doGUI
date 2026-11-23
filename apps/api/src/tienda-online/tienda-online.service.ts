@@ -8,6 +8,10 @@ import {
 import {
   type AuthUser,
   type CreateStoreOrderRequest,
+  deliveryFee,
+  deliveryMissingCents,
+  firstName,
+  formatCents,
   MAX_PENDING_STORE_ORDERS,
   MAX_STORE_ORDER_UNITS,
   nextStoreOrderStatus,
@@ -37,6 +41,7 @@ const CUSTOMER_USER_ID = '00000000-0000-4000-8000-000000000000';
 const ORDER_INCLUDE = {
   items: { include: { variant: { select: { stock: true } } } },
   handledBy: { select: { name: true } },
+  driver: { select: { name: true } },
 } satisfies Prisma.StoreOrderInclude;
 type OrderRow = Prisma.StoreOrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
 
@@ -106,6 +111,7 @@ export class TiendaOnlineService {
         )
         .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
         .map((c) => ({ id: c.id, name: c.name }));
+      const zones = r.tiendaEnvio ? await this.activeZones() : [];
       return {
         slug: r.slug,
         name: r.name,
@@ -117,6 +123,9 @@ export class TiendaOnlineService {
         retiro: r.tiendaRetiro,
         envio: r.tiendaEnvio,
         envioCents: r.tiendaEnvio ? r.tiendaEnvioCents : 0,
+        zones: zones.map((z) => ({ id: z.id, name: z.name, feeCents: z.feeCents })),
+        envioMinCents: r.deliveryMinCents,
+        envioGratisDesdeCents: r.deliveryFreeFromCents,
         pagoInfo: r.tiendaPagoInfo,
         categories,
         products: shown,
@@ -179,7 +188,25 @@ export class TiendaOnlineService {
         unitPriceCents: v.priceCents ?? v.product.priceCents,
       }));
       const subtotal = lines.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
-      const shipping = dto.delivery === 'ENVIO' ? r.tiendaEnvioCents : 0;
+      let shipping = 0;
+      let zoneName: string | null = null;
+      if (dto.delivery === 'ENVIO') {
+        const missing = deliveryMissingCents(subtotal, r.deliveryMinCents);
+        if (missing > 0) {
+          throw new BadRequestException(
+            `El envío es para compras desde ${formatCents(r.deliveryMinCents)}. Te faltan ${formatCents(missing)}.`,
+          );
+        }
+        const zones = await this.activeZones();
+        let base = r.tiendaEnvioCents;
+        if (zones.length > 0) {
+          const zone = zones.find((z) => z.id === dto.zoneId);
+          if (!zone) throw new BadRequestException('Elige tu zona para el envío.');
+          base = zone.feeCents;
+          zoneName = zone.name;
+        }
+        shipping = deliveryFee(subtotal, base, r.deliveryFreeFromCents);
+      }
       const restaurantId = requireRestaurantId();
       const trackingToken = randomBytes(16).toString('base64url');
 
@@ -202,6 +229,8 @@ export class TiendaOnlineService {
               phone,
               email: dto.email?.trim().toLowerCase() || null,
               address: dto.delivery === 'ENVIO' ? dto.address!.trim() : null,
+              reference: dto.delivery === 'ENVIO' ? dto.reference?.trim() || null : null,
+              zoneName,
               notes: dto.notes?.trim() || null,
               subtotalCents: subtotal,
               shippingCents: shipping,
@@ -249,7 +278,7 @@ export class TiendaOnlineService {
   private async publicDto(token: string): Promise<PublicStoreOrderDto> {
     const o = await this.tp.db.storeOrder.findFirst({
       where: { trackingToken: token },
-      include: { items: true },
+      include: { items: true, driver: { select: { name: true } } },
     });
     if (!o) throw new NotFoundException('No encontramos ese pedido.');
     const r = await this.tp.db.restaurant.findFirstOrThrow();
@@ -271,6 +300,8 @@ export class TiendaOnlineService {
       totalCents: o.totalCents,
       paid: !!o.paidAt,
       cancelReason: o.cancelReason,
+      zoneName: o.zoneName,
+      driverName: o.driver ? firstName(o.driver.name) : null,
       createdAt: o.createdAt.toISOString(),
       store: {
         name: r.name,
@@ -294,11 +325,23 @@ export class TiendaOnlineService {
     return rows.map(toDto);
   }
 
-  /** Avanza al siguiente paso. Al confirmar se descuenta el stock (si alcanza). */
-  async advance(id: string, actor: AuthUser): Promise<StoreOrderDto> {
+  /**
+   * Avanza al siguiente paso. Al confirmar se descuenta el stock (si alcanza). `expect` evita
+   * saltarse un paso si la pantalla estaba desactualizada; `paidOnDelivery` marca el pago al
+   * entregar (el repartidor cobró).
+   */
+  async advance(
+    id: string,
+    actor: AuthUser,
+    opts: { expect?: StoreOrderStatus; paidOnDelivery?: boolean } = {},
+  ): Promise<StoreOrderDto> {
     const o = await this.find(id);
     const next = nextStoreOrderStatus(o.status as StoreOrderStatus, o.delivery as StoreDelivery);
     if (!next) throw new ConflictException('Este pedido ya está cerrado.');
+    if (opts.expect && next !== opts.expect) {
+      throw new ConflictException('El pedido cambió. Actualiza la pantalla.');
+    }
+    const paidOnDelivery = !!opts.paidOnDelivery;
     await this.tp.db.$transaction(async (tx) => {
       const { count } = await tx.storeOrder.updateMany({
         where: { id, status: o.status },
@@ -306,6 +349,9 @@ export class TiendaOnlineService {
           status: next,
           handledById: actor.id,
           ...(next === 'CONFIRMADO' ? { stockTaken: true } : {}),
+          ...(next === 'ENVIADO' ? { departedAt: new Date() } : {}),
+          ...(next === 'ENTREGADO' ? { deliveredAt: new Date() } : {}),
+          ...(next === 'ENTREGADO' && paidOnDelivery ? { paidAt: new Date() } : {}),
         },
       });
       if (count !== 1) throw new ConflictException('Otra persona ya cambió este pedido.');
@@ -400,11 +446,39 @@ export class TiendaOnlineService {
         tiendaRetiro: dto.retiro,
         tiendaEnvio: dto.envio,
         tiendaEnvioCents: dto.envioCents,
+        deliveryMinCents: dto.envioMinCents,
+        deliveryFreeFromCents: dto.envioGratisDesdeCents,
         tiendaWhatsapp: dto.whatsapp === undefined ? undefined : dto.whatsapp?.trim() || null,
         tiendaPagoInfo: dto.pagoInfo === undefined ? undefined : dto.pagoInfo?.trim() || null,
       },
     });
     return toSettings(r);
+  }
+
+  /** Asigna (o quita) el repartidor de un pedido con envío que sigue abierto. */
+  async assignDriver(id: string, driverId: string | null): Promise<StoreOrderDto> {
+    const o = await this.find(id);
+    if (o.delivery !== 'ENVIO')
+      throw new BadRequestException('Este pedido se retira en la tienda.');
+    if (o.status === 'ENTREGADO' || o.status === 'CANCELADO') {
+      throw new ConflictException('Este pedido ya está cerrado.');
+    }
+    if (driverId) {
+      const d = await this.tp.db.user.findFirst({
+        where: { id: driverId, role: 'REPARTIDOR', active: true, deletedAt: null },
+      });
+      if (!d) throw new BadRequestException('Ese repartidor no existe o está desactivado.');
+    }
+    await this.tp.db.storeOrder.update({ where: { id }, data: { driverId } });
+    this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED);
+    return toDto(await this.find(id));
+  }
+
+  private activeZones() {
+    return this.tp.db.deliveryZone.findMany({
+      where: { active: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
   }
 
   private async find(id: string): Promise<OrderRow> {
@@ -421,6 +495,8 @@ function toSettings(r: Restaurant): StoreOnlineSettingsDto {
     retiro: r.tiendaRetiro,
     envio: r.tiendaEnvio,
     envioCents: r.tiendaEnvioCents,
+    envioMinCents: r.deliveryMinCents,
+    envioGratisDesdeCents: r.deliveryFreeFromCents,
     whatsapp: r.tiendaWhatsapp,
     pagoInfo: r.tiendaPagoInfo,
   };
@@ -452,6 +528,12 @@ function toDto(o: OrderRow): StoreOrderDto {
     paid: !!o.paidAt,
     cancelReason: o.cancelReason,
     handledByName: o.handledBy?.name ?? null,
+    zoneName: o.zoneName,
+    reference: o.reference,
+    driverId: o.driverId,
+    driverName: o.driver?.name ?? null,
+    departedAt: o.departedAt?.toISOString() ?? null,
+    deliveredAt: o.deliveredAt?.toISOString() ?? null,
     createdAt: o.createdAt.toISOString(),
     updatedAt: o.updatedAt.toISOString(),
   };

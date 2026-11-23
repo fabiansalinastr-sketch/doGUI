@@ -100,6 +100,18 @@ class CreateOrderDto {
   @ValidateIf((_, v) => v !== null)
   @Transform(trim)
   @IsString()
+  @MaxLength(200, { message: 'La referencia admite hasta 200 caracteres.' })
+  reference?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID('4', { message: 'La zona no es válida.' })
+  zoneId?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Transform(trim)
+  @IsString()
   @MaxLength(300, { message: 'La nota admite hasta 300 caracteres.' })
   notes?: string | null;
 }
@@ -109,6 +121,12 @@ class CancelDto {
   @IsString({ message: 'Escribe el motivo.' })
   @Length(3, 200, { message: 'Escribe el motivo (entre 3 y 200 caracteres).' })
   reason: string;
+}
+
+class DriverDto {
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID('4', { message: 'El repartidor no es válido.' })
+  driverId: string | null;
 }
 
 class PaidDto {
@@ -134,6 +152,19 @@ class SettingsDto {
   @Min(0)
   @Max(MAX_PRICE_CENTS)
   envioCents?: number;
+
+  @IsOptional()
+  @IsInt({ message: 'La compra mínima debe estar en centavos.' })
+  @Min(0)
+  @Max(MAX_PRICE_CENTS)
+  envioMinCents?: number;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt({ message: 'El monto de envío gratis debe estar en centavos.' })
+  @Min(1)
+  @Max(MAX_PRICE_CENTS)
+  envioGratisDesdeCents?: number | null;
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null && v !== '')
@@ -205,6 +236,13 @@ export class TiendaOnlineController {
   }
 
   @Roles('CAJERO')
+  @Post('store-orders/:id/driver')
+  @HttpCode(200)
+  driver(@Param('id', UUID) id: string, @Body() dto: DriverDto): Promise<StoreOrderDto> {
+    return this.svc.assignDriver(id, dto.driverId);
+  }
+
+  @Roles('CAJERO')
   @Post('store-orders/:id/paid')
   @HttpCode(200)
   paid(@Param('id', UUID) id: string, @Body() dto: PaidDto): Promise<StoreOrderDto> {
@@ -224,5 +262,9 @@ export class TiendaOnlineController {
   }
 }
 
-@Module({ controllers: [TiendaOnlineController], providers: [TiendaOnlineService] })
+@Module({
+  controllers: [TiendaOnlineController],
+  providers: [TiendaOnlineService],
+  exports: [TiendaOnlineService],
+})
 export class TiendaOnlineModule {}

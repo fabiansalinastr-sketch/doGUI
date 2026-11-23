@@ -9,6 +9,7 @@ export const ROLE_HOME: Record<Role, string> = {
   COCINA: '/cocina',
   CAJERO: '/caja',
   SUPERVISOR: '/mesero',
+  REPARTIDOR: '/reparto',
 };
 
 /** Pantalla de inicio según el rol y el tipo de negocio (en una tienda: dueño → /tienda, caja → vender). */

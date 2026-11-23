@@ -22,6 +22,8 @@ enum Role {
   CAJERO
   /// Ve y maneja mesas, pedidos y cocina; sin caja, menú ni administración.
   SUPERVISOR
+  /// Lleva los pedidos a domicilio: ve solo sus entregas.
+  REPARTIDOR
 }
 
 enum OrderStatus {
@@ -107,22 +109,22 @@ model Restaurant {
   suspendedReason String?
 
   // Configuración
-  ivaRateBp                 Int     @default(1500)
-  pricesIncludeIva          Boolean @default(true)
-  serviceEnabled            Boolean @default(true)
-  serviceRateBp             Int     @default(1000)
-  kitchenAlertMinutes       Int     @default(15)
+  ivaRateBp           Int     @default(1500)
+  pricesIncludeIva    Boolean @default(true)
+  serviceEnabled      Boolean @default(true)
+  serviceRateBp       Int     @default(1000)
+  kitchenAlertMinutes Int     @default(15)
   /// Dispositivos compartidos: vuelven a la pantalla de PIN tras estos minutos sin uso (0 = nunca).
-  autoLockMinutes           Int     @default(10)
+  autoLockMinutes     Int     @default(10)
 
   // Datos tributarios (para el comprobante y la facturación electrónica del SRI)
   /// GENERAL | RIMPE_EMPRENDEDOR | RIMPE_NEGOCIO_POPULAR
-  taxRegime       String  @default("GENERAL")
-  keepsAccounting Boolean @default(false)
+  taxRegime                 String  @default("GENERAL")
+  keepsAccounting           Boolean @default(false)
   /// Nº de resolución si es contribuyente especial.
-  specialTaxpayer String?
+  specialTaxpayer           String?
   /// Dirección de la matriz (address es la del establecimiento).
-  mainAddress     String?
+  mainAddress               String?
   consumidorFinalLimitCents Int     @default(5000)
 
   // Numeración
@@ -132,7 +134,7 @@ model Restaurant {
   creditNoteSeq        Int    @default(0)
 
   /// Carta QR de las mesas: APAGADA | VER (solo ver y llamar) | PEDIR (también pedir).
-  qrMode String @default("PEDIR")
+  qrMode     String  @default("PEDIR")
   /// Carta QR: el cliente puede escribir indicaciones libres para la cocina (el dueño lo decide).
   cartaNotes Boolean @default(false)
 
@@ -142,52 +144,56 @@ model Restaurant {
   barcodeSeq   Int    @default(0)
 
   /// Tienda online (catálogo por QR en /t/<slug>): si está abierta y cómo se entrega y se paga.
-  tiendaOnline     Boolean @default(false)
-  tiendaRetiro     Boolean @default(true)
-  tiendaEnvio      Boolean @default(false)
-  tiendaEnvioCents Int     @default(0)
-  tiendaWhatsapp   String?
+  tiendaOnline          Boolean @default(false)
+  tiendaRetiro          Boolean @default(true)
+  tiendaEnvio           Boolean @default(false)
+  tiendaEnvioCents      Int     @default(0)
+  tiendaWhatsapp        String?
   /// Datos para transferir (banco, tipo y número de cuenta, titular, cédula/RUC).
-  tiendaPagoInfo   String?
-  storeOrderSeq    Int     @default(0)
+  tiendaPagoInfo        String?
+  storeOrderSeq         Int     @default(0)
+  /// Delivery: compra mínima para envío (0 = sin mínimo) y envío gratis desde (null = nunca).
+  deliveryMinCents      Int     @default(0)
+  deliveryFreeFromCents Int?
   /// Estilo de la carta QR (NOCHE | CLARO | RUSTICO | ELEGANTE), color de la marca (#rrggbb) y logo.
-  cartaStyle String  @default("NOCHE")
-  cartaColor String?
-  logoUrl    String?
-  orderSeq             Int    @default(0)
+  cartaStyle            String  @default("NOCHE")
+  cartaColor            String?
+  logoUrl               String?
+  orderSeq              Int     @default(0)
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  users         User[]
-  devices       Device[]
-  refreshTokens RefreshToken[]
-  stations      Station[]
-  categories    Category[]
-  dishes        Dish[]
-  tables        DiningTable[]
-  orders        Order[]
-  rounds        OrderRound[]
-  items         OrderItem[]
-  bills         Bill[]
-  payments      Payment[]
-  invoices      Invoice[]
-  creditNotes   CreditNote[]
-  tableRequests TableRequest[]
-  customers     Customer[]
-  cashSessions  CashSession[]
-  events        DomainEvent[]
-  media         MediaFile[]
-  products      Product[]
-  variants      ProductVariant[]
-  stockMoves    StockMovement[]
-
-  @@map("restaurants")
-  sales         Sale[]
-  saleItems     SaleItem[]
-  salePayments  SalePayment[]
+  users           User[]
+  devices         Device[]
+  refreshTokens   RefreshToken[]
+  stations        Station[]
+  categories      Category[]
+  dishes          Dish[]
+  tables          DiningTable[]
+  orders          Order[]
+  rounds          OrderRound[]
+  items           OrderItem[]
+  bills           Bill[]
+  payments        Payment[]
+  invoices        Invoice[]
+  creditNotes     CreditNote[]
+  tableRequests   TableRequest[]
+  customers       Customer[]
+  cashSessions    CashSession[]
+  events          DomainEvent[]
+  media           MediaFile[]
+  products        Product[]
+  variants        ProductVariant[]
+  stockMoves      StockMovement[]
+  sales           Sale[]
+  saleItems       SaleItem[]
+  salePayments    SalePayment[]
   storeOrders     StoreOrder[]
   storeOrderItems StoreOrderItem[]
+  deliveryZones   DeliveryZone[]
+
+  @@map("restaurants")
 }
 
 model User {
@@ -213,32 +219,33 @@ model User {
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
 
-  devicesLinked    Device[]       @relation("DeviceLinkedBy")
-  refreshTokens    RefreshToken[]
-  ordersAsWaiter   Order[]        @relation("OrderWaiter")
-  roundsSent       OrderRound[]   @relation("RoundSentBy")
-  itemsCreated     OrderItem[]    @relation("ItemCreatedBy")
-  itemsPreparing   OrderItem[]    @relation("ItemPreparingBy")
-  itemsReady       OrderItem[]    @relation("ItemReadyBy")
-  itemsDelivered   OrderItem[]    @relation("ItemDeliveredBy")
-  itemsCancelled   OrderItem[]    @relation("ItemCancelledBy")
-  discountsApplied Bill[]         @relation("BillDiscountBy")
-  billsPaid        Bill[]         @relation("BillPaidBy")
-  payments         Payment[]
-  cashOpened       CashSession[]  @relation("CashOpenedBy")
-  cashClosed       CashSession[]  @relation("CashClosedBy")
-  creditNotes      CreditNote[]
-  tableRequests    TableRequest[]
-  events           DomainEvent[]
-  stockMoves       StockMovement[]
+  devicesLinked      Device[]        @relation("DeviceLinkedBy")
+  refreshTokens      RefreshToken[]
+  ordersAsWaiter     Order[]         @relation("OrderWaiter")
+  roundsSent         OrderRound[]    @relation("RoundSentBy")
+  itemsCreated       OrderItem[]     @relation("ItemCreatedBy")
+  itemsPreparing     OrderItem[]     @relation("ItemPreparingBy")
+  itemsReady         OrderItem[]     @relation("ItemReadyBy")
+  itemsDelivered     OrderItem[]     @relation("ItemDeliveredBy")
+  itemsCancelled     OrderItem[]     @relation("ItemCancelledBy")
+  discountsApplied   Bill[]          @relation("BillDiscountBy")
+  billsPaid          Bill[]          @relation("BillPaidBy")
+  payments           Payment[]
+  cashOpened         CashSession[]   @relation("CashOpenedBy")
+  cashClosed         CashSession[]   @relation("CashClosedBy")
+  creditNotes        CreditNote[]
+  tableRequests      TableRequest[]
+  events             DomainEvent[]
+  stockMoves         StockMovement[]
+  salesCreated       Sale[]          @relation("SaleCreatedBy")
+  salesVoided        Sale[]          @relation("SaleVoidedBy")
+  salePayments       SalePayment[]
+  storeOrdersHandled StoreOrder[]    @relation("StoreOrderHandledBy")
+  storeDeliveries    StoreOrder[]    @relation("StoreOrderDriver")
 
   @@unique([restaurantId, pinLookup])
   @@index([restaurantId, role])
   @@map("users")
-  salesCreated     Sale[]         @relation("SaleCreatedBy")
-  salesVoided      Sale[]         @relation("SaleVoidedBy")
-  salePayments     SalePayment[]
-  storeOrdersHandled StoreOrder[]
 }
 
 /// Dispositivo compartido (tablet de cocina, celular de meseros) vinculado por el dueño.
@@ -511,11 +518,11 @@ model Customer {
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
   bills      Bill[]
   invoices   Invoice[]
+  sales      Sale[]
 
   @@unique([restaurantId, idNumber])
   @@unique([restaurantId, phone])
   @@map("customers")
-  sales      Sale[]
 }
 
 model CashSession {
@@ -535,18 +542,18 @@ model CashSession {
   differenceCents   Int?
   notes             String?
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
-  openedBy   User       @relation("CashOpenedBy", fields: [openedById], references: [id])
-  closedBy   User?      @relation("CashClosedBy", fields: [closedById], references: [id])
-  bills      Bill[]
-  payments   Payment[]
-  creditNotes CreditNote[]
-
-  @@index([restaurantId, openedAt])
-  @@map("cash_sessions")
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
+  openedBy     User          @relation("CashOpenedBy", fields: [openedById], references: [id])
+  closedBy     User?         @relation("CashClosedBy", fields: [closedById], references: [id])
+  bills        Bill[]
+  payments     Payment[]
+  creditNotes  CreditNote[]
   sales        Sale[]        @relation("SaleSession")
   salesVoided  Sale[]        @relation("SaleVoidSession")
   salePayments SalePayment[]
+
+  @@index([restaurantId, openedAt])
+  @@map("cash_sessions")
 }
 
 /// Una "parte" de la cuenta de un pedido. Sin dividir, un pedido tiene una sola Bill.
@@ -648,9 +655,9 @@ model Invoice {
   aNombreDe        String?
   issuedAt         DateTime       @default(now()) @db.Timestamptz(3)
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
-  bill       Bill       @relation(fields: [billId], references: [id])
-  customer   Customer?  @relation(fields: [customerId], references: [id])
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
+  bill       Bill        @relation(fields: [billId], references: [id])
+  customer   Customer?   @relation(fields: [customerId], references: [id])
   creditNote CreditNote?
 
   @@unique([restaurantId, number])
@@ -824,15 +831,15 @@ model ProductVariant {
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
-  restaurant Restaurant      @relation(fields: [restaurantId], references: [id])
-  product    Product         @relation(fields: [productId], references: [id])
-  moves      StockMovement[]
+  restaurant      Restaurant       @relation(fields: [restaurantId], references: [id])
+  product         Product          @relation(fields: [productId], references: [id])
+  moves           StockMovement[]
+  saleItems       SaleItem[]
+  storeOrderItems StoreOrderItem[]
 
   @@unique([productId, size, color])
   @@unique([restaurantId, barcode])
   @@map("product_variants")
-  saleItems  SaleItem[]
-  storeOrderItems StoreOrderItem[]
 }
 
 /// Kardex: cada cambio de stock queda registrado, con su costo y el stock resultante.
@@ -862,18 +869,20 @@ model StockMovement {
 
 // ─────────────────────────── Tienda: ventas en caja ───────────────────────────
 
-/** Venta de mostrador de una tienda: su comprobante usa la misma numeración del negocio. */
+/**
+ * Venta de mostrador de una tienda: su comprobante usa la misma numeración del negocio.
+ */
 model Sale {
-  id            String         @id @default(uuid()) @db.Uuid
-  restaurantId  String         @db.Uuid
+  id            String @id @default(uuid()) @db.Uuid
+  restaurantId  String @db.Uuid
   /// Id que genera la pantalla: un reintento no cobra dos veces.
-  clientId      String         @db.Uuid
-  cashSessionId String         @db.Uuid
+  clientId      String @db.Uuid
+  cashSessionId String @db.Uuid
   /// 001-001-000000123
   number        String
   sequential    Int
   /// VENDIDA | ANULADA
-  status        String         @default("VENDIDA")
+  status        String @default("VENDIDA")
 
   customerId       String?        @db.Uuid
   customerIdType   CustomerIdType
@@ -968,7 +977,9 @@ model SalePayment {
 
 // ─────────────────────────── Tienda: pedidos de la tienda online ───────────────────────────
 
-/** Pedido que hace un cliente desde la tienda online (QR). La tienda lo confirma y lo prepara. */
+/**
+ * Pedido que hace un cliente desde la tienda online (QR). La tienda lo confirma y lo prepara.
+ */
 model StoreOrder {
   id            String    @id @default(uuid()) @db.Uuid
   restaurantId  String    @db.Uuid
@@ -998,17 +1009,44 @@ model StoreOrder {
   /// El stock se descontó al confirmar (para devolverlo si se cancela).
   stockTaken    Boolean   @default(false)
   handledById   String?   @db.Uuid
+  /// Envío: zona elegida (copia del nombre) y referencia para encontrar la casa.
+  zoneName      String?
+  reference     String?
+  /// Repartidor asignado y horas de salida y entrega.
+  driverId      String?   @db.Uuid
+  departedAt    DateTime? @db.Timestamptz(3)
+  deliveredAt   DateTime? @db.Timestamptz(3)
   createdAt     DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
 
   restaurant Restaurant       @relation(fields: [restaurantId], references: [id])
-  handledBy  User?            @relation(fields: [handledById], references: [id])
+  handledBy  User?            @relation("StoreOrderHandledBy", fields: [handledById], references: [id])
+  driver     User?            @relation("StoreOrderDriver", fields: [driverId], references: [id], onDelete: Restrict)
   items      StoreOrderItem[]
 
   @@unique([restaurantId, clientId])
   @@unique([restaurantId, number])
   @@index([restaurantId, status, createdAt])
+  @@index([driverId, status])
   @@map("store_orders")
+}
+
+/**
+ * Zona de reparto con su costo de envío (Centro $2, Norte $3…). Sirve a tiendas y restaurantes.
+ */
+model DeliveryZone {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  name         String
+  feeCents     Int
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@unique([restaurantId, name])
+  @@map("delivery_zones")
 }
 
 model StoreOrderItem {

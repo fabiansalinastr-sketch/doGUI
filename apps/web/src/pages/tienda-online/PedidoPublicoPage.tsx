@@ -88,6 +88,12 @@ export function PedidoPublicoPage() {
           </ol>
         )}
 
+        {o.status === 'ENVIADO' && o.driverName && (
+          <p className="rounded-2xl bg-white p-4 font-semibold ring-1 ring-black/5">
+            🛵 {o.driverName} va en camino con tu pedido.
+          </p>
+        )}
+
         {o.payment === 'TRANSFERENCIA' &&
           !o.paid &&
           o.status !== 'CANCELADO' &&
@@ -120,7 +126,7 @@ export function PedidoPublicoPage() {
           ))}
           {o.shippingCents > 0 && (
             <div className="flex justify-between text-slate-600">
-              <span>Envío</span>
+              <span>Envío{o.zoneName ? ` · ${o.zoneName}` : ''}</span>
               <span className="tabular-nums">{formatCents(o.shippingCents)}</span>
             </div>
           )}

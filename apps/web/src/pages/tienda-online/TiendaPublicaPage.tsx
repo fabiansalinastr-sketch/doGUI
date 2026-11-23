@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import {
+  deliveryFee,
+  deliveryMissingCents,
   formatCents,
   type PublicProductDto,
   type PublicStoreDto,
@@ -575,11 +577,28 @@ function CheckoutView({
   const [email, setEmail] = useState('');
   const [delivery, setDelivery] = useState<'RETIRO' | 'ENVIO'>(store.retiro ? 'RETIRO' : 'ENVIO');
   const [address, setAddress] = useState('');
+  const [reference, setReference] = useState('');
+  const [zoneId, setZoneId] = useState('');
   const [payment, setPayment] = useState<'TRANSFERENCIA' | 'AL_RECIBIR'>('TRANSFERENCIA');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const shipping = delivery === 'ENVIO' ? store.envioCents : 0;
+  const hasZones = store.zones.length > 0;
+  const zone = store.zones.find((z) => z.id === zoneId);
+  const free = store.envioGratisDesdeCents;
+  const isFree = free !== null && free > 0 && subtotal >= free;
+  const missing = deliveryMissingCents(subtotal, store.envioMinCents);
+  const shipping =
+    delivery !== 'ENVIO'
+      ? 0
+      : deliveryFee(subtotal, hasZones ? (zone?.feeCents ?? 0) : store.envioCents, free);
+  const blocked = delivery === 'ENVIO' && missing > 0;
+  /** Lo que dice la opción de envío: fijo, «desde $2» con zonas, o gratis. */
+  const envioLabel = isFree
+    ? 'gratis'
+    : hasZones
+      ? `desde ${formatCents(Math.min(...store.zones.map((z) => z.feeCents)))}`
+      : formatCents(store.envioCents);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -600,6 +619,8 @@ function CheckoutView({
             phone,
             email: email.trim() || null,
             address: delivery === 'ENVIO' ? address : null,
+            reference: delivery === 'ENVIO' ? reference.trim() || null : null,
+            zoneId: delivery === 'ENVIO' && hasZones ? zoneId || null : null,
             notes: notes.trim() || null,
           },
         },
@@ -679,24 +700,69 @@ function CheckoutView({
               onChange={() => setDelivery('ENVIO')}
             />
             <span>
-              <span className="block font-bold">
-                Envío a domicilio ({formatCents(store.envioCents)})
-              </span>
-              <span className="text-sm text-slate-500">
+              <span className="block font-bold">Envío a domicilio ({envioLabel})</span>
+              <span className="block text-sm text-slate-500">
                 La tienda te confirma el tiempo de entrega.
               </span>
+              {store.envioMinCents > 0 && (
+                <span className="block text-sm text-slate-500">
+                  Compra mínima {formatCents(store.envioMinCents)}.
+                </span>
+              )}
+              {free !== null && free > 0 && !isFree && (
+                <span className="block text-sm font-semibold text-emerald-700">
+                  Envío gratis desde {formatCents(free)}: te faltan {formatCents(free - subtotal)}.
+                </span>
+              )}
             </span>
           </label>
         )}
         {delivery === 'ENVIO' && (
-          <input
-            required
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Dirección y referencia"
-            autoComplete="street-address"
-            className={input}
-          />
+          <div className="flex flex-col gap-2">
+            {blocked && (
+              <p className="rounded-xl bg-amber-50 px-4 py-3 font-semibold text-amber-900 ring-1 ring-amber-200">
+                El envío es para compras desde {formatCents(store.envioMinCents)}. Te faltan{' '}
+                {formatCents(missing)}
+                {store.retiro ? ', o elige retiro en la tienda.' : '.'}
+              </p>
+            )}
+            {hasZones && (
+              <label className="flex flex-col gap-1.5">
+                <span className="font-bold">Tu zona</span>
+                <select
+                  required
+                  value={zoneId}
+                  onChange={(e) => setZoneId(e.target.value)}
+                  className={input}
+                >
+                  <option value="">Elige tu zona…</option>
+                  {store.zones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name} · {isFree ? 'gratis' : formatCents(z.feeCents)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <input
+              required
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Dirección (calles, número, ciudadela)"
+              aria-label="Dirección"
+              autoComplete="street-address"
+              maxLength={250}
+              className={input}
+            />
+            <input
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              placeholder="Referencia (opcional): casa verde, junto a la farmacia…"
+              aria-label="Referencia"
+              maxLength={200}
+              className={input}
+            />
+          </div>
         )}
       </fieldset>
 
@@ -747,10 +813,10 @@ function CheckoutView({
           <span>Prendas</span>
           <span>{formatCents(subtotal)}</span>
         </div>
-        {shipping > 0 && (
+        {delivery === 'ENVIO' && (!hasZones || zone) && (
           <div className="flex justify-between text-slate-600">
-            <span>Envío</span>
-            <span>{formatCents(shipping)}</span>
+            <span>Envío{zone ? ` · ${zone.name}` : ''}</span>
+            <span>{shipping > 0 ? formatCents(shipping) : 'Gratis'}</span>
           </div>
         )}
         <div className="flex justify-between text-xl font-extrabold">
@@ -765,7 +831,7 @@ function CheckoutView({
       )}
       <button
         type="submit"
-        disabled={busy || lines.length === 0}
+        disabled={busy || lines.length === 0 || blocked}
         className="h-14 rounded-2xl bg-[var(--acc)] text-lg font-extrabold text-white disabled:opacity-50"
       >
         {busy ? 'Enviando…' : 'Hacer pedido'}

@@ -1,5 +1,6 @@
-import { MessageCircle, Package, Truck, XCircle } from 'lucide-react';
+import { Bike, MessageCircle, Package, Truck, XCircle } from 'lucide-react';
 import {
+  type DriverDto,
   formatCents,
   nextStoreOrderStatus,
   SocketEvents,
@@ -9,7 +10,7 @@ import {
 } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ErrorText, Field, Modal, TextInput, Toggle } from '@/components/ui';
+import { ErrorText, Field, Modal, Select, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { apiFetch } from '@/lib/api';
@@ -38,6 +39,8 @@ const TONE: Record<string, string> = {
 export function PedidosWebPage() {
   const [all, setAll] = useState(false);
   const list = useApiGet<StoreOrderDto[]>(`/store-orders${all ? '?todos=1' : ''}`);
+  const driverList = useApiGet<DriverDto[]>('/delivery/drivers');
+  const drivers = driverList.data ?? [];
   const action = useAction();
   const [cancelling, setCancelling] = useState<StoreOrderDto | null>(null);
   useLiveReload(LIVE, () => list.reload());
@@ -96,8 +99,11 @@ export function PedidosWebPage() {
                   ) : (
                     <Package className={ic} aria-hidden />
                   )}
-                  {o.delivery === 'ENVIO' ? `Envío: ${o.address}` : 'Retira en la tienda'}
+                  {o.delivery === 'ENVIO'
+                    ? `Envío${o.zoneName ? ` (${o.zoneName})` : ''}: ${o.address}`
+                    : 'Retira en la tienda'}
                 </span>
+                {o.reference && <span>Ref.: {o.reference}</span>}
                 <span>{o.payment === 'TRANSFERENCIA' ? 'Transferencia' : 'Paga al recibir'}</span>
               </div>
               <ul className="divide-y divide-slate-800 rounded-xl bg-slate-950/60 px-3">
@@ -128,6 +134,40 @@ export function PedidosWebPage() {
                 <p className="rounded-xl bg-amber-950/40 px-3 py-2 text-amber-200">“{o.notes}”</p>
               )}
               {o.cancelReason && <p className="text-red-300">Cancelado: {o.cancelReason}</p>}
+              {o.delivery === 'ENVIO' && next && (
+                <label className="flex flex-wrap items-center gap-2 text-slate-300">
+                  <Bike className={ic} aria-hidden />
+                  <span className="font-semibold">Repartidor</span>
+                  <Select
+                    value={o.driverId ?? ''}
+                    disabled={action.busy}
+                    onChange={(e) =>
+                      void run(`/store-orders/${o.id}/driver`, {
+                        driverId: e.target.value || null,
+                      })
+                    }
+                    className="w-auto min-w-48"
+                  >
+                    <option value="">Sin asignar</option>
+                    {o.driverId && !drivers.some((d) => d.id === o.driverId) && (
+                      <option value={o.driverId}>{o.driverName ?? 'Repartidor'}</option>
+                    )}
+                    {drivers.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </Select>
+                  {drivers.length === 0 && (
+                    <Link to="/admin/usuarios" className="text-sm underline">
+                      Crea un usuario «Repartidor»
+                    </Link>
+                  )}
+                </label>
+              )}
+              {o.delivery === 'ENVIO' && !next && o.driverName && (
+                <p className="text-sm text-slate-400">Repartidor: {o.driverName}</p>
+              )}
               {short && (
                 <p className="text-sm font-semibold text-red-300">
                   No alcanza el stock de alguna prenda: regístrala en Entrada de mercadería o

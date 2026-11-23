@@ -655,3 +655,23 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   el pago a mano.
 - Pendiente: pasar el pedido a la caja con comprobante; por ahora el pago web no entra en el
   cierre de caja.
+
+## Delivery (parte 1): repartidores y zonas
+
+- **2026-11-23 · Rol «Repartidor»** (`Role.REPARTIDOR`): entra con PIN en su celular vinculado y
+  ve solo `/reparto`: sus entregas, dirección con botón de mapa (enlace de Google Maps, sin API
+  de pago), llamar y WhatsApp, cuánto cobrar. Marca «Salir con el pedido» (→ ENVIADO, guarda
+  `departedAt`) y «Entregado» (`deliveredAt`). Si el pedido se paga al recibir, no puede marcarlo
+  entregado sin confirmar que cobró; al confirmarlo queda pagado. Solo actúa sobre pedidos
+  asignados a él. Por ahora el rol se ofrece solo en tiendas (el restaurante llega en la parte 2).
+- **Zonas de reparto** (`DeliveryZone`, compartidas por tiendas y restaurantes): nombre y costo.
+  Con zonas, el cliente elige la suya y paga su costo; sin zonas se cobra el envío fijo de antes.
+  El pedido guarda una copia del nombre de la zona, así borrarla no cambia el historial.
+  Reglas del negocio: compra mínima para envío (`deliveryMinCents`) y envío gratis desde un monto
+  (`deliveryFreeFromCents`). El servidor recalcula todo; el cliente solo ve el resultado.
+- La caja asigna el repartidor en «Pedidos web». El cliente ve el primer nombre del repartidor
+  cuando su pedido va en camino. La dirección lleva una referencia aparte («casa verde…»).
+- La relación pedido → repartidor bloquea el borrado del usuario: con entregas queda «oculto» y
+  se conserva quién entregó cada pedido.
+- Siguientes partes: carta online del restaurante con domicilio y retiro (parte 2) y ubicación
+  del repartidor en vivo en el mapa del cliente (parte 3).

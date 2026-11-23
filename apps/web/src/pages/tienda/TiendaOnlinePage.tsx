@@ -2,10 +2,13 @@ import { Copy, ExternalLink, Printer } from 'lucide-react';
 import { parseToCents, type StoreOnlineSettingsDto } from '@dogui/shared';
 import QRCode from 'qrcode';
 import { type FormEvent, useEffect, useState } from 'react';
+import { DeliveryZonesEditor } from '@/components/DeliveryZonesEditor';
 import { ErrorText, Field, TextArea, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
 import { ic } from '@/lib/icon';
+
+const money = (c: number) => (c / 100).toFixed(2).replace('.', ',');
 
 /**
  * Ajustes de la tienda online: abrirla, cómo se entrega y se paga, y el enlace con su QR para
@@ -19,6 +22,8 @@ export function TiendaOnlinePage() {
     retiro: boolean;
     envio: boolean;
     envio$: string;
+    min$: string;
+    free$: string;
     whatsapp: string;
     pagoInfo: string;
   } | null>(null);
@@ -32,7 +37,9 @@ export function TiendaOnlinePage() {
       online: s.data.online,
       retiro: s.data.retiro,
       envio: s.data.envio,
-      envio$: (s.data.envioCents / 100).toFixed(2).replace('.', ','),
+      envio$: money(s.data.envioCents),
+      min$: s.data.envioMinCents ? money(s.data.envioMinCents) : '',
+      free$: s.data.envioGratisDesdeCents ? money(s.data.envioGratisDesdeCents) : '',
       whatsapp: s.data.whatsapp ?? '',
       pagoInfo: s.data.pagoInfo ?? '',
     });
@@ -54,6 +61,18 @@ export function TiendaOnlinePage() {
       action.setError('Escribe el costo del envío, por ejemplo 3,00.');
       return;
     }
+    const minCents = form.min$.trim() ? parseToCents(form.min$) : 0;
+    const freeCents = form.free$.trim() ? parseToCents(form.free$) : null;
+    if (minCents === null || minCents < 0) {
+      action.setError('Escribe la compra mínima, por ejemplo 10,00, o déjala vacía.');
+      return;
+    }
+    if (form.free$.trim() && (freeCents === null || freeCents <= 0)) {
+      action.setError(
+        'Escribe desde cuánto es gratis el envío, por ejemplo 50,00, o déjalo vacío.',
+      );
+      return;
+    }
     setSaved(false);
     const r = await action.run(() =>
       apiFetch<StoreOnlineSettingsDto>('/store-online', {
@@ -63,6 +82,8 @@ export function TiendaOnlinePage() {
           retiro: form.retiro,
           envio: form.envio,
           envioCents: envioCents ?? 0,
+          envioMinCents: minCents,
+          envioGratisDesdeCents: freeCents,
           whatsapp: form.whatsapp.trim() || null,
           pagoInfo: form.pagoInfo.trim() || null,
         },
@@ -116,20 +137,40 @@ export function TiendaOnlinePage() {
           </div>
         </div>
         {form.envio && (
-          <Field
-            label="Costo del envío (USD)"
-            hint="Un valor fijo; puedes coordinar otro por WhatsApp."
-          >
-            {(id) => (
-              <TextInput
-                id={id}
-                inputMode="decimal"
-                value={form.envio$}
-                onChange={(e) => set('envio$', e.target.value)}
-                className="max-w-xs"
-              />
-            )}
-          </Field>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Field label="Envío sin zonas (USD)" hint="Se cobra si no creas zonas abajo.">
+              {(id) => (
+                <TextInput
+                  id={id}
+                  inputMode="decimal"
+                  value={form.envio$}
+                  onChange={(e) => set('envio$', e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Compra mínima (USD)" hint="Para pedir envío. Vacío: sin mínimo.">
+              {(id) => (
+                <TextInput
+                  id={id}
+                  inputMode="decimal"
+                  placeholder="Sin mínimo"
+                  value={form.min$}
+                  onChange={(e) => set('min$', e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Envío gratis desde (USD)" hint="Vacío: el envío siempre se cobra.">
+              {(id) => (
+                <TextInput
+                  id={id}
+                  inputMode="decimal"
+                  placeholder="Nunca"
+                  value={form.free$}
+                  onChange={(e) => set('free$', e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
         )}
         <Field
           label="WhatsApp de la tienda"
@@ -169,8 +210,9 @@ export function TiendaOnlinePage() {
           {saved && <span className="font-semibold text-emerald-300">Guardado.</span>}
         </div>
       </form>
+      {s.data.envio && <DeliveryZonesEditor className="lg:col-start-1" />}
 
-      <aside className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-5">
+      <aside className="flex flex-col gap-3 self-start rounded-2xl bg-slate-900 p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <h3 className="text-xl font-bold">Enlace y QR</h3>
         <p className="break-all font-mono text-sm text-slate-300">{url}</p>
         <div className="flex flex-wrap gap-2">

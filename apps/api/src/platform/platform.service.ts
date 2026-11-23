@@ -133,6 +133,7 @@ export class PlatformService {
         COCINA: 0,
         CAJERO: 0,
         SUPERVISOR: 0,
+        REPARTIDOR: 0,
       };
       for (const u of mine) if (u.active) counts[u.role] += 1;
       const dev = devices.find((d) => d.restaurantId === r.id);
