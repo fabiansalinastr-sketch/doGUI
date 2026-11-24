@@ -1,4 +1,4 @@
-import { Bike } from 'lucide-react';
+import { ShoppingBag } from 'lucide-react';
 import { SocketEvents, type WebOrdersSummaryDto } from '@dogui/shared';
 import { NavLink } from 'react-router-dom';
 import { useApiGet } from '@/hooks/useApi';
@@ -27,7 +27,7 @@ export function WebOrdersButton() {
       aria-label={`Pedidos online${d.nuevos ? `: ${d.nuevos} nuevo(s)` : ''}`}
       title="Pedidos online"
     >
-      <Bike className="h-5 w-5" aria-hidden />
+      <ShoppingBag className="h-5 w-5" aria-hidden />
       <span className="hidden md:inline">Pedidos online</span>
       {d.nuevos > 0 && (
         <span className="absolute -right-1.5 -top-1.5 flex h-6 min-w-6 animate-pulse items-center justify-center rounded-full bg-amber-400 px-1 text-sm font-extrabold text-slate-950">

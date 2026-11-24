@@ -42,6 +42,7 @@ import { PedidosWebPage } from './pages/tienda/PedidosWebPage';
 import { DeliveryPage } from './pages/tienda/DeliveryPage';
 import { RepartoPage } from './pages/reparto/RepartoPage';
 import { PedidosOnlinePage } from './pages/pedidos-web/PedidosOnlinePage';
+import { DeliveryRestaurantePage } from './pages/pedidos-web/DeliveryRestaurantePage';
 import { PedirPage } from './pages/carta/PedirPage';
 import { PedidoWebPage } from './pages/carta/PedidoWebPage';
 import { TiendaOnlinePage } from './pages/tienda/TiendaOnlinePage';
@@ -235,6 +236,14 @@ export function App() {
             element={
               <RequireAuth roles={['MESERO']}>
                 <OrderComposerPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/delivery"
+            element={
+              <RequireAuth roles={['CAJERO', 'MESERO']}>
+                <DeliveryRestaurantePage />
               </RequireAuth>
             }
           />

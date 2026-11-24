@@ -5,6 +5,8 @@ import {
   formatCents,
   SocketEvents,
   type StoreOrderDto,
+  WEB_ORDER_STAGE_LABELS,
+  type WebOrderDto,
 } from '@dogui/shared';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -16,21 +18,77 @@ import { useLiveReload } from '@/hooks/useLiveReload';
 import { apiFetch } from '@/lib/api';
 import { ic } from '@/lib/icon';
 
-const LIVE = [SocketEvents.STORE_ORDERS_CHANGED] as const;
+/** Lo que cambia entre la tienda y el restaurante (rutas, textos y eventos en vivo). */
+const KIND = {
+  TIENDA: {
+    ordersPath: '/store-orders',
+    assignPath: (id: string) => `/store-orders/${id}/driver`,
+    ordersLink: '/tienda/pedidos',
+    ordersLabel: 'Pedidos web',
+    settingsLink: '/tienda/online',
+    settingsLabel: 'Tienda online',
+    live: [SocketEvents.STORE_ORDERS_CHANGED],
+  },
+  RESTAURANTE: {
+    ordersPath: '/web-orders',
+    assignPath: (id: string) => `/web-orders/${id}/driver`,
+    ordersLink: '/pedidos-web',
+    ordersLabel: 'Pedidos online',
+    settingsLink: '/admin/pedidos-online',
+    settingsLabel: 'Administración → Pedidos online',
+    // La cocina avisa con eventos de pedidos: así «en cocina» pasa a «listo» solo.
+    live: [
+      SocketEvents.WEB_ORDERS_CHANGED,
+      SocketEvents.ORDER_UPDATED,
+      SocketEvents.TABLES_CHANGED,
+    ],
+  },
+} as const;
+
+/** Envío esperando repartidor, igual para los dos tipos de negocio. */
+interface ToAssign {
+  id: string;
+  number: number;
+  customerName: string;
+  zoneName: string | null;
+  address: string | null;
+  /** Restaurante: si la cocina ya terminó. */
+  stage: string | null;
+}
+
+function toAssignOf(kind: 'TIENDA' | 'RESTAURANTE', rows: unknown[]): ToAssign[] {
+  if (kind === 'TIENDA') {
+    return (rows as StoreOrderDto[])
+      .filter(
+        (o) =>
+          o.delivery === 'ENVIO' &&
+          !o.driverId &&
+          (o.status === 'CONFIRMADO' || o.status === 'LISTO'),
+      )
+      .map((o) => ({ ...o, stage: null }));
+  }
+  return (rows as WebOrderDto[])
+    .filter((o) => o.delivery === 'ENVIO' && !o.driverId && o.status === 'ACEPTADO')
+    .map((o) => ({
+      ...o,
+      stage: o.stage === 'LISTO' ? 'Listo para salir' : WEB_ORDER_STAGE_LABELS[o.stage],
+    }));
+}
 
 /**
  * Delivery de la tienda en un solo lugar: cómo va el reparto, cada repartidor (en camino,
  * entregas de hoy, efectivo por rendir, si comparte su ubicación), envíos por asignar y zonas.
  */
-export function DeliveryPage() {
+export function DeliveryPage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTAURANTE' }) {
+  const k = KIND[kind];
   const { me } = useAuth();
   const owner = me?.user.role === 'DUENO';
   const ov = useApiGet<DeliveryOverviewDto>('/delivery/overview');
-  const orders = useApiGet<StoreOrderDto[]>('/store-orders');
+  const orders = useApiGet<unknown[]>(k.ordersPath);
   const drivers = useApiGet<DriverDto[]>('/delivery/drivers');
   const action = useAction();
   // La ubicación también se refresca sola cada 30 s (el celular la envía sin avisar).
-  useLiveReload(LIVE, () => {
+  useLiveReload(k.live, () => {
     void ov.reload();
     void orders.reload();
   });
@@ -43,7 +101,7 @@ export function DeliveryPage() {
 
   async function assign(id: string, driverId: string) {
     const ok = await action.run(() =>
-      apiFetch(`/store-orders/${id}/driver`, {
+      apiFetch(k.assignPath(id), {
         method: 'POST',
         body: { driverId: driverId || null },
       }),
@@ -54,10 +112,7 @@ export function DeliveryPage() {
   }
 
   const d = ov.data;
-  const toAssign = (orders.data ?? []).filter(
-    (o) =>
-      o.delivery === 'ENVIO' && !o.driverId && (o.status === 'CONFIRMADO' || o.status === 'LISTO'),
-  );
+  const toAssign = toAssignOf(kind, orders.data ?? []);
   const cards = d
     ? [
         { label: 'Por asignar', value: String(d.unassigned), warn: d.unassigned > 0 },
@@ -75,8 +130,8 @@ export function DeliveryPage() {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-2xl font-bold">Delivery</h2>
-        <Link to="/tienda/pedidos" className="btn-secondary text-base">
-          Ver pedidos web
+        <Link to={k.ordersLink} className="btn-secondary text-base">
+          Ver {k.ordersLabel.toLowerCase()}
         </Link>
       </div>
       <ErrorText>{action.error ?? ov.error}</ErrorText>
@@ -97,8 +152,8 @@ export function DeliveryPage() {
       {d && d.toConfirm > 0 && (
         <p className="rounded-xl bg-sky-950/50 px-4 py-3 text-sky-100 ring-1 ring-sky-800">
           {d.toConfirm} pedido{d.toConfirm === 1 ? '' : 's'} con envío esperando confirmación en{' '}
-          <Link to="/tienda/pedidos" className="font-semibold underline">
-            Pedidos web
+          <Link to={k.ordersLink} className="font-semibold underline">
+            {k.ordersLabel}
           </Link>
           .
         </p>
@@ -169,7 +224,14 @@ export function DeliveryPage() {
             >
               <span className="text-lg font-extrabold">#{o.number}</span>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{o.customerName}</span>
+                <span className="block font-semibold">
+                  {o.customerName}
+                  {o.stage && (
+                    <span className="ml-2 rounded-full bg-slate-700 px-2 py-0.5 text-xs font-bold">
+                      {o.stage}
+                    </span>
+                  )}
+                </span>
                 <span className="flex items-start gap-1 text-sm text-slate-400">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                   {o.zoneName ? `${o.zoneName} · ` : ''}
@@ -200,8 +262,8 @@ export function DeliveryPage() {
           <DeliveryZonesEditor />
           <p className="text-sm text-slate-400">
             El costo sin zonas, la compra mínima, el envío gratis y el horario se configuran en{' '}
-            <Link to="/tienda/online" className="underline">
-              Tienda online
+            <Link to={k.settingsLink} className="underline">
+              {k.settingsLabel}
             </Link>
             .
           </p>

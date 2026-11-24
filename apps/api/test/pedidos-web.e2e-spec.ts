@@ -3,6 +3,7 @@ import { type INestApplication } from '@nestjs/common';
 import {
   type BillingOverviewDto,
   type DeliveryJobDto,
+  type DeliveryOverviewDto,
   type DishDto,
   type MenuResponse,
   type PublicMenuDto,
@@ -217,6 +218,11 @@ describe('Restaurante: pedidos online a domicilio y retiro (e2e)', () => {
       .set(bearer(sa.waiter))
       .send({ driverId: driver.id })
       .expect(200);
+    // Pestaña Delivery del restaurante: el pedido aceptado ya tiene repartidor.
+    const ov = (await http().get('/api/delivery/overview').set(bearer(sa.waiter)).expect(200))
+      .body as DeliveryOverviewDto;
+    expect(ov).toMatchObject({ unassigned: 0, onRoad: 0 });
+    expect(ov.drivers).toEqual([expect.objectContaining({ name: 'Diego Paz', waiting: 1 })]);
     const mine = (await http().get('/api/delivery/mine').set(bearer(driverToken)).expect(200))
       .body as DeliveryJobDto[];
     expect(mine).toHaveLength(1);

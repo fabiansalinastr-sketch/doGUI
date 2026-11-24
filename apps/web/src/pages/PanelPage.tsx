@@ -1,4 +1,4 @@
-import { ChefHat, NotebookPen, Settings2, Wallet } from 'lucide-react';
+import { Bike, ChefHat, NotebookPen, Settings2, Wallet } from 'lucide-react';
 import { type DeviceDto } from '@dogui/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
@@ -14,6 +14,7 @@ const VIEWS = [
   { to: '/mesero', label: 'Mesero', Icon: NotebookPen },
   { to: '/cocina', label: 'Cocina', Icon: ChefHat },
   { to: '/caja', label: 'Caja', Icon: Wallet },
+  { to: '/delivery', label: 'Delivery', Icon: Bike },
 ];
 
 function formatWhen(iso: string | null): string {
@@ -111,7 +112,7 @@ export function PanelPage() {
   return (
     <AppShell title="Panel del dueño">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5">
-        <nav className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap" aria-label="Vistas por rol">
+        <nav className="grid grid-cols-5 gap-2 sm:flex sm:flex-wrap" aria-label="Vistas por rol">
           {VIEWS.map(({ to, label, Icon }) => (
             <Link
               key={to}

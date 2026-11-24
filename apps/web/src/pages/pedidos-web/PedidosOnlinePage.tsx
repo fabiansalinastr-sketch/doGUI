@@ -65,6 +65,9 @@ export function PedidosOnlinePage() {
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-5">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="mr-auto text-2xl font-bold">Domicilio y retiro</h2>
+          <Link to="/delivery" className="btn-secondary text-base">
+            <Bike className={ic} aria-hidden /> Delivery
+          </Link>
           <button
             type="button"
             className="btn-secondary text-base"

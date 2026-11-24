@@ -774,3 +774,7 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   los envíos confirmados sin repartidor para asignarlos ahí mismo; y (dueño) las zonas.
   `GET /delivery/overview` cuenta pedidos de tienda y de restaurante, así sirve también para una
   futura pestaña en restaurantes. «Hoy» es el día en la zona horaria del negocio.
+- **Restaurantes** (`/delivery`, caja, meseros, supervisor y dueño): la misma vista con sus
+  pedidos online; en «envíos por asignar» se ve si la comida sigue en preparación o está lista.
+  Se llega desde el panel del dueño («Delivery») y desde «Pedidos online». El botón del
+  encabezado de pedidos online pasó a una bolsa para no confundirlo con Delivery.
