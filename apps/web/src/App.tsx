@@ -41,6 +41,7 @@ import { TiendaResumenPage } from './pages/tienda/TiendaResumenPage';
 import { PedidosWebPage } from './pages/tienda/PedidosWebPage';
 import { DeliveryPage } from './pages/tienda/DeliveryPage';
 import { RepartoPage } from './pages/reparto/RepartoPage';
+import { DevicesSection } from './components/DevicesSection';
 import { PedidosOnlinePage } from './pages/pedidos-web/PedidosOnlinePage';
 import { DeliveryRestaurantePage } from './pages/pedidos-web/DeliveryRestaurantePage';
 import { PedirPage } from './pages/carta/PedirPage';
@@ -195,6 +196,7 @@ export function App() {
             <Route path="estaciones" element={<AdminStationsPage />} />
             <Route path="mesas" element={<AdminTablesPage />} />
             <Route path="usuarios" element={<AdminUsersPage />} />
+            <Route path="dispositivos" element={<DevicesSection />} />
             <Route path="clientes" element={<AdminCustomersPage />} />
             <Route path="ajustes" element={<AdminSettingsPage />} />
             <Route path="pedidos-online" element={<TiendaOnlinePage kind="RESTAURANTE" />} />

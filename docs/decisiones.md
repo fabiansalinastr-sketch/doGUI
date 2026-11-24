@@ -788,3 +788,10 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   pantalla, y además se aplica sola con la app en segundo plano o sin uso (no recarga en medio
   de un pedido). Transición: los equipos con la versión anterior abierta toman esta al cerrar la
   app por completo o recargar una vez.
+
+## Dispositivos en Administración (tiendas y restaurantes)
+
+- **2026-11-24** · Vincular equipos estaba solo en el panel del dueño del restaurante; una tienda
+  no tiene ese panel, así que no podía vincular la caja ni el celular de un repartidor. Ahora
+  está en Administración → «Dispositivos» para los dos tipos de negocio (y con acceso desde
+  Usuarios). La página de vincular sugiere nombres según el negocio y vuelve a Dispositivos.

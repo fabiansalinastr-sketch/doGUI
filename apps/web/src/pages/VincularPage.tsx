@@ -5,9 +5,11 @@ import { AppShell } from '@/components/AppShell';
 import { ApiError } from '@/lib/api';
 
 const SUGGESTIONS = ['Tablet Cocina', 'Tablet Parrilla', 'Celular meseros', 'Caja'];
+const STORE_SUGGESTIONS = ['Caja', 'Caja 2', 'Celular repartidor', 'Tablet mostrador'];
 
 export function VincularPage() {
-  const { linkDevice, device } = useAuth();
+  const { linkDevice, device, me } = useAuth();
+  const store = me?.restaurant.businessType === 'TIENDA';
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -31,12 +33,13 @@ export function VincularPage() {
       <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-8">
         <div className="space-y-2 text-slate-300">
           <p>
-            Vincula este equipo (tablet de cocina, celular de meseros, computador de caja) para que
-            tu personal entre solo con su PIN de 4 dígitos.
+            {store
+              ? 'Vincula este equipo (computador de caja, celular de un repartidor) para que tu personal entre solo con su PIN de 4 dígitos.'
+              : 'Vincula este equipo (tablet de cocina, celular de meseros o repartidores, computador de caja) para que tu personal entre solo con su PIN de 4 dígitos.'}
           </p>
           <p className="text-slate-400">
             Al vincularlo se cierra tu sesión en este equipo. Puedes desvincularlo cuando quieras
-            desde el panel.
+            desde Administración → Dispositivos.
           </p>
           {device && (
             <p className="rounded-xl bg-amber-500/10 p-3 text-amber-300">
@@ -57,7 +60,7 @@ export function VincularPage() {
             />
           </label>
           <div className="flex flex-wrap gap-2">
-            {SUGGESTIONS.map((s) => (
+            {(store ? STORE_SUGGESTIONS : SUGGESTIONS).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -72,7 +75,7 @@ export function VincularPage() {
             {error}
           </p>
           <div className="flex gap-3">
-            <Link to="/panel" className="btn-secondary flex-1">
+            <Link to="/admin/dispositivos" className="btn-secondary flex-1">
               Cancelar
             </Link>
             <button

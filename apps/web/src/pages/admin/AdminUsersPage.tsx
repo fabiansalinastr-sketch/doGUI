@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { type DeleteResult, type Role, ROLE_LABELS, type UserDto } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { ErrorText, Field, Modal, Select, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
@@ -128,6 +129,9 @@ export function AdminUsersPage() {
               : 'Meseros, cocina, caja, supervisor y repartidores entran con un PIN de 4 dígitos en un dispositivo vinculado. El supervisor ve y maneja mesas y cocina, sin caja ni administración. El repartidor solo ve sus entregas.'}
           </p>
         </div>
+        <Link to="/admin/dispositivos" className="btn-secondary">
+          Vincular dispositivos
+        </Link>
         <button type="button" className="btn-primary" onClick={() => open('nuevo')}>
           + Nuevo usuario
         </button>
