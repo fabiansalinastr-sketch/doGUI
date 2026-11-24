@@ -778,3 +778,13 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   pedidos online; en «envíos por asignar» se ve si la comida sigue en preparación o está lista.
   Se llega desde el panel del dueño («Delivery») y desde «Pedidos online». El botón del
   encabezado de pedidos online pasó a una bolsa para no confundirlo con Delivery.
+
+## Actualizaciones: aviso «Hay una versión nueva»
+
+- **2026-11-24** · La app pasaba de largo las versiones nuevas: solo se aplicaban tras 90 s sin
+  tocar la pantalla y buscando cada 5 min, así que quien revisaba enseguida veía la vieja. Ahora
+  (`registerType: 'prompt'`) se busca al abrir, al volver a la app, al recuperar conexión y cada
+  5 min; cuando hay una lista aparece **«Hay una versión nueva · Actualizar»** en cualquier
+  pantalla, y además se aplica sola con la app en segundo plano o sin uso (no recarga en medio
+  de un pedido). Transición: los equipos con la versión anterior abierta toman esta al cerrar la
+  app por completo o recargar una vez.

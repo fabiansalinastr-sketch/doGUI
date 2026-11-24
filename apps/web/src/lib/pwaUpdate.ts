@@ -2,40 +2,77 @@ import { registerSW } from 'virtual:pwa-register';
 
 /** Cada cuánto se pregunta al servidor si hay una versión nueva (con la app abierta). */
 const CHECK_EVERY_MS = 5 * 60_000;
-/** Solo se busca la versión nueva si nadie tocó la pantalla en este tiempo. */
+/** Sin tocar la pantalla este tiempo, la versión nueva se aplica sola. */
 const IDLE_MS = 90_000;
 
+type Listener = (ready: boolean) => void;
+const listeners = new Set<Listener>();
+let ready = false;
+let apply: ((reload?: boolean) => Promise<void>) | null = null;
+let lastTouch = Date.now();
+
+/** Avisa cuando hay una versión nueva lista para aplicar (para mostrar «Actualizar»). */
+export function onUpdateReady(fn: Listener): () => void {
+  listeners.add(fn);
+  fn(ready);
+  return () => listeners.delete(fn);
+}
+
+/** Aplica ya la versión nueva (recarga la app). */
+export function applyUpdate(): void {
+  void apply?.(true);
+}
+
 /**
- * Actualización de la app instalada. Antes solo se buscaba una versión nueva al abrir la app,
- * así que una tablet de cocina o el celular del mesero, abiertos todo el día, seguían con la
- * versión vieja hasta que alguien recargaba a mano.
+ * Actualización de la app instalada (y de la pestaña del navegador).
  *
- * Ahora se busca cada 5 minutos y al salir de la app, pero solo en momentos que no estorban:
- * con la app en segundo plano, o con la pantalla sin tocar un rato y nadie escribiendo. Si hay
- * versión nueva se instala y la app se recarga sola (registerType «autoUpdate»). Lo pendiente
- * no se pierde: el pedido en armado y los envíos sin conexión quedan guardados en el equipo.
+ * Se busca una versión nueva al abrir la app, cada vez que se vuelve a ella y cada 5 minutos.
+ * Cuando hay una lista, la app muestra «Hay una versión nueva · Actualizar» para aplicarla con
+ * un toque, y además se aplica sola en un momento que no estorba: con la app en segundo plano o
+ * con la pantalla sin tocar un rato y nadie escribiendo. Lo pendiente no se pierde: el pedido en
+ * armado y los envíos sin conexión quedan guardados en el equipo.
  */
 export function startPwaUpdates(): void {
   if (!('serviceWorker' in navigator)) return;
-  let lastTouch = Date.now();
 
   for (const ev of ['pointerdown', 'keydown', 'scroll'] as const) {
     window.addEventListener(ev, () => (lastTouch = Date.now()), { passive: true, capture: true });
   }
 
-  registerSW({
+  const applyIfQuiet = () => {
+    if (!ready) return;
+    const hidden = document.visibilityState === 'hidden';
+    const idle = Date.now() - lastTouch >= IDLE_MS && !typing();
+    if (hidden || idle) applyUpdate();
+  };
+
+  apply = registerSW({
     immediate: true,
+    onNeedRefresh() {
+      ready = true;
+      listeners.forEach((fn) => fn(true));
+      applyIfQuiet();
+    },
     onRegisteredSW(_url, reg) {
       if (!reg) return;
+      // Preguntar no molesta (no recarga nada): se hace siempre que haya conexión.
       const check = () => {
-        const hidden = document.visibilityState === 'hidden';
-        const idle = Date.now() - lastTouch >= IDLE_MS && !typing();
-        if (navigator.onLine && (hidden || idle)) void reg.update().catch(() => undefined);
+        if (navigator.onLine) void reg.update().catch(() => undefined);
       };
-      setInterval(check, CHECK_EVERY_MS);
-      document.addEventListener('visibilitychange', check);
+      setInterval(() => {
+        check();
+        applyIfQuiet();
+      }, CHECK_EVERY_MS);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check();
+        else applyIfQuiet();
+      });
+      window.addEventListener('focus', check);
+      window.addEventListener('online', check);
     },
   });
+  // Mientras haya una versión esperando, se revisa seguido si ya se puede aplicar sola.
+  setInterval(applyIfQuiet, 30_000);
 }
 
 function typing(): boolean {

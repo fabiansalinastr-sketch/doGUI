@@ -18,9 +18,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // La versión nueva se instala y aplica sola; src/lib/pwaUpdate.ts la busca cada pocos
-      // minutos aunque la app no se cierre, en momentos en que no estorba.
-      registerType: 'autoUpdate',
+      // La versión nueva espera a que se aplique: src/lib/pwaUpdate.ts muestra «Actualizar» y la
+      // aplica sola cuando nadie está usando la pantalla (así no recarga en medio de un pedido).
+      registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon-32.png', 'favicon-64.png', 'apple-touch-icon.png'],
       manifest: {

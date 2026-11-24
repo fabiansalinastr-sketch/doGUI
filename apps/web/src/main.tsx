@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
+import { UpdateBanner } from './components/UpdateBanner';
 import './index.css';
 import { startPwaUpdates } from './lib/pwaUpdate';
 
@@ -14,6 +15,7 @@ createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
       <App />
+      <UpdateBanner />
     </BrowserRouter>
   </StrictMode>,
 );
