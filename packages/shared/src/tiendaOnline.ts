@@ -1,4 +1,5 @@
 import { type GeoPoint, type LiveLocationDto, type PublicDeliveryZone } from './delivery';
+import { type OnlinePauseDto, type OnlineStatus, type WeekHours } from './onlineHours';
 
 /**
  * Tienda online: el catálogo que ve el cliente por el QR de la tienda y sus pedidos.
@@ -89,6 +90,11 @@ export interface PublicStoreDto {
   envioMinCents: number;
   /** Envío gratis desde este monto (null = nunca). */
   envioGratisDesdeCents: number | null;
+  /** ¿Recibe pedidos ahora? (horario y pausa) */
+  status: OnlineStatus;
+  /** Horario semanal (null = siempre) y tiempo estimado de entrega («35–45 min»). */
+  hours: WeekHours | null;
+  eta: string | null;
   /** Datos para transferir (se muestran al elegir transferencia). */
   pagoInfo: string | null;
   categories: { id: string; name: string }[];
@@ -200,6 +206,18 @@ export interface StoreOnlineSettingsDto {
   envioGratisDesdeCents: number | null;
   whatsapp: string | null;
   pagoInfo: string | null;
+  hours: WeekHours | null;
+  etaMin: number | null;
+  etaMax: number | null;
+  pause: OnlinePauseDto;
+}
+
+/** Resumen para el personal: si está abierta, pedidos nuevos y en curso, y la pausa. */
+export interface OnlineOrdersSummaryDto {
+  enabled: boolean;
+  nuevos: number;
+  abiertos: number;
+  pause: OnlinePauseDto;
 }
 
 /** Normaliza un celular de Ecuador para WhatsApp: «0991234567» → «593991234567». */

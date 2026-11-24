@@ -10,11 +10,17 @@ import {
   ShoppingCart,
   Users,
 } from 'lucide-react';
+import { type OnlineOrdersSummaryDto, SocketEvents } from '@dogui/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { ic } from '@/lib/icon';
+import { useApiGet } from '@/hooks/useApi';
+import { useLiveReload } from '@/hooks/useLiveReload';
+import { useNewOrderAlert } from '@/hooks/useNewOrderAlert';
+
+const LIVE = [SocketEvents.STORE_ORDERS_CHANGED] as const;
 
 const TABS = [
   { to: '/tienda', label: 'Resumen', Icon: LayoutDashboard, end: true, ownerOnly: true },
@@ -36,6 +42,11 @@ export function TiendaLayout() {
   const { pathname } = useLocation();
   // En el celular las pestañas no caben: se avisa que hay más a la derecha.
   const [more, setMore] = useState(false);
+  // Pedidos web nuevos: número en la pestaña y aviso sonoro en cualquier pantalla de la tienda.
+  const summary = useApiGet<OnlineOrdersSummaryDto>('/store-orders/resumen');
+  useLiveReload(LIVE, () => summary.reload());
+  const nuevos = summary.data?.nuevos ?? 0;
+  useNewOrderAlert(nuevos);
   const measure = useCallback(() => {
     const n = nav.current;
     if (n) setMore(n.scrollLeft + n.clientWidth < n.scrollWidth - 8);
@@ -71,6 +82,11 @@ export function TiendaLayout() {
             >
               <Icon className={ic} aria-hidden />
               {label}
+              {to === '/tienda/pedidos' && nuevos > 0 && (
+                <span className="ml-1 flex h-6 min-w-6 animate-pulse items-center justify-center rounded-full bg-amber-400 px-1 text-sm font-extrabold text-slate-950">
+                  {nuevos}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

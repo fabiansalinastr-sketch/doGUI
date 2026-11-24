@@ -1,6 +1,7 @@
 import { Bike, MessageCircle, Package, Truck, XCircle } from 'lucide-react';
 import {
   type DriverDto,
+  type OnlineOrdersSummaryDto,
   formatCents,
   nextStoreOrderStatus,
   SocketEvents,
@@ -10,6 +11,7 @@ import {
 } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { OnlinePauseControl } from '@/components/OnlinePauseControl';
 import { ErrorText, Field, Modal, Select, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
@@ -43,7 +45,11 @@ export function PedidosWebPage() {
   const drivers = driverList.data ?? [];
   const action = useAction();
   const [cancelling, setCancelling] = useState<StoreOrderDto | null>(null);
-  useLiveReload(LIVE, () => list.reload());
+  const summary = useApiGet<OnlineOrdersSummaryDto>('/store-orders/resumen');
+  useLiveReload(LIVE, () => {
+    void list.reload();
+    void summary.reload();
+  });
 
   async function run(path: string, body?: object) {
     if (await action.run(() => apiFetch<StoreOrderDto>(path, { method: 'POST', body }))) {
@@ -60,6 +66,9 @@ export function PedidosWebPage() {
           {all ? 'Ver solo los abiertos' : 'Ver todos'}
         </button>
       </div>
+      {summary.data?.enabled && (
+        <OnlinePauseControl pause={summary.data.pause} onChanged={() => void summary.reload()} />
+      )}
       <ErrorText>{action.error ?? list.error}</ErrorText>
       {list.data && orders.length === 0 && (
         <p className="rounded-2xl bg-slate-900 p-6 text-center text-slate-400">

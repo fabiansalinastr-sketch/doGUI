@@ -144,22 +144,28 @@ model Restaurant {
   barcodeSeq   Int    @default(0)
 
   /// Tienda online (catálogo por QR en /t/<slug>): si está abierta y cómo se entrega y se paga.
-  tiendaOnline          Boolean @default(false)
-  tiendaRetiro          Boolean @default(true)
-  tiendaEnvio           Boolean @default(false)
-  tiendaEnvioCents      Int     @default(0)
+  tiendaOnline          Boolean   @default(false)
+  tiendaRetiro          Boolean   @default(true)
+  tiendaEnvio           Boolean   @default(false)
+  tiendaEnvioCents      Int       @default(0)
   tiendaWhatsapp        String?
   /// Datos para transferir (banco, tipo y número de cuenta, titular, cédula/RUC).
   tiendaPagoInfo        String?
-  storeOrderSeq         Int     @default(0)
+  storeOrderSeq         Int       @default(0)
   /// Delivery: compra mínima para envío (0 = sin mínimo) y envío gratis desde (null = nunca).
-  deliveryMinCents      Int     @default(0)
+  deliveryMinCents      Int       @default(0)
   deliveryFreeFromCents Int?
+  /// Pedidos online: horario semanal [{open,close}|null] (domingo = 0), pausa hasta una hora
+  /// (null = sin pausa) y tiempo estimado de entrega en minutos (desde–hasta).
+  onlineHours           Json?
+  onlinePausedUntil     DateTime? @db.Timestamptz(3)
+  onlineEtaMin          Int?
+  onlineEtaMax          Int?
   /// Estilo de la carta QR (NOCHE | CLARO | RUSTICO | ELEGANTE), color de la marca (#rrggbb) y logo.
-  cartaStyle            String  @default("NOCHE")
+  cartaStyle            String    @default("NOCHE")
   cartaColor            String?
   logoUrl               String?
-  orderSeq              Int     @default(0)
+  orderSeq              Int       @default(0)
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)

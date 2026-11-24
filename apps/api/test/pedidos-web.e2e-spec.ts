@@ -105,7 +105,7 @@ describe('Restaurante: pedidos online a domicilio y retiro (e2e)', () => {
     await http().get(`/api/pedir-publico/${slug}`).expect(404);
     const s = (await http().get('/api/web-orders/resumen').set(bearer(sa.waiter)).expect(200))
       .body as WebOrdersSummaryDto;
-    expect(s).toEqual({ enabled: false, nuevos: 0, abiertos: 0 });
+    expect(s).toMatchObject({ enabled: false, nuevos: 0, abiertos: 0 });
     await http()
       .patch('/api/store-online')
       .set(bearer(sa.owner))
@@ -328,6 +328,6 @@ describe('Restaurante: pedidos online a domicilio y retiro (e2e)', () => {
     await http().post(`/api/web-orders/${id2}/advance`).set(bearer(sa.cashier)).expect(409);
     expect(
       (await http().get('/api/web-orders/resumen').set(bearer(sa.cashier)).expect(200)).body,
-    ).toEqual({ enabled: true, nuevos: 0, abiertos: 0 });
+    ).toMatchObject({ enabled: true, nuevos: 0, abiertos: 0 });
   });
 });

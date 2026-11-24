@@ -4,6 +4,8 @@
  */
 import { type CartaDishDto, type CartaRequestItem } from './carta';
 import { type GeoPoint, type LiveLocationDto, type PublicDeliveryZone } from './delivery';
+import { type OnlineStatus, type WeekHours } from './onlineHours';
+import { type OnlineOrdersSummaryDto } from './tiendaOnline';
 import { type StoreDelivery, type StorePayment } from './tiendaOnline';
 
 export const WebOrderStatus = {
@@ -71,6 +73,9 @@ export interface PublicMenuDto {
   envioMinCents: number;
   envioGratisDesdeCents: number | null;
   pagoInfo: string | null;
+  status: OnlineStatus;
+  hours: WeekHours | null;
+  eta: string | null;
 }
 
 export interface CreateWebOrderRequest {
@@ -162,11 +167,5 @@ export interface WebOrderDto {
   deliveredAt: string | null;
 }
 
-export interface WebOrdersSummaryDto {
-  /** La carta online está abierta. */
-  enabled: boolean;
-  /** Pedidos esperando que los acepten. */
-  nuevos: number;
-  /** Pedidos en curso (sin entregar ni cancelar). */
-  abiertos: number;
-}
+/** Igual que el de la tienda: abierta, nuevos, en curso y pausa. */
+export type WebOrdersSummaryDto = OnlineOrdersSummaryDto;

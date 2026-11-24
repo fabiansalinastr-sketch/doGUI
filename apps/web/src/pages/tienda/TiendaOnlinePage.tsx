@@ -1,8 +1,9 @@
 import { Copy, ExternalLink, Printer } from 'lucide-react';
-import { parseToCents, type StoreOnlineSettingsDto } from '@dogui/shared';
+import { parseToCents, type StoreOnlineSettingsDto, type WeekHours } from '@dogui/shared';
 import QRCode from 'qrcode';
 import { type FormEvent, useEffect, useState } from 'react';
 import { DeliveryZonesEditor } from '@/components/DeliveryZonesEditor';
+import { HoursEditor } from '@/components/HoursEditor';
 import { ErrorText, Field, TextArea, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
@@ -49,6 +50,9 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
     envio$: string;
     min$: string;
     free$: string;
+    hours: WeekHours | null;
+    etaMin: string;
+    etaMax: string;
     whatsapp: string;
     pagoInfo: string;
   } | null>(null);
@@ -65,6 +69,9 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
       envio$: money(s.data.envioCents),
       min$: s.data.envioMinCents ? money(s.data.envioMinCents) : '',
       free$: s.data.envioGratisDesdeCents ? money(s.data.envioGratisDesdeCents) : '',
+      hours: s.data.hours,
+      etaMin: s.data.etaMin ? String(s.data.etaMin) : '',
+      etaMax: s.data.etaMax ? String(s.data.etaMax) : '',
       whatsapp: s.data.whatsapp ?? '',
       pagoInfo: s.data.pagoInfo ?? '',
     });
@@ -109,6 +116,9 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
           envioCents: envioCents ?? 0,
           envioMinCents: minCents,
           envioGratisDesdeCents: freeCents,
+          hours: form.hours,
+          etaMin: form.etaMin.trim() ? Number(form.etaMin) : null,
+          etaMax: form.etaMax.trim() ? Number(form.etaMax) : null,
           whatsapp: form.whatsapp.trim() || null,
           pagoInfo: form.pagoInfo.trim() || null,
         },
@@ -194,6 +204,31 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
             </Field>
           </div>
         )}
+        <HoursEditor value={form.hours} onChange={(v) => set('hours', v)} />
+        <div className="grid grid-cols-2 gap-4 sm:max-w-md">
+          <Field label="Tiempo estimado: desde (min)" hint="Lo ve el cliente al pedir.">
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="numeric"
+                placeholder="35"
+                value={form.etaMin}
+                onChange={(e) => set('etaMin', e.target.value.replace(/D/g, ''))}
+              />
+            )}
+          </Field>
+          <Field label="Hasta (min)" hint="Vacío: un solo valor.">
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="numeric"
+                placeholder="45"
+                value={form.etaMax}
+                onChange={(e) => set('etaMax', e.target.value.replace(/D/g, ''))}
+              />
+            )}
+          </Field>
+        </div>
         <Field
           label={t.whatsapp}
           hint="Celular de Ecuador. Los clientes te escriben con su número de pedido."

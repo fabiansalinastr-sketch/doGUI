@@ -16,6 +16,8 @@ import {
   MAX_PRICE_CENTS,
   type PublicStoreDto,
   type PublicStoreOrderDto,
+  type OnlineOrdersSummaryDto,
+  type OnlinePauseDto,
   type StoreOnlineSettingsDto,
   type StoreOrderDto,
 } from '@dogui/shared';
@@ -154,7 +156,37 @@ class PaidDto {
   paid: boolean;
 }
 
+class PauseDto {
+  /** Minutos de pausa (5 a 1440); null = hasta que la reanuden. */
+  @ValidateIf((_, v) => v !== null)
+  @IsInt({ message: 'Elige cuánto tiempo pausar.' })
+  @Min(5)
+  @Max(1440)
+  minutes: number | null;
+}
+
 class SettingsDto {
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsArray({ message: 'El horario no es válido.' })
+  @ArrayMinSize(7)
+  @ArrayMaxSize(7)
+  hours?: unknown[] | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt({ message: 'El tiempo estimado debe estar en minutos.' })
+  @Min(5)
+  @Max(600)
+  etaMin?: number | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt({ message: 'El tiempo estimado debe estar en minutos.' })
+  @Min(5)
+  @Max(600)
+  etaMax?: number | null;
+
   @IsOptional()
   @IsBoolean()
   online?: boolean;
@@ -269,6 +301,27 @@ export class TiendaOnlineController {
     return this.svc.setPaid(id, dto.paid);
   }
 
+  @Roles('CAJERO')
+  @Get('store-orders/resumen')
+  summary(): Promise<OnlineOrdersSummaryDto> {
+    return this.svc.summary();
+  }
+
+  /** Pausar o reanudar los pedidos online (tienda o restaurante): caja, meseros y dueño. */
+  @Roles('CAJERO', 'MESERO')
+  @Post('store-online/pause')
+  @HttpCode(200)
+  pause(@Body() dto: PauseDto): Promise<OnlinePauseDto> {
+    return this.svc.pause(dto.minutes);
+  }
+
+  @Roles('CAJERO', 'MESERO')
+  @Post('store-online/resume')
+  @HttpCode(200)
+  resume(): Promise<OnlinePauseDto> {
+    return this.svc.pause('REANUDAR');
+  }
+
   @Roles('DUENO')
   @Get('store-online')
   settings(): Promise<StoreOnlineSettingsDto> {
@@ -278,7 +331,7 @@ export class TiendaOnlineController {
   @Roles('DUENO')
   @Patch('store-online')
   updateSettings(@Body() dto: SettingsDto): Promise<StoreOnlineSettingsDto> {
-    return this.svc.updateSettings(dto);
+    return this.svc.updateSettings(dto as Partial<Omit<StoreOnlineSettingsDto, 'slug' | 'pause'>>);
   }
 }
 

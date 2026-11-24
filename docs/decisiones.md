@@ -725,3 +725,20 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   doGui puede pedir la ubicación). `POST /delivery/location` limitado a 30 por minuto.
 - La política de privacidad describe la ubicación del repartidor, el punto de entrega opcional
   y OpenStreetMap como tercero.
+
+## Pedidos online: horario, pausa y aviso sonoro
+
+- **2026-11-24 · Horario semanal** (`Restaurant.onlineHours`, JSON de 7 días, domingo = 0;
+  null = a cualquier hora). Se calcula en la zona horaria del negocio (`timezone`). Un día que
+  cierra después de medianoche (18:00 a 02:00) se escribe tal cual. Fuera de horario la carta y
+  la tienda se pueden ver, pero el servidor **rechaza el pedido** (409) y dice cuándo vuelve a
+  abrir («hoy a las 18:00», «el lunes a las 11:00»).
+- **Pausa** (`onlinePausedUntil`): caja, meseros, supervisor y dueño la activan desde «Pedidos
+  online» / «Pedidos web» por 30 min, 1 h, 2 h o «hasta que la reanude» (se guarda como 30 días
+  y no se promete hora). La pausa manda sobre el horario.
+- **Tiempo estimado** (`onlineEtaMin/Max`): lo ve el cliente en la cabecera («35–45 min»).
+- **Aviso de pedido nuevo**: sonido de tres tonos generado con Web Audio (sin archivos), vibración
+  y el número en el título de la pestaña; se repite cada 30 s mientras haya pedidos sin aceptar.
+  Suena en cualquier pantalla del personal (restaurante: botón del encabezado; tienda: pestañas).
+  Los navegadores solo permiten sonido después de un primer toque en la app, así que el audio se
+  habilita con el primer toque o tecla.

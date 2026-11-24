@@ -8,6 +8,10 @@ import {
 import {
   type AuthUser,
   type CreateStoreOrderRequest,
+  type OnlineOrdersSummaryDto,
+  type OnlinePauseDto,
+  PAUSE_INDEFINITE_MIN,
+  validWeekHours,
   deliveryFee,
   deliveryMissingCents,
   firstName,
@@ -27,8 +31,9 @@ import {
   variantLabel,
   whatsappNumber,
 } from '@dogui/shared';
-import { type Prisma, type Restaurant } from '@prisma/client';
+import { Prisma, type Restaurant } from '@prisma/client';
 import { isUniqueViolation } from '../common/prisma-errors';
+import { assertOpen, etaOf, hoursOf, pauseOf, statusOf } from './online-status';
 import { destinationInput, destinationOf, liveLocationFor } from '../delivery/live-location';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -127,6 +132,9 @@ export class TiendaOnlineService {
         zones: zones.map((z) => ({ id: z.id, name: z.name, feeCents: z.feeCents })),
         envioMinCents: r.deliveryMinCents,
         envioGratisDesdeCents: r.deliveryFreeFromCents,
+        status: statusOf(r),
+        hours: hoursOf(r),
+        eta: etaOf(r),
         pagoInfo: r.tiendaPagoInfo,
         categories,
         products: shown,
@@ -140,6 +148,7 @@ export class TiendaOnlineService {
       const again = await this.tp.db.storeOrder.findFirst({ where: { clientId: dto.clientId } });
       if (again) return this.publicDto(again.trackingToken);
 
+      assertOpen(r);
       if (dto.delivery === 'RETIRO' && !r.tiendaRetiro) {
         throw new BadRequestException('Esta tienda no tiene retiro en el local. Elige envío.');
       }
@@ -431,8 +440,35 @@ export class TiendaOnlineService {
     return toSettings(r);
   }
 
+  /** Pausa los pedidos online (minutos; null = hasta que la reanuden) o la quita. */
+  async pause(minutes: number | null | 'REANUDAR'): Promise<OnlinePauseDto> {
+    const until =
+      minutes === 'REANUDAR'
+        ? null
+        : new Date(Date.now() + (minutes ?? PAUSE_INDEFINITE_MIN) * 60_000);
+    const r = await this.tp.db.restaurant.update({
+      where: { id: requireRestaurantId() },
+      data: { onlinePausedUntil: until },
+    });
+    this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED);
+    this.realtime.toRestaurant(SocketEvents.WEB_ORDERS_CHANGED);
+    return pauseOf(r);
+  }
+
+  /** Para el personal de la tienda: abierta, pedidos nuevos y en curso, pausa. */
+  async summary(): Promise<OnlineOrdersSummaryDto> {
+    const [r, nuevos, abiertos] = await Promise.all([
+      this.tp.db.restaurant.findFirstOrThrow(),
+      this.tp.db.storeOrder.count({ where: { status: 'NUEVO' } }),
+      this.tp.db.storeOrder.count({
+        where: { status: { in: ['NUEVO', 'CONFIRMADO', 'LISTO', 'ENVIADO'] } },
+      }),
+    ]);
+    return { enabled: r.tiendaOnline, nuevos, abiertos, pause: pauseOf(r) };
+  }
+
   async updateSettings(
-    dto: Partial<Omit<StoreOnlineSettingsDto, 'slug'>>,
+    dto: Partial<Omit<StoreOnlineSettingsDto, 'slug' | 'pause'>>,
   ): Promise<StoreOnlineSettingsDto> {
     if (dto.whatsapp && !whatsappNumber(dto.whatsapp)) {
       throw new BadRequestException(
@@ -440,6 +476,14 @@ export class TiendaOnlineService {
       );
     }
     const current = await this.tp.db.restaurant.findFirstOrThrow();
+    if (dto.hours !== undefined && dto.hours !== null && !validWeekHours(dto.hours)) {
+      throw new BadRequestException('El horario no es válido: revisa las horas de cada día.');
+    }
+    const etaMin = dto.etaMin === undefined ? current.onlineEtaMin : dto.etaMin;
+    const etaMax = dto.etaMax === undefined ? current.onlineEtaMax : dto.etaMax;
+    if (etaMin && etaMax && etaMin > etaMax) {
+      throw new BadRequestException('El tiempo «desde» no puede ser mayor que el «hasta».');
+    }
     if (!(dto.retiro ?? current.tiendaRetiro) && !(dto.envio ?? current.tiendaEnvio)) {
       throw new BadRequestException('Deja al menos una forma de entrega: retiro o envío.');
     }
@@ -452,6 +496,14 @@ export class TiendaOnlineService {
         tiendaEnvioCents: dto.envioCents,
         deliveryMinCents: dto.envioMinCents,
         deliveryFreeFromCents: dto.envioGratisDesdeCents,
+        onlineHours:
+          dto.hours === undefined
+            ? undefined
+            : dto.hours === null
+              ? Prisma.DbNull
+              : (dto.hours as unknown as Prisma.InputJsonValue),
+        onlineEtaMin: dto.etaMin,
+        onlineEtaMax: dto.etaMax,
         tiendaWhatsapp: dto.whatsapp === undefined ? undefined : dto.whatsapp?.trim() || null,
         tiendaPagoInfo: dto.pagoInfo === undefined ? undefined : dto.pagoInfo?.trim() || null,
       },
@@ -501,6 +553,10 @@ function toSettings(r: Restaurant): StoreOnlineSettingsDto {
     envioCents: r.tiendaEnvioCents,
     envioMinCents: r.deliveryMinCents,
     envioGratisDesdeCents: r.deliveryFreeFromCents,
+    hours: hoursOf(r),
+    etaMin: r.onlineEtaMin,
+    etaMax: r.onlineEtaMax,
+    pause: pauseOf(r),
     whatsapp: r.tiendaWhatsapp,
     pagoInfo: r.tiendaPagoInfo,
   };

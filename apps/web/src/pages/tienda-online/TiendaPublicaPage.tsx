@@ -27,6 +27,7 @@ import { apiFetch } from '@/lib/api';
 import { normalize } from '@/lib/text';
 import { uuid } from '@/lib/uuid';
 import { ShareLocationButton } from '@/components/ShareLocationButton';
+import { ClosedNotice } from '@/components/ClosedNotice';
 
 interface CartLine {
   variantId: string;
@@ -147,7 +148,9 @@ export function TiendaPublicaPage() {
             <h1 className="truncate text-lg font-extrabold leading-tight">{store.name}</h1>
             <p className="truncate text-sm text-slate-500">
               {view === 'catalogo'
-                ? 'Tienda online'
+                ? store.eta && store.envio
+                  ? `Envío en ${store.eta}`
+                  : 'Tienda online'
                 : view === 'carrito'
                   ? 'Tu pedido'
                   : 'Tus datos'}
@@ -169,6 +172,7 @@ export function TiendaPublicaPage() {
 
       {view === 'catalogo' && (
         <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-4">
+          <ClosedNotice status={store.status} />
           <label className="relative block">
             <Search
               className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
@@ -832,6 +836,7 @@ function CheckoutView({
           <span>{formatCents(subtotal + shipping)}</span>
         </div>
       </div>
+      <ClosedNotice status={store.status} />
       <PrivacyConsent checked={accepted} onChange={setAccepted} className="text-slate-600" />
       {error && (
         <p className="font-semibold text-red-600" role="alert">
@@ -840,7 +845,7 @@ function CheckoutView({
       )}
       <button
         type="submit"
-        disabled={busy || lines.length === 0 || blocked}
+        disabled={busy || lines.length === 0 || blocked || !store.status.open}
         className="h-14 rounded-2xl bg-[var(--acc)] text-lg font-extrabold text-white disabled:opacity-50"
       >
         {busy ? 'Enviando…' : 'Hacer pedido'}

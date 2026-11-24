@@ -17,6 +17,7 @@ import { CategoryTabs, Shell } from './CartaPage';
 import { CartSheet, SheetFrame } from './CartaSheets';
 import { DishViewer, type ViewerDish } from './DishViewer';
 import { ShareLocationButton } from '@/components/ShareLocationButton';
+import { ClosedNotice } from '@/components/ClosedNotice';
 
 type Sheet = { kind: 'dish'; index: number } | { kind: 'cart' } | { kind: 'datos' } | null;
 
@@ -158,6 +159,7 @@ export function PedirPage() {
             <div className="min-w-0">
               <p className="text-sm font-bold uppercase tracking-[0.14em] text-carta-accent-text">
                 {ways.join(' · ')}
+                {menu.eta && ` · ${menu.eta}`}
               </p>
               <h1 className="carta-heading break-words text-[28px] font-extrabold leading-tight">
                 {menu.restaurantName}
@@ -203,6 +205,11 @@ export function PedirPage() {
         </label>
       </header>
 
+      {!menu.status.open && (
+        <div className="px-5 pb-3">
+          <ClosedNotice status={menu.status} tone="carta" />
+        </div>
+      )}
       <CategoryTabs categories={categories} />
 
       <main className="flex flex-col gap-8 px-5 pb-40 pt-4">
@@ -450,10 +457,11 @@ function CheckoutSheet({
               Al cobrar se suma {extras.join(' y ')}: verás el total exacto al enviar.
             </p>
           )}
+          {!menu.status.open && <ClosedNotice status={menu.status} tone="carta" />}
           <button
             type="submit"
             form="pedir-datos"
-            disabled={busy || blocked || lines.length === 0}
+            disabled={busy || blocked || lines.length === 0 || !menu.status.open}
             className="mt-1 flex h-14 items-center justify-center rounded-2xl bg-carta-accent text-lg font-extrabold text-carta-on-accent active:scale-[0.98] disabled:opacity-60"
           >
             {busy ? 'Enviando…' : 'Hacer pedido'}

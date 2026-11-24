@@ -3,6 +3,7 @@ import { SocketEvents, type WebOrdersSummaryDto } from '@dogui/shared';
 import { NavLink } from 'react-router-dom';
 import { useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
+import { useNewOrderAlert } from '@/hooks/useNewOrderAlert';
 
 const LIVE = [SocketEvents.WEB_ORDERS_CHANGED] as const;
 
@@ -14,6 +15,8 @@ export function WebOrdersButton() {
   const s = useApiGet<WebOrdersSummaryDto>('/web-orders/resumen');
   useLiveReload(LIVE, () => s.reload());
   const d = s.data;
+  // Suena en cualquier pantalla del personal cuando llega un pedido online.
+  useNewOrderAlert(d?.nuevos ?? 0);
   if (!d || (!d.enabled && d.abiertos === 0)) return null;
   return (
     <NavLink

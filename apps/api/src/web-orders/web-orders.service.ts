@@ -33,6 +33,7 @@ import {
 import { type Dish, type Prisma, type Restaurant, type WebOrder } from '@prisma/client';
 import { groupsOf, priceOf, CartaService } from '../carta/carta.service';
 import { isUniqueViolation } from '../common/prisma-errors';
+import { assertOpen, etaOf, hoursOf, pauseOf, statusOf } from '../tienda-online/online-status';
 import { destinationInput, destinationOf, liveLocationFor } from '../delivery/live-location';
 import { KdsService } from '../kds/kds.service';
 import { type CreateOrderDto } from '../orders/orders.dto';
@@ -144,6 +145,9 @@ export class WebOrdersService {
         envioMinCents: r.deliveryMinCents,
         envioGratisDesdeCents: r.deliveryFreeFromCents,
         pagoInfo: r.tiendaPagoInfo,
+        status: statusOf(r),
+        hours: hoursOf(r),
+        eta: etaOf(r),
       };
     });
   }
@@ -153,6 +157,7 @@ export class WebOrdersService {
       const again = await this.tp.db.webOrder.findFirst({ where: { clientId: dto.clientId } });
       if (again) return this.publicDto(again.trackingToken);
 
+      assertOpen(r);
       if (dto.delivery === 'RETIRO' && !r.tiendaRetiro) {
         throw new BadRequestException('Este restaurante no tiene retiro en el local. Elige envío.');
       }
@@ -309,11 +314,11 @@ export class WebOrdersService {
 
   async summary(): Promise<WebOrdersSummaryDto> {
     const [r, nuevos, abiertos] = await Promise.all([
-      this.tp.db.restaurant.findFirstOrThrow({ select: { tiendaOnline: true } }),
+      this.tp.db.restaurant.findFirstOrThrow(),
       this.tp.db.webOrder.count({ where: { status: 'NUEVO' } }),
       this.tp.db.webOrder.count({ where: { status: { in: OPEN } } }),
     ]);
-    return { enabled: r.tiendaOnline, nuevos, abiertos };
+    return { enabled: r.tiendaOnline, nuevos, abiertos, pause: pauseOf(r) };
   }
 
   async list(open: boolean): Promise<WebOrderDto[]> {
