@@ -10,11 +10,13 @@ import {
 } from '@dogui/shared';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PrivacyConsent } from '@/components/PrivacyConsent';
 import { addToCart, type CartaLine, loadCartaCart, saveCartaCart } from '@/lib/carta';
 import { CartaPhoto } from './CartaPhoto';
 import { CategoryTabs, Shell } from './CartaPage';
 import { CartSheet, SheetFrame } from './CartaSheets';
 import { DishViewer, type ViewerDish } from './DishViewer';
+import { ShareLocationButton } from '@/components/ShareLocationButton';
 
 type Sheet = { kind: 'dish'; index: number } | { kind: 'cart' } | { kind: 'datos' } | null;
 
@@ -358,8 +360,10 @@ function CheckoutSheet({
   const [zoneId, setZoneId] = useState('');
   const [address, setAddress] = useState('');
   const [reference, setReference] = useState('');
+  const [spot, setSpot] = useState<{ lat: number; lng: number; accuracy?: number } | null>(null);
   const [payment, setPayment] = useState<'TRANSFERENCIA' | 'AL_RECIBIR'>('AL_RECIBIR');
   const [notes, setNotes] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -385,6 +389,7 @@ function CheckoutSheet({
     try {
       const o = await pedirFetch<PublicWebOrderDto>(`${encodeURIComponent(menu.slug)}/pedidos`, {
         clientId,
+        privacyAccepted: accepted,
         items: lines.map(({ dishId, quantity, notes: n, optionIds }) => ({
           dishId,
           quantity,
@@ -397,6 +402,8 @@ function CheckoutSheet({
         phone,
         address: delivery === 'ENVIO' ? address : null,
         reference: delivery === 'ENVIO' ? reference.trim() || null : null,
+        lat: delivery === 'ENVIO' ? (spot?.lat ?? null) : null,
+        lng: delivery === 'ENVIO' ? (spot?.lng ?? null) : null,
         zoneId: delivery === 'ENVIO' && hasZones ? zoneId || null : null,
         notes: notes.trim() || null,
       });
@@ -565,6 +572,7 @@ function CheckoutSheet({
                 maxLength={200}
                 className={input}
               />
+              <ShareLocationButton value={spot} onChange={setSpot} tone="carta" />
             </div>
           )}
         </fieldset>
@@ -610,6 +618,8 @@ function CheckoutSheet({
             className="w-full rounded-2xl bg-carta-line/[0.06] px-4 py-3 text-base ring-1 ring-inset ring-carta-line/10 focus:outline-none focus:ring-2 focus:ring-carta-accent"
           />
         </label>
+
+        <PrivacyConsent checked={accepted} onChange={setAccepted} className="text-carta-muted" />
       </form>
     </SheetFrame>
   );

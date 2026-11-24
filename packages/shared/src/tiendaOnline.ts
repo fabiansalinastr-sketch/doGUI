@@ -1,4 +1,4 @@
-import { type PublicDeliveryZone } from './delivery';
+import { type GeoPoint, type LiveLocationDto, type PublicDeliveryZone } from './delivery';
 
 /**
  * Tienda online: el catálogo que ve el cliente por el QR de la tienda y sus pedidos.
@@ -102,6 +102,8 @@ export interface StoreOrderItemInput {
 
 export interface CreateStoreOrderRequest {
   clientId: string;
+  /** El cliente aceptó el aviso de privacidad (el servidor lo exige). */
+  privacyAccepted: boolean;
   items: StoreOrderItemInput[];
   delivery: StoreDelivery;
   payment: StorePayment;
@@ -113,6 +115,9 @@ export interface CreateStoreOrderRequest {
   reference?: string | null;
   /** Zona de reparto (obligatoria para envío si la tienda tiene zonas). */
   zoneId?: string | null;
+  /** Ubicación que compartió el cliente para el envío (opcional). */
+  lat?: number | null;
+  lng?: number | null;
   notes?: string | null;
 }
 
@@ -133,6 +138,10 @@ export interface PublicStoreOrderDto {
   zoneName: string | null;
   /** Primer nombre del repartidor asignado. */
   driverName: string | null;
+  /** Punto de entrega que compartió el cliente. */
+  destination: GeoPoint | null;
+  /** Dónde va el repartidor (solo mientras el pedido va en camino). */
+  driverLocation: LiveLocationDto | null;
   createdAt: string;
   store: {
     name: string;

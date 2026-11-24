@@ -193,6 +193,7 @@ model Restaurant {
   storeOrderItems StoreOrderItem[]
   deliveryZones   DeliveryZone[]
   webOrders       WebOrder[]
+  driverLocations DriverLocation[]
 
   @@map("restaurants")
 }
@@ -244,6 +245,7 @@ model User {
   storeOrdersHandled StoreOrder[]    @relation("StoreOrderHandledBy")
   storeDeliveries    StoreOrder[]    @relation("StoreOrderDriver")
   webOrdersHandled   WebOrder[]      @relation("WebOrderHandledBy")
+  location           DriverLocation?
   webDeliveries      WebOrder[]      @relation("WebOrderDriver")
 
   @@unique([restaurantId, pinLookup])
@@ -1020,6 +1022,9 @@ model StoreOrder {
   /// Envío: zona elegida (copia del nombre) y referencia para encontrar la casa.
   zoneName      String?
   reference     String?
+  /// Punto de entrega que compartió el cliente desde su celular (opcional).
+  destLat       Float?
+  destLng       Float?
   /// Repartidor asignado y horas de salida y entrega.
   driverId      String?   @db.Uuid
   departedAt    DateTime? @db.Timestamptz(3)
@@ -1099,6 +1104,9 @@ model WebOrder {
   reference     String?
   zoneName      String?
   notes         String?
+  /// Punto de entrega que compartió el cliente desde su celular (opcional).
+  destLat       Float?
+  destLng       Float?
   /// Platos pedidos: [{dishId, quantity, notes, optionIds}] (como la carta de la mesa).
   items         Json
   subtotalCents Int
@@ -1127,4 +1135,26 @@ model WebOrder {
   @@index([restaurantId, status, createdAt])
   @@index([driverId, status])
   @@map("web_orders")
+}
+
+/**
+ * Última ubicación del repartidor mientras tiene pedidos en camino (una fila por repartidor, sin
+ * historial). Se borra al terminar sus entregas; el cliente la ve solo en el enlace de su pedido.
+ */
+model DriverLocation {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  userId       String   @unique @db.Uuid
+  lat          Float
+  lng          Float
+  /// Precisión en metros, rumbo en grados y velocidad en m/s (si el celular los da).
+  accuracy     Float?
+  heading      Float?
+  speed        Float?
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("driver_locations")
 }

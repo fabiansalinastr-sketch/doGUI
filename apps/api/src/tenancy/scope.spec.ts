@@ -131,6 +131,7 @@ describe('scopeArgs — aislamiento entre restaurantes', () => {
         'StoreOrderItem',
         'DeliveryZone',
         'WebOrder',
+        'DriverLocation',
         'TableRequest',
         'Order',
         'OrderItem',

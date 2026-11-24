@@ -43,6 +43,7 @@ export const TENANT_MODELS = new Set([
   'StoreOrderItem',
   'DeliveryZone',
   'WebOrder',
+  'DriverLocation',
 ]);
 
 const WHERE_OPERATIONS = new Set([

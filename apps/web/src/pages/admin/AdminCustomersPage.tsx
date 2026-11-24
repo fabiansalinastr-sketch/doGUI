@@ -1,10 +1,15 @@
-import { type CustomerExportDto, type CustomerPrivacyItemDto } from '@dogui/shared';
+import {
+  type CustomerExportDto,
+  type CustomerPrivacyItemDto,
+  type OnlineOrderExportDto,
+  type OnlineOrderPersonDto,
+} from '@dogui/shared';
 import { Download, Search, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { ErrorText, Modal, TextInput } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
-import { customerExportToCsv, downloadText } from '@/lib/customerExport';
+import { customerExportToCsv, downloadText, onlineExportToCsv } from '@/lib/customerExport';
 import { ic } from '@/lib/icon';
 
 const ID_LABEL: Record<string, string> = {
@@ -25,6 +30,39 @@ export function AdminCustomersPage() {
   const action = useAction();
   const [deleting, setDeleting] = useState<CustomerPrivacyItemDto | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const online = useApiGet<OnlineOrderPersonDto[]>(
+    `/privacy/online-orders?q=${encodeURIComponent(term)}`,
+  );
+  const [deletingOnline, setDeletingOnline] = useState<OnlineOrderPersonDto | null>(null);
+
+  async function exportOnline(p: OnlineOrderPersonDto, format: 'csv' | 'json') {
+    setNotice(null);
+    const data = await action.run(() =>
+      apiFetch<OnlineOrderExportDto>(
+        `/privacy/online-orders/export?phone=${encodeURIComponent(p.phone)}`,
+      ),
+    );
+    if (!data) return;
+    const base = `pedidos-online-${p.phone.slice(-4)}`;
+    if (format === 'csv') downloadText(`${base}.csv`, onlineExportToCsv(data), 'text/csv');
+    else downloadText(`${base}.json`, JSON.stringify(data, null, 2), 'application/json');
+    setNotice('Archivo descargado. Entrégalo solo a la persona dueña de esos datos.');
+  }
+
+  async function confirmDeleteOnline() {
+    if (!deletingOnline) return;
+    const r = await action.run(() =>
+      apiFetch<unknown>('/privacy/online-orders/anonymize', {
+        method: 'POST',
+        body: { phone: deletingOnline.phone },
+      }),
+    );
+    if (r !== null && r !== undefined) {
+      setDeletingOnline(null);
+      setNotice('Listo: se borraron los datos personales de sus pedidos online.');
+      await online.reload();
+    }
+  }
 
   function search(e: FormEvent) {
     e.preventDefault();
@@ -146,6 +184,93 @@ export function AdminCustomersPage() {
           </li>
         ))}
       </ul>
+
+      <div className="mt-4">
+        <h3 className="text-xl font-bold">Pedidos online</h3>
+        <p className="text-slate-400">
+          Personas que pidieron por la carta o la tienda en línea (se agrupan por celular). Eliminar
+          borra nombre, celular, correo, dirección, referencia y notas; se conservan fechas y
+          montos. No se puede si tienen un pedido en curso.
+        </p>
+      </div>
+      <ErrorText>{online.error}</ErrorText>
+      {online.data?.length === 0 && (
+        <p className="text-slate-400">Sin pedidos online para mostrar.</p>
+      )}
+      <ul className="flex flex-col gap-2">
+        {online.data?.map((p) => (
+          <li
+            key={p.phone}
+            className="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-900 p-3"
+          >
+            <div className="mr-auto min-w-0">
+              <p className="truncate font-bold">{p.name}</p>
+              <p className="truncate text-sm text-slate-400">
+                {p.phone} · {p.ordersCount} pedido(s)
+                {p.openCount > 0 ? ` · ${p.openCount} en curso` : ''}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn-secondary text-base"
+              disabled={action.busy}
+              onClick={() => void exportOnline(p, 'csv')}
+            >
+              <Download className={ic} aria-hidden /> Exportar
+            </button>
+            <button
+              type="button"
+              className="btn-secondary text-base"
+              disabled={action.busy}
+              onClick={() => void exportOnline(p, 'json')}
+            >
+              JSON
+            </button>
+            <button
+              type="button"
+              className="btn bg-red-700 text-base text-white hover:bg-red-600"
+              disabled={p.openCount > 0 || action.busy}
+              title={p.openCount > 0 ? 'Tiene pedidos en curso' : undefined}
+              onClick={() => {
+                action.setError(null);
+                setDeletingOnline(p);
+              }}
+            >
+              <Trash2 className={ic} aria-hidden /> Eliminar datos
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <Modal
+        open={deletingOnline !== null}
+        title="Eliminar datos de pedidos online"
+        onClose={() => setDeletingOnline(null)}
+        footer={
+          <>
+            <button type="button" className="btn-secondary" onClick={() => setDeletingOnline(null)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn bg-red-700 text-white hover:bg-red-600"
+              disabled={action.busy}
+              onClick={() => void confirmDeleteOnline()}
+            >
+              Sí, eliminar
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p>
+            Vas a borrar <strong>para siempre</strong> el nombre, celular, correo, dirección,
+            referencia y notas de los pedidos online de <strong>{deletingOnline?.name}</strong> (
+            {deletingOnline?.phone}). No se puede deshacer.
+          </p>
+          <ErrorText>{action.error}</ErrorText>
+        </div>
+      </Modal>
 
       <Modal
         open={deleting !== null}

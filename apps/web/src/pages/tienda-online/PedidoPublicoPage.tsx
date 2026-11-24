@@ -5,10 +5,13 @@ import {
   STORE_ORDER_STATUS_LABELS,
   type StoreOrderStatus,
 } from '@dogui/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { errorMessage } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
+
+// El mapa (y su librería) se descarga solo cuando el pedido va en camino.
+const LiveMap = lazy(() => import('@/components/LiveMap'));
 
 /** Seguimiento del pedido por su enlace privado: estado, detalle, datos de pago y WhatsApp. */
 export function PedidoPublicoPage() {
@@ -26,12 +29,15 @@ export function PedidoPublicoPage() {
       })
       .catch((e: unknown) => setError(errorMessage(e)));
   }, [token]);
+  const onRoad = o?.status === 'ENVIADO';
+  const closed = o?.status === 'ENTREGADO' || o?.status === 'CANCELADO';
   useEffect(() => {
     load();
-    // El estado cambia cuando la tienda avanza el pedido.
-    const t = window.setInterval(load, 30_000);
+    if (closed) return;
+    // En camino se actualiza seguido para mover al repartidor en el mapa.
+    const t = window.setInterval(load, onRoad ? 10_000 : 30_000);
     return () => window.clearInterval(t);
-  }, [load]);
+  }, [load, onRoad, closed]);
 
   if (error) return <p className="p-8 text-center text-slate-600">{error}</p>;
   if (!o) return <p className="p-8 text-center text-slate-500">Cargando tu pedido…</p>;
@@ -92,6 +98,13 @@ export function PedidoPublicoPage() {
           <p className="rounded-2xl bg-white p-4 font-semibold ring-1 ring-black/5">
             🛵 {o.driverName} va en camino con tu pedido.
           </p>
+        )}
+        {o.status === 'ENVIADO' && (o.driverLocation || o.destination) && (
+          <Suspense
+            fallback={<div className="h-72 animate-pulse rounded-2xl bg-slate-200" aria-hidden />}
+          >
+            <LiveMap driver={o.driverLocation} destination={o.destination} />
+          </Suspense>
         )}
 
         {o.payment === 'TRANSFERENCIA' &&

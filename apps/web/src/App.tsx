@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CartaPage } from './pages/carta/CartaPage';
+import { PrivacidadPage } from './pages/PrivacidadPage';
 import { AdminCustomersPage } from './pages/admin/AdminCustomersPage';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminMenuPage } from './pages/admin/AdminMenuPage';
@@ -55,6 +56,7 @@ export function App() {
   if (pathname.startsWith('/m/')) {
     return (
       <Routes>
+        <Route path="/privacidad" element={<PrivacidadPage />} />
         <Route path="/m/:token" element={<CartaPage />} />
       </Routes>
     );

@@ -26,3 +26,6 @@ export const Rooms = {
   station: (stationId: string) => `station:${stationId}`,
   waiter: (userId: string) => `waiter:${userId}`,
 } as const;
+
+/** Correo de privacidad que se muestra en el aviso público. Complétalo con el tuyo. */
+export const PRIVACY_CONTACT_EMAIL = '';

@@ -37,6 +37,7 @@ describe('Tienda online: catálogo por QR y pedidos (e2e)', () => {
       .post(`/api/tienda-publica/${slug}/pedidos`)
       .send({
         clientId: randomUUID(),
+        privacyAccepted: true,
         delivery: 'RETIRO',
         payment: 'TRANSFERENCIA',
         customerName: 'María López',
@@ -131,6 +132,7 @@ describe('Tienda online: catálogo por QR y pedidos (e2e)', () => {
 
     const body = {
       clientId: randomUUID(),
+      privacyAccepted: true,
       items: [{ variantId: m, quantity: 2 }],
       delivery: 'ENVIO',
       address: 'Av. Siempre Viva 123',

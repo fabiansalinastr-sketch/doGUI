@@ -702,3 +702,26 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - El personal llega desde el botón «Pedidos online» del encabezado (con la cantidad de nuevos),
   visible en restaurantes con la carta online abierta o con pedidos en curso.
 - Pendiente (parte 3): ubicación del repartidor en vivo en el mapa del cliente.
+
+## Delivery (parte 3): mapa en vivo del repartidor
+
+- **2026-11-24 · Ubicación del repartidor** (`DriverLocation`): una fila por repartidor con su
+  **última** posición, sin historial. El celular la envía cada 10 s (`watchPosition`) **solo
+  mientras lleva pedidos en camino**; el servidor la rechaza (y borra) si no tiene ninguno, y la
+  borra al entregar el último. El cliente la ve en el mapa de su enlace privado solo con el
+  pedido «En camino» y si tiene menos de 15 min (si el celular dejó de enviar, no se muestra una
+  ubicación vieja como actual).
+- **Pantalla encendida**: la app web no puede enviar ubicación con el celular bloqueado, así que
+  mientras reparte pide `navigator.wakeLock` (pantalla encendida, como Waze) y avisa al
+  repartidor que deje la pantalla abierta. Seguimiento con pantalla apagada requeriría una app
+  nativa (Play Store / App Store).
+- **Punto de entrega opcional**: al pedir a domicilio el cliente puede tocar «Usar mi ubicación».
+  El repartidor abre «cómo llegar» al punto exacto y el mapa del cliente muestra ambos puntos.
+  Borrar los datos de un cliente (privacidad) también borra ese punto.
+- **Mapa**: Leaflet 1.9.4 con mapas de OpenStreetMap (gratis, con atribución). Se carga solo
+  cuando el pedido va en camino. Los mosaicos se piden enviando solo el dominio como `Referer`
+  (OSM lo pide), nunca el enlace privado del pedido. No se usa Google Maps API (de pago).
+- **Seguridad**: `Permissions-Policy` pasa de `geolocation=()` a `geolocation=(self)` (solo
+  doGui puede pedir la ubicación). `POST /delivery/location` limitado a 30 por minuto.
+- La política de privacidad describe la ubicación del repartidor, el punto de entrega opcional
+  y OpenStreetMap como tercero.

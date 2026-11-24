@@ -22,3 +22,20 @@ describe('delivery', () => {
     expect(firstName('  Carlos  Mena ')).toBe('Carlos');
   });
 });
+
+describe('ubicación', () => {
+  it('valida puntos y calcula distancias', async () => {
+    const { validPoint, distanceMeters, directionsUrl } = await import('./delivery');
+    expect(validPoint(-2.17, -79.92)).toBe(true);
+    expect(validPoint(0, 0)).toBe(false);
+    expect(validPoint(91, 0)).toBe(false);
+    expect(validPoint('1', 2)).toBe(false);
+    // Guayaquil → Quito ≈ 270 km en línea recta.
+    const d = distanceMeters({ lat: -2.17, lng: -79.92 }, { lat: -0.18, lng: -78.47 });
+    expect(Math.round(d / 1000)).toBeGreaterThan(260);
+    expect(Math.round(d / 1000)).toBeLessThan(280);
+    expect(directionsUrl({ lat: -2.1, lng: -79.9 }, 'x')).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=-2.1,-79.9',
+    );
+  });
+});

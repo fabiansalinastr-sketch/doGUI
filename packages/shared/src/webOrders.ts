@@ -3,7 +3,7 @@
  * (/pedir/<slug>); al aceptarlo pasa a cocina como un pedido «Para llevar».
  */
 import { type CartaDishDto, type CartaRequestItem } from './carta';
-import { type PublicDeliveryZone } from './delivery';
+import { type GeoPoint, type LiveLocationDto, type PublicDeliveryZone } from './delivery';
 import { type StoreDelivery, type StorePayment } from './tiendaOnline';
 
 export const WebOrderStatus = {
@@ -75,6 +75,8 @@ export interface PublicMenuDto {
 
 export interface CreateWebOrderRequest {
   clientId: string;
+  /** El cliente aceptó el aviso de privacidad (el servidor lo exige). */
+  privacyAccepted: boolean;
   items: CartaRequestItem[];
   delivery: StoreDelivery;
   payment: StorePayment;
@@ -83,6 +85,9 @@ export interface CreateWebOrderRequest {
   address?: string | null;
   reference?: string | null;
   zoneId?: string | null;
+  /** Ubicación que compartió el cliente para el envío (opcional). */
+  lat?: number | null;
+  lng?: number | null;
   notes?: string | null;
 }
 
@@ -110,6 +115,9 @@ export interface PublicWebOrderDto {
   cancelReason: string | null;
   zoneName: string | null;
   driverName: string | null;
+  destination: GeoPoint | null;
+  /** Dónde va el repartidor (solo mientras el pedido va en camino). */
+  driverLocation: LiveLocationDto | null;
   createdAt: string;
   restaurant: {
     name: string;

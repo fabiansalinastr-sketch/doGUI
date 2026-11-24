@@ -48,6 +48,7 @@ describe('Restaurante: pedidos online a domicilio y retiro (e2e)', () => {
       .post(`/api/pedir-publico/${slug}/pedidos`)
       .send({
         clientId: randomUUID(),
+        privacyAccepted: true,
         delivery: 'ENVIO',
         payment: 'AL_RECIBIR',
         customerName: 'Ana Ruiz',

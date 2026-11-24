@@ -1,4 +1,4 @@
-import { type CustomerExportDto, TIMEZONE } from '@dogui/shared';
+import { type CustomerExportDto, type OnlineOrderExportDto, TIMEZONE } from '@dogui/shared';
 
 const SEP = ';';
 
@@ -61,6 +61,48 @@ export function customerExportToCsv(d: CustomerExportDto): string {
     ),
   ];
   return '﻿' + lines.join('\r\n');
+}
+
+/** Pedidos online de una persona en CSV para Excel. */
+export function onlineExportToCsv(d: OnlineOrderExportDto): string {
+  const lines = [
+    line(['Pedidos online de', d.phone]),
+    line(['Exportado', when(d.exportedAt)]),
+    '',
+    line([
+      'Origen',
+      'Número',
+      'Fecha',
+      'Estado',
+      'Entrega',
+      'Pago',
+      'Nombre',
+      'Correo',
+      'Dirección',
+      'Referencia',
+      'Zona',
+      'Notas',
+      'Total',
+    ]),
+    ...d.orders.map((o) =>
+      line([
+        o.kind === 'TIENDA' ? 'Tienda' : 'Restaurante',
+        o.number,
+        when(o.createdAt),
+        o.status,
+        o.delivery,
+        o.payment,
+        o.customerName,
+        o.email,
+        o.address,
+        o.reference,
+        o.zoneName,
+        o.notes,
+        (o.totalCents / 100).toFixed(2).replace('.', ','),
+      ]),
+    ),
+  ];
+  return '\uFEFF' + lines.join('\r\n');
 }
 
 /** Descarga un texto como archivo desde el navegador. */

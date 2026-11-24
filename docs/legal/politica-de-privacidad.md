@@ -26,10 +26,13 @@ doGui solo guarda lo necesario para operar un restaurante. Estos son **todos** l
 | Clientes | Tipo de documento (cédula, RUC, teléfono o consumidor final), número de documento, nombre, teléfono, correo electrónico | Clientes del restaurante, cuando piden factura o dejan sus datos |
 | Comprobantes | Copia de los datos del cliente al momento de la venta (nombre, documento, correo, teléfono, «a nombre de»), número, fecha, productos y valores | Clientes |
 | Pedidos y pagos | Mesa, mesero, platos, notas del pedido, forma de pago, montos, descuentos | Clientes (sin identificar, salvo que pidan factura) |
+| Pedidos online (carta por QR y tienda en línea) | Nombre, celular, correo (solo tienda), dirección de entrega, referencia, zona, notas del pedido, productos y valores. Antes de enviar el pedido la persona **acepta el aviso de privacidad** marcando una casilla | Clientes que piden a domicilio o para retirar |
+| Ubicación del repartidor | Su posición (latitud, longitud, precisión, rumbo) **solo mientras lleva pedidos en camino**. Se guarda únicamente la última, sin historial, y se **borra al entregar**. El cliente la ve en el mapa del enlace privado de su pedido | Repartidores del restaurante o de la tienda |
+| Punto de entrega (opcional) | Ubicación del celular del cliente, **solo si toca «Usar mi ubicación»** al pedir a domicilio | Clientes que piden a domicilio |
 | Comprobantes de transferencia | Fotografías de comprobantes de pago por transferencia, que pueden contener nombre y cuenta de quien pagó | Clientes |
 | Datos técnicos | Dirección IP (solo para limitar intentos abusivos y proteger el servicio), fecha y hora de acceso | Todos los usuarios |
 
-**No recopilamos:** ubicación, contactos, micrófono ni cámara del dispositivo; datos de menores; datos sensibles (salud, religión, etc.); ni números de tarjetas de crédito o débito (doGui solo registra que un pago fue «con tarjeta», no procesa el cobro ni guarda los datos de la tarjeta).
+**No recopilamos:** ubicación en segundo plano ni fuera de una entrega, contactos, micrófono ni cámara del dispositivo; datos de menores; datos sensibles (salud, religión, etc.); ni números de tarjetas de crédito o débito (doGui solo registra que un pago fue «con tarjeta», no procesa el cobro ni guarda los datos de la tarjeta).
 
 ## 4. Para qué usamos los datos y con qué base legal
 
@@ -54,6 +57,10 @@ doGui guarda los datos en la base de datos del propio restaurante (en el equipo 
 | Tercero | Para qué | Qué datos ven | Dónde |
 |---|---|---|---|
 | **Cloudflare, Inc.** (solo si el restaurante activa el acceso por dominio propio) | Conectar de forma segura el sistema con internet (túnel) | El tráfico de la aplicación en tránsito, incluida la dirección IP de quien se conecta | Estados Unidos y otros países (transferencia internacional) |
+| **Meta Platforms (WhatsApp)** | Enviar o recibir mensajes del pedido cuando el restaurante o el cliente abren WhatsApp desde el sistema | Número de celular y el texto del mensaje que se envía | Estados Unidos y otros países |
+| **Google (Google Maps)** | Abrir la dirección de entrega en el mapa para el repartidor | La dirección o ubicación de entrega, al abrir el enlace | Estados Unidos y otros países |
+| **Repartidores del restaurante** | Entregar el pedido | Nombre, celular, dirección y punto de entrega del pedido asignado | Ecuador |
+| **OpenStreetMap Foundation** | Mostrar el mapa del seguimiento del pedido | La dirección IP del celular que abre el mapa y la zona del mapa que se ve (no el pedido ni los datos de la persona) | Reino Unido y otros países |
 | **Proveedor de facturación electrónica / SRI** `[nombre del proveedor, cuando se integre]` | Emitir comprobantes electrónicos autorizados | Datos del comprador y de la venta necesarios para el comprobante | Ecuador `[confirmar]` |
 
 También podemos comunicar datos a **autoridades** cuando una ley o una orden judicial lo exija.
@@ -61,11 +68,12 @@ Cada vez que se integre un servicio externo nuevo mediante API, actualizaremos e
 
 ## 7. Transferencias internacionales
 
-Cuando el restaurante usa el túnel de Cloudflare, el tráfico puede pasar por servidores fuera de Ecuador. Cloudflare aplica sus propias garantías contractuales de protección de datos. Si el restaurante no usa el túnel, el sistema funciona solo en su red local.
+Al abrir WhatsApp (Meta) o Google Maps, los datos indicados pasan a esas empresas, que los tratan bajo sus propias políticas. Cuando el restaurante usa el túnel de Cloudflare, el tráfico puede pasar por servidores fuera de Ecuador. Cloudflare aplica sus propias garantías contractuales de protección de datos. Si el restaurante no usa el túnel, el sistema funciona solo en su red local.
 
 ## 8. Cuánto tiempo conservamos los datos
 
 - **Cuenta y personal:** mientras el restaurante use el servicio. Un usuario eliminado se desactiva y se le borra el PIN; si nunca tuvo actividad, se borra por completo.
+- **Pedidos online:** nombre, celular, dirección y notas se conservan `[60]` días después de la entrega y luego se borran o anonimizan `[pendiente: limpieza automática]`; el titular puede pedir antes su eliminación y el restaurante la hace desde Administración → Clientes. Se conservan fechas, montos y productos (registro contable).
 - **Clientes:** mientras el restaurante lo necesite o hasta que el titular pida su eliminación.
 - **Comprobantes y registros tributarios:** durante el plazo que exige la normativa tributaria, `[plazo: confirmar con contador o abogado]`.
 - **Copias de seguridad:** 30 días por defecto (configurable por el restaurante); los datos borrados desaparecen de las copias cuando estas se renuevan.

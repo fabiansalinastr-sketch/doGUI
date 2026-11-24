@@ -49,6 +49,7 @@ describe('Delivery: zonas, repartidores y entregas (e2e)', () => {
       .post(`/api/tienda-publica/${slug}/pedidos`)
       .send({
         clientId: randomUUID(),
+        privacyAccepted: true,
         delivery: 'ENVIO',
         payment: 'AL_RECIBIR',
         customerName: 'Ana Ruiz',

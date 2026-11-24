@@ -33,6 +33,7 @@ import {
 import { type Dish, type Prisma, type Restaurant, type WebOrder } from '@prisma/client';
 import { groupsOf, priceOf, CartaService } from '../carta/carta.service';
 import { isUniqueViolation } from '../common/prisma-errors';
+import { destinationInput, destinationOf, liveLocationFor } from '../delivery/live-location';
 import { KdsService } from '../kds/kds.service';
 import { type CreateOrderDto } from '../orders/orders.dto';
 import { OrdersService, partClientId } from '../orders/orders.service';
@@ -233,6 +234,7 @@ export class WebOrdersService {
               phone,
               address: dto.delivery === 'ENVIO' ? dto.address!.trim() : null,
               reference: dto.delivery === 'ENVIO' ? dto.reference?.trim() || null : null,
+              ...destinationInput(dto.delivery, dto.lat, dto.lng),
               zoneName,
               notes: dto.notes?.trim() || null,
               items: items as unknown as Prisma.InputJsonValue,
@@ -290,6 +292,8 @@ export class WebOrdersService {
       cancelReason: o.cancelReason,
       zoneName: o.zoneName,
       driverName: o.driver ? firstName(o.driver.name) : null,
+      destination: destinationOf(o),
+      driverLocation: await liveLocationFor(this.tp.db, o.status, o.driverId),
       createdAt: o.createdAt.toISOString(),
       restaurant: {
         name: r.name,

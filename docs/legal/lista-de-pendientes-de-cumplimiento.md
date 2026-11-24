@@ -24,4 +24,7 @@ Nadie puede garantizar «cero multas». Esta lista reduce el riesgo; la última 
 
 ## Pendiente de desarrollo (recomendado)
 - [ ] Mostrar el aviso de privacidad y el aviso de «sin validez tributaria» en la pantalla de cobro.
+- [ ] Limpieza automática de nombre, celular y dirección de pedidos online antiguos (30–90 días tras la entrega).
+- [ ] Reducir lo que muestra la página pública de seguimiento (ocultar la dirección completa).
+- [ ] Llenar `PRIVACY_CONTACT_EMAIL` en `packages/shared/src/constants.ts` (aparece en /privacidad).
 - [ ] Política de retención automática de fotos de comprobantes de transferencia.

@@ -15,12 +15,24 @@ import {
   type DeliveryJobDto,
   type DeliveryZoneDto,
   type DriverDto,
+  type LocationAck,
   MAX_PRICE_CENTS,
   type StoreOrderDto,
   type WebOrderDto,
 } from '@dogui/shared';
+import { Throttle } from '@nestjs/throttler';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import { CurrentUser, Roles } from '../auth/decorators';
 import { trim } from '../common/dto';
 import { TiendaOnlineModule } from '../tienda-online/tienda-online.controller';
@@ -75,6 +87,39 @@ class ZonePatchDto {
   sortOrder?: number;
 }
 
+class LocationDto {
+  @IsNumber({}, { message: 'Ubicación no válida.' })
+  @Min(-90)
+  @Max(90)
+  lat: number;
+
+  @IsNumber({}, { message: 'Ubicación no válida.' })
+  @Min(-180)
+  @Max(180)
+  lng: number;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber()
+  @Min(0)
+  @Max(100_000)
+  accuracy?: number | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber()
+  @Min(0)
+  @Max(360)
+  heading?: number | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber()
+  @Min(0)
+  @Max(200)
+  speed?: number | null;
+}
+
 class DeliverDto {
   @IsOptional()
   @IsBoolean({ message: 'Indica si cobraste.' })
@@ -115,6 +160,14 @@ export class DeliveryController {
   @Get('delivery/drivers')
   drivers(): Promise<DriverDto[]> {
     return this.svc.drivers();
+  }
+
+  @Roles('REPARTIDOR')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post('delivery/location')
+  @HttpCode(200)
+  location(@CurrentUser() actor: AuthUser, @Body() dto: LocationDto): Promise<LocationAck> {
+    return this.svc.updateLocation(actor, dto);
   }
 
   @Roles('REPARTIDOR')

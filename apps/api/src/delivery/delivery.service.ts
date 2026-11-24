@@ -11,12 +11,15 @@ import {
   type DeliveryZoneDto,
   type DeliveryZoneInput,
   type DriverDto,
+  type DriverLocationInput,
+  type LocationAck,
   MAX_DELIVERY_ZONES,
   type StoreOrderDto,
   type WebOrderDto,
 } from '@dogui/shared';
 import { type DeliveryZone } from '@prisma/client';
 import { isUniqueViolation } from '../common/prisma-errors';
+import { destinationOf } from './live-location';
 import { requireRestaurantId } from '../tenancy/tenant-context';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
 import { TiendaOnlineService } from '../tienda-online/tienda-online.service';
@@ -123,6 +126,7 @@ export class DeliveryService {
       phone: o.phone,
       address: o.address ?? '',
       reference: o.reference,
+      destination: destinationOf(o),
       zoneName: o.zoneName,
       notes: o.notes,
       payment: o.payment as DeliveryJobDto['payment'],
@@ -151,7 +155,51 @@ export class DeliveryService {
     if (mustCollect && !collected) {
       throw new BadRequestException('Cobra el pedido antes de marcarlo entregado.');
     }
-    return this.web.advance(id, actor, { expect: 'ENTREGADO', collected: mustCollect });
+    const done = await this.web.advance(id, actor, { expect: 'ENTREGADO', collected: mustCollect });
+    await this.forgetIfIdle(actor);
+    return done;
+  }
+
+  // ─────────────────────────── Ubicación en vivo ───────────────────────────
+
+  /** Pedidos que el repartidor lleva ahora mismo (tienda y restaurante). */
+  private async onRoad(userId: string): Promise<number> {
+    const [s, w] = await Promise.all([
+      this.tp.db.storeOrder.count({ where: { driverId: userId, status: 'ENVIADO' } }),
+      this.tp.db.webOrder.count({ where: { driverId: userId, status: 'ENVIADO' } }),
+    ]);
+    return s + w;
+  }
+
+  /**
+   * El celular del repartidor envía dónde está. Solo se guarda (la última, sin historial) si
+   * lleva pedidos en camino; si no, se borra y se le dice que deje de enviar.
+   */
+  async updateLocation(actor: AuthUser, dto: DriverLocationInput): Promise<LocationAck> {
+    if ((await this.onRoad(actor.id)) === 0) {
+      await this.tp.db.driverLocation.deleteMany({ where: { userId: actor.id } });
+      return { sharing: false };
+    }
+    const data = {
+      lat: dto.lat,
+      lng: dto.lng,
+      accuracy: dto.accuracy ?? null,
+      heading: dto.heading ?? null,
+      speed: dto.speed ?? null,
+    };
+    await this.tp.db.driverLocation.upsert({
+      where: { userId: actor.id },
+      create: { restaurantId: requireRestaurantId(), userId: actor.id, ...data },
+      update: data,
+    });
+    return { sharing: true };
+  }
+
+  /** Sin más pedidos en camino, su ubicación se borra al instante. */
+  private async forgetIfIdle(actor: AuthUser): Promise<void> {
+    if ((await this.onRoad(actor.id)) === 0) {
+      await this.tp.db.driverLocation.deleteMany({ where: { userId: actor.id } });
+    }
   }
 
   private async storeJobs(actor: AuthUser): Promise<DeliveryJobDto[]> {
@@ -175,6 +223,7 @@ export class DeliveryService {
       phone: o.phone,
       address: o.address ?? '',
       reference: o.reference,
+      destination: destinationOf(o),
       zoneName: o.zoneName,
       notes: o.notes,
       payment: o.payment as DeliveryJobDto['payment'],
@@ -202,10 +251,12 @@ export class DeliveryService {
     if (o.payment === 'AL_RECIBIR' && !o.paidAt && !collected) {
       throw new BadRequestException('Cobra el pedido antes de marcarlo entregado.');
     }
-    return this.store.advance(id, actor, {
+    const done = await this.store.advance(id, actor, {
       expect: 'ENTREGADO',
       paidOnDelivery: o.payment === 'AL_RECIBIR' && collected,
     });
+    await this.forgetIfIdle(actor);
+    return done;
   }
 
   private async ownJob(id: string, actor: AuthUser, status: string) {

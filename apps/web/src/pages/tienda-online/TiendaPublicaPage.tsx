@@ -22,9 +22,11 @@ import {
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { errorMessage } from '@/hooks/useApi';
+import { PrivacyConsent } from '@/components/PrivacyConsent';
 import { apiFetch } from '@/lib/api';
 import { normalize } from '@/lib/text';
 import { uuid } from '@/lib/uuid';
+import { ShareLocationButton } from '@/components/ShareLocationButton';
 
 interface CartLine {
   variantId: string;
@@ -578,9 +580,11 @@ function CheckoutView({
   const [delivery, setDelivery] = useState<'RETIRO' | 'ENVIO'>(store.retiro ? 'RETIRO' : 'ENVIO');
   const [address, setAddress] = useState('');
   const [reference, setReference] = useState('');
+  const [spot, setSpot] = useState<{ lat: number; lng: number; accuracy?: number } | null>(null);
   const [zoneId, setZoneId] = useState('');
   const [payment, setPayment] = useState<'TRANSFERENCIA' | 'AL_RECIBIR'>('TRANSFERENCIA');
   const [notes, setNotes] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hasZones = store.zones.length > 0;
@@ -612,6 +616,7 @@ function CheckoutView({
           auth: false,
           body: {
             clientId,
+            privacyAccepted: accepted,
             items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
             delivery,
             payment,
@@ -620,6 +625,8 @@ function CheckoutView({
             email: email.trim() || null,
             address: delivery === 'ENVIO' ? address : null,
             reference: delivery === 'ENVIO' ? reference.trim() || null : null,
+            lat: delivery === 'ENVIO' ? (spot?.lat ?? null) : null,
+            lng: delivery === 'ENVIO' ? (spot?.lng ?? null) : null,
             zoneId: delivery === 'ENVIO' && hasZones ? zoneId || null : null,
             notes: notes.trim() || null,
           },
@@ -762,6 +769,7 @@ function CheckoutView({
               maxLength={200}
               className={input}
             />
+            <ShareLocationButton value={spot} onChange={setSpot} tone="claro" />
           </div>
         )}
       </fieldset>
@@ -824,6 +832,7 @@ function CheckoutView({
           <span>{formatCents(subtotal + shipping)}</span>
         </div>
       </div>
+      <PrivacyConsent checked={accepted} onChange={setAccepted} className="text-slate-600" />
       {error && (
         <p className="font-semibold text-red-600" role="alert">
           {error}

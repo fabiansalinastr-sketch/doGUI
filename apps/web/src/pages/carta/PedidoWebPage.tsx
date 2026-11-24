@@ -5,8 +5,11 @@ import {
   WEB_ORDER_STAGE_LABELS,
   type WebOrderStage,
 } from '@dogui/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+
+// El mapa (y su librería) se descarga solo cuando el pedido va en camino.
+const LiveMap = lazy(() => import('@/components/LiveMap'));
 
 /** Seguimiento de un pedido a domicilio o para retirar (enlace privado, sin cuenta). */
 export function PedidoWebPage() {
@@ -26,13 +29,14 @@ export function PedidoWebPage() {
   }, [token]);
 
   const done = o?.stage === 'ENTREGADO' || o?.stage === 'CANCELADO';
+  const onRoad = o?.stage === 'EN_CAMINO';
   useEffect(() => {
     load();
     if (done) return;
-    // Más seguido mientras se prepara o va en camino.
-    const t = window.setInterval(load, 15_000);
+    // Más seguido mientras se prepara, y cada 10 s en camino para mover el mapa.
+    const t = window.setInterval(load, onRoad ? 10_000 : 15_000);
     return () => window.clearInterval(t);
-  }, [load, done]);
+  }, [load, done, onRoad]);
 
   if (error && !o) return <p className="p-8 text-center text-slate-600">{error}</p>;
   if (!o) return <p className="p-8 text-center text-slate-500">Cargando tu pedido…</p>;
@@ -99,6 +103,13 @@ export function PedidoWebPage() {
           <p className="rounded-2xl bg-white p-4 font-semibold ring-1 ring-black/5">
             🛵 {o.driverName} va en camino con tu pedido.
           </p>
+        )}
+        {o.stage === 'EN_CAMINO' && (o.driverLocation || o.destination) && (
+          <Suspense
+            fallback={<div className="h-72 animate-pulse rounded-2xl bg-slate-200" aria-hidden />}
+          >
+            <LiveMap driver={o.driverLocation} destination={o.destination} />
+          </Suspense>
         )}
 
         {o.payment === 'TRANSFERENCIA' &&

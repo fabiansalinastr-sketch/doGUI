@@ -21,7 +21,10 @@ import {
   PayMethod,
   type CustomerDto,
   type CustomerExportDto,
+  type AnonymizeOnlineResult,
   type CustomerPrivacyItemDto,
+  type OnlineOrderExportDto,
+  type OnlineOrderPersonDto,
   type InvoiceDto,
   type PayBillResponse,
 } from '@dogui/shared';
@@ -54,6 +57,13 @@ import { FacturacionService, FacturacionSimuladaService } from './facturacion.se
 const MAX_CENTS = 100_000_00;
 
 // ─────────────────────────── DTOs ───────────────────────────
+
+class PhoneBodyDto {
+  @Transform(trim)
+  @IsString({ message: 'Escribe el celular.' })
+  @MaxLength(20)
+  phone: string;
+}
 
 class OpenCashDto {
   @IsInt({ message: 'El monto inicial debe estar en centavos (número entero).' })
@@ -317,6 +327,26 @@ export class CashController {
   @Get('customers/:id/export')
   exportCustomer(@Param('id', UUID) id: string): Promise<CustomerExportDto> {
     return this.privacy.export(id);
+  }
+
+  /** Personas con pedidos online (agrupadas por celular). Solo el dueño. */
+  @Roles('DUENO')
+  @Get('privacy/online-orders')
+  onlinePeople(@Query('q') q?: string): Promise<OnlineOrderPersonDto[]> {
+    return this.privacy.searchOnline(typeof q === 'string' ? q.slice(0, 60) : undefined);
+  }
+
+  @Roles('DUENO')
+  @Get('privacy/online-orders/export')
+  exportOnline(@Query('phone') phone?: string): Promise<OnlineOrderExportDto> {
+    return this.privacy.exportOnline(typeof phone === 'string' ? phone.slice(0, 20) : '');
+  }
+
+  @Roles('DUENO')
+  @Post('privacy/online-orders/anonymize')
+  @HttpCode(200)
+  anonymizeOnline(@Body() dto: PhoneBodyDto): Promise<AnonymizeOnlineResult> {
+    return this.privacy.anonymizeOnline(dto.phone);
   }
 
   /** Borra los datos personales de un cliente (derecho de supresión). Solo el dueño. */

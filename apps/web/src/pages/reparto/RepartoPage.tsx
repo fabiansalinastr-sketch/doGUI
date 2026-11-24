@@ -1,8 +1,8 @@
-import { Bike, MapPin, MessageCircle, Navigation, Phone } from 'lucide-react';
+import { Bike, LocateFixed, MapPin, MessageCircle, Navigation, Phone } from 'lucide-react';
 import {
   type DeliveryJobDto,
   formatCents,
-  mapsUrl,
+  directionsUrl,
   SocketEvents,
   whatsappNumber,
 } from '@dogui/shared';
@@ -13,6 +13,7 @@ import { useAction, useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { apiFetch } from '@/lib/api';
 import { ic } from '@/lib/icon';
+import { type ShareState, useShareLocation } from './useShareLocation';
 
 const LIVE = [
   SocketEvents.STORE_ORDERS_CHANGED,
@@ -42,12 +43,14 @@ export function RepartoPage() {
 
   const jobs = list.data ?? [];
   const onRoad = jobs.filter((j) => j.status === 'ENVIADO');
+  const sharing = useShareLocation(onRoad.length > 0);
   const waiting = jobs.filter((j) => j.status !== 'ENVIADO');
 
   return (
     <AppShell title="Mis entregas">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-5">
         <ErrorText>{action.error ?? list.error}</ErrorText>
+        {onRoad.length > 0 && <SharingBanner state={sharing} />}
         {list.data && jobs.length === 0 && (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-slate-900 p-8 text-center">
             <Bike className="h-12 w-12 text-slate-500" aria-hidden />
@@ -118,7 +121,7 @@ function JobCard({ job: j, busy, onMain }: { job: DeliveryJobDto; busy: boolean;
 
       <div className="grid grid-cols-3 gap-2">
         <a
-          href={mapsUrl(j.address)}
+          href={directionsUrl(j.destination, j.address)}
           target="_blank"
           rel="noreferrer"
           className="btn-secondary flex-col gap-1 py-2 text-sm"
@@ -222,5 +225,36 @@ function DeliverModal({
         </button>
       </div>
     </Modal>
+  );
+}
+
+/** Aviso de que el cliente ve su ubicación (solo con pedidos en camino) y si algo falla. */
+function SharingBanner({ state }: { state: ShareState }) {
+  if (state.kind === 'error') {
+    return (
+      <p role="alert" className="rounded-2xl bg-red-950/60 p-4 text-red-200 ring-1 ring-red-800">
+        <strong className="block">Tu cliente no puede ver dónde vas.</strong>
+        {state.message}
+      </p>
+    );
+  }
+  return (
+    <p className="flex items-start gap-3 rounded-2xl bg-emerald-950/50 p-4 text-emerald-100 ring-1 ring-emerald-800">
+      <LocateFixed className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+      <span>
+        <strong className="block">
+          {state.kind === 'compartiendo'
+            ? 'Tu cliente ve en el mapa dónde vas'
+            : 'Buscando tu ubicación…'}
+        </strong>
+        Solo mientras llevas pedidos en camino; se borra al entregar. Deja esta pantalla abierta (la
+        app mantiene el celular encendido).
+        {state.kind === 'compartiendo' && state.accuracy !== null && state.accuracy > 100 && (
+          <span className="block text-amber-200">
+            Señal de GPS débil (±{state.accuracy} m): sal a un lugar abierto.
+          </span>
+        )}
+      </span>
+    </p>
   );
 }

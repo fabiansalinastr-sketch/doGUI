@@ -29,6 +29,7 @@ import {
 } from '@dogui/shared';
 import { type Prisma, type Restaurant } from '@prisma/client';
 import { isUniqueViolation } from '../common/prisma-errors';
+import { destinationInput, destinationOf, liveLocationFor } from '../delivery/live-location';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { moveStock } from '../sales/sales.service';
@@ -230,6 +231,7 @@ export class TiendaOnlineService {
               email: dto.email?.trim().toLowerCase() || null,
               address: dto.delivery === 'ENVIO' ? dto.address!.trim() : null,
               reference: dto.delivery === 'ENVIO' ? dto.reference?.trim() || null : null,
+              ...destinationInput(dto.delivery, dto.lat, dto.lng),
               zoneName,
               notes: dto.notes?.trim() || null,
               subtotalCents: subtotal,
@@ -302,6 +304,8 @@ export class TiendaOnlineService {
       cancelReason: o.cancelReason,
       zoneName: o.zoneName,
       driverName: o.driver ? firstName(o.driver.name) : null,
+      destination: destinationOf(o),
+      driverLocation: await liveLocationFor(this.tp.db, o.status, o.driverId),
       createdAt: o.createdAt.toISOString(),
       store: {
         name: r.name,

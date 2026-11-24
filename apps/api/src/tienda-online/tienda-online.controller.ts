@@ -28,10 +28,12 @@ import {
   IsBoolean,
   IsEmail,
   IsIn,
+  IsNumber,
   IsInt,
   IsOptional,
   IsString,
   IsUUID,
+  Equals,
   Length,
   Matches,
   Max,
@@ -73,6 +75,10 @@ class CreateOrderDto {
   @IsIn(['TRANSFERENCIA', 'AL_RECIBIR'], { message: 'Elige cómo vas a pagar.' })
   payment: 'TRANSFERENCIA' | 'AL_RECIBIR';
 
+  /** Aceptación del aviso de privacidad (obligatoria para hacer el pedido). */
+  @Equals(true, { message: 'Debes aceptar el aviso de privacidad para hacer el pedido.' })
+  privacyAccepted: boolean;
+
   @Transform(trim)
   @IsString({ message: 'Escribe tu nombre.' })
   @Length(2, 80, { message: 'Escribe tu nombre (entre 2 y 80 caracteres).' })
@@ -107,6 +113,20 @@ class CreateOrderDto {
   @ValidateIf((_, v) => v !== null)
   @IsUUID('4', { message: 'La zona no es válida.' })
   zoneId?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber({}, { message: 'La ubicación no es válida.' })
+  @Min(-90)
+  @Max(90)
+  lat?: number | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber({}, { message: 'La ubicación no es válida.' })
+  @Min(-180)
+  @Max(180)
+  lng?: number | null;
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null)

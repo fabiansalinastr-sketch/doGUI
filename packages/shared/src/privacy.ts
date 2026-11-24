@@ -37,3 +37,38 @@ export interface CustomerExportDto {
     transfers: { payerName: string | null; amountCents: number; hasProofPhoto: boolean }[];
   }[];
 }
+
+/** Persona que hizo pedidos online (se agrupa por celular). */
+export interface OnlineOrderPersonDto {
+  phone: string;
+  name: string;
+  ordersCount: number;
+  /** Pedidos aún sin entregar ni cancelar: no se pueden borrar todavía. */
+  openCount: number;
+}
+
+export interface OnlineOrderExportDto {
+  exportedAt: string;
+  phone: string;
+  orders: {
+    kind: 'RESTAURANTE' | 'TIENDA';
+    number: number;
+    createdAt: string;
+    status: string;
+    delivery: string;
+    payment: string;
+    customerName: string;
+    email: string | null;
+    address: string | null;
+    reference: string | null;
+    zoneName: string | null;
+    notes: string | null;
+    totalCents: number;
+  }[];
+}
+
+export interface AnonymizeOnlineResult {
+  webOrders: number;
+  storeOrders: number;
+  customers: number;
+}
