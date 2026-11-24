@@ -10,7 +10,10 @@ import {
   type DeliveryJobDto,
   type DeliveryZoneDto,
   type DeliveryZoneInput,
+  type DeliveryOverviewDto,
   type DriverDto,
+  localClock,
+  LOCATION_STALE_MS,
   type DriverLocationInput,
   type LocationAck,
   MAX_DELIVERY_ZONES,
@@ -99,6 +102,98 @@ export class DeliveryService {
   }
 
   // ─────────────────────────── Repartidores ───────────────────────────
+
+  /**
+   * Cómo va el reparto ahora (tienda y restaurante): pedidos por asignar y en camino, entregas
+   * de hoy, efectivo que tienen los repartidores y quién comparte su ubicación.
+   */
+  async overview(): Promise<DeliveryOverviewDto> {
+    const r = await this.tp.db.restaurant.findFirstOrThrow();
+    const now = new Date();
+    const { minute } = localClock(now, r.timezone);
+    const today = new Date(now.getTime() - minute * 60_000 - now.getSeconds() * 1000);
+    const [drivers, store, web, locations] = await Promise.all([
+      this.drivers(),
+      this.tp.db.storeOrder.findMany({
+        where: {
+          delivery: 'ENVIO',
+          OR: [
+            { status: { in: ['NUEVO', 'CONFIRMADO', 'LISTO', 'ENVIADO'] } },
+            { deliveredAt: { gte: today } },
+            { collectedAt: { not: null }, paidAt: null, status: { not: 'CANCELADO' } },
+          ],
+        },
+        select: {
+          status: true,
+          driverId: true,
+          deliveredAt: true,
+          collectedAt: true,
+          paidAt: true,
+          totalCents: true,
+        },
+      }),
+      this.tp.db.webOrder.findMany({
+        where: {
+          delivery: 'ENVIO',
+          OR: [
+            { status: { in: ['NUEVO', 'ACEPTADO', 'ENVIADO'] } },
+            { deliveredAt: { gte: today } },
+            { collectedAt: { not: null }, order: { status: { not: 'CERRADO' } } },
+          ],
+        },
+        select: {
+          status: true,
+          driverId: true,
+          deliveredAt: true,
+          collectedAt: true,
+          totalCents: true,
+          order: { select: { status: true } },
+        },
+      }),
+      this.tp.db.driverLocation.findMany({ select: { userId: true, updatedAt: true } }),
+    ]);
+    // Una sola forma para los dos tipos de pedido.
+    const all = [
+      ...store.map((o) => ({
+        waiting: o.status === 'CONFIRMADO' || o.status === 'LISTO',
+        toConfirm: o.status === 'NUEVO',
+        onRoad: o.status === 'ENVIADO',
+        driverId: o.driverId,
+        deliveredToday: !!o.deliveredAt && o.deliveredAt >= today,
+        pendingCash: o.collectedAt && !o.paidAt && o.status !== 'CANCELADO' ? o.totalCents : 0,
+      })),
+      ...web.map((o) => ({
+        waiting: o.status === 'ACEPTADO',
+        toConfirm: o.status === 'NUEVO',
+        onRoad: o.status === 'ENVIADO',
+        driverId: o.driverId,
+        deliveredToday: !!o.deliveredAt && o.deliveredAt >= today,
+        pendingCash: o.collectedAt && o.order?.status !== 'CERRADO' ? o.totalCents : 0,
+      })),
+    ];
+    const loc = new Map(locations.map((l) => [l.userId, l.updatedAt]));
+    return {
+      unassigned: all.filter((o) => o.waiting && !o.driverId).length,
+      toConfirm: all.filter((o) => o.toConfirm).length,
+      onRoad: all.filter((o) => o.onRoad).length,
+      deliveredToday: all.filter((o) => o.deliveredToday).length,
+      pendingCashCents: all.reduce((s, o) => s + o.pendingCash, 0),
+      drivers: drivers.map((d) => {
+        const mine = all.filter((o) => o.driverId === d.id);
+        const at = loc.get(d.id);
+        const age = at ? Math.round((now.getTime() - at.getTime()) / 1000) : null;
+        return {
+          id: d.id,
+          name: d.name,
+          waiting: mine.filter((o) => o.waiting).length,
+          onRoad: mine.filter((o) => o.onRoad).length,
+          deliveredToday: mine.filter((o) => o.deliveredToday).length,
+          pendingCashCents: mine.reduce((s, o) => s + o.pendingCash, 0),
+          locationAgeSec: age !== null && age * 1000 <= LOCATION_STALE_MS ? age : null,
+        };
+      }),
+    };
+  }
 
   async drivers(): Promise<DriverDto[]> {
     return this.tp.db.user.findMany({

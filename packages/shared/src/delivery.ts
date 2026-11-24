@@ -144,3 +144,26 @@ export interface DeliveryJobDto {
   createdAt: string;
   departedAt: string | null;
 }
+
+/** Resumen para la pestaña Delivery: cómo va el reparto ahora. */
+export interface DeliveryOverviewDto {
+  /** Pedidos con envío confirmados sin repartidor asignado. */
+  unassigned: number;
+  /** Pedidos con envío esperando que la tienda o el restaurante los confirme/acepte. */
+  toConfirm: number;
+  onRoad: number;
+  deliveredToday: number;
+  /** Cobrado por los repartidores y aún no registrado en caja. */
+  pendingCashCents: number;
+  drivers: {
+    id: string;
+    name: string;
+    /** Asignados, todavía en el local. */
+    waiting: number;
+    onRoad: number;
+    deliveredToday: number;
+    pendingCashCents: number;
+    /** Hace cuántos segundos envió su ubicación (null = no la está compartiendo). */
+    locationAgeSec: number | null;
+  }[];
+}

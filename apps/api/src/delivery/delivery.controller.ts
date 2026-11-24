@@ -14,6 +14,7 @@ import {
   type AuthUser,
   type DeliveryJobDto,
   type DeliveryZoneDto,
+  type DeliveryOverviewDto,
   type DriverDto,
   type LocationAck,
   MAX_PRICE_CENTS,
@@ -154,6 +155,12 @@ export class DeliveryController {
   @HttpCode(204)
   removeZone(@Param('id', UUID) id: string): Promise<void> {
     return this.svc.removeZone(id);
+  }
+
+  @Roles('CAJERO', 'MESERO')
+  @Get('delivery/overview')
+  overview(): Promise<DeliveryOverviewDto> {
+    return this.svc.overview();
   }
 
   @Roles('CAJERO', 'MESERO')

@@ -1,4 +1,5 @@
 import {
+  Bike,
   Boxes,
   ChevronRight,
   Globe,
@@ -27,6 +28,7 @@ const TABS = [
   { to: '/tienda/vender', label: 'Vender', Icon: ShoppingCart },
   { to: '/tienda/ventas', label: 'Ventas', Icon: ReceiptText },
   { to: '/tienda/pedidos', label: 'Pedidos web', Icon: Globe },
+  { to: '/tienda/delivery', label: 'Delivery', Icon: Bike },
   { to: '/tienda/online', label: 'Tienda online', Icon: QrCode, ownerOnly: true },
   { to: '/tienda/productos', label: 'Productos', Icon: Boxes, ownerOnly: true },
   { to: '/tienda/entrada', label: 'Entrada de mercadería', Icon: PackagePlus, ownerOnly: true },

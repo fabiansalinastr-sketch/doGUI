@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
 import {
   type CashSessionDto,
+  type DeliveryOverviewDto,
   type ProductDto,
   type PublicStoreOrderDto,
   type SaleDto,
@@ -150,6 +151,28 @@ describe('Tienda: cobrar en caja los pedidos online y limpieza a los 60 días (e
     expect((await current()).driversPending).toEqual([
       { driverName: 'Rosa Mite', orders: 1, totalCents: 2200 },
     ]);
+
+    // Pestaña Delivery: el resumen del reparto.
+    const ov = (await http().get('/api/delivery/overview').set(bearer(sa.cashier)).expect(200))
+      .body as DeliveryOverviewDto;
+    expect(ov).toMatchObject({
+      unassigned: 0,
+      onRoad: 0,
+      deliveredToday: 1,
+      pendingCashCents: 2200,
+    });
+    expect(ov.drivers).toEqual([
+      {
+        id: driver.id,
+        name: 'Rosa Mite',
+        waiting: 0,
+        onRoad: 0,
+        deliveredToday: 1,
+        pendingCashCents: 2200,
+        locationAgeSec: null,
+      },
+    ]);
+    await http().get('/api/delivery/overview').set(bearer(sa.cook)).expect(403);
   });
 
   it('cobrar en caja crea la venta con el envío, sin volver a descontar el stock', async () => {

@@ -54,7 +54,7 @@ export function DeliveryZonesEditor({ className = '' }: { className?: string }) 
         <h3 className="text-xl font-bold">Zonas de reparto</h3>
         <p className="text-slate-400">
           Cada zona con su costo de envío. Si creas zonas, el cliente elige la suya al pedir; sin
-          zonas se cobra el envío fijo de arriba.
+          zonas se cobra el envío fijo configurado.
         </p>
       </div>
       {list.length > 0 && (

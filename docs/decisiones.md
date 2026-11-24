@@ -765,3 +765,12 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   pedidos online (restaurante y tienda) sin cambios hace más de 60 días: nombre, celular,
   correo, dirección, punto de entrega y notas. Se conservan número, fechas, productos y montos.
   Sin dependencias nuevas (temporizador simple; no corre en las pruebas).
+
+## Tienda: pestaña «Delivery»
+
+- **2026-11-24** · Todo el reparto en un lugar (`/tienda/delivery`, caja y dueño): tarjetas de
+  por asignar, en camino, entregados hoy y efectivo por rendir; cada repartidor con su estado
+  (libre, por salir, en camino), entregas de hoy, efectivo que tiene y si comparte su ubicación;
+  los envíos confirmados sin repartidor para asignarlos ahí mismo; y (dueño) las zonas.
+  `GET /delivery/overview` cuenta pedidos de tienda y de restaurante, así sirve también para una
+  futura pestaña en restaurantes. «Hoy» es el día en la zona horaria del negocio.
