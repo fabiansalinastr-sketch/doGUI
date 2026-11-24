@@ -147,6 +147,9 @@ export interface DeliveryJobDto {
 
 /** Resumen para la pestaña Delivery: cómo va el reparto ahora. */
 export interface DeliveryOverviewDto {
+  /** Pedidos online abiertos y con «Envío a domicilio» activado (si no, no hay a quién repartir). */
+  onlineEnabled: boolean;
+  envioEnabled: boolean;
   /** Pedidos con envío confirmados sin repartidor asignado. */
   unassigned: number;
   /** Pedidos con envío esperando que la tienda o el restaurante los confirme/acepte. */

@@ -149,6 +149,24 @@ export function DeliveryPage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTAURAN
           ))}
         </div>
       )}
+      {d && (!d.onlineEnabled || !d.envioEnabled) && (
+        <p className="rounded-xl bg-amber-950/50 px-4 py-3 text-amber-100 ring-1 ring-amber-700">
+          <strong className="block">
+            {!d.onlineEnabled
+              ? 'Los pedidos online están cerrados.'
+              : 'El envío a domicilio está apagado: tus clientes solo pueden retirar en el local.'}
+          </strong>
+          Los repartidores solo reciben pedidos a domicilio.{' '}
+          {owner ? (
+            <Link to={k.settingsLink} className="font-semibold underline">
+              Actívalo en {k.settingsLabel}
+            </Link>
+          ) : (
+            'Pídele al dueño que lo active.'
+          )}
+          .
+        </p>
+      )}
       {d && d.toConfirm > 0 && (
         <p className="rounded-xl bg-sky-950/50 px-4 py-3 text-sky-100 ring-1 ring-sky-800">
           {d.toConfirm} pedido{d.toConfirm === 1 ? '' : 's'} con envío esperando confirmación en{' '}

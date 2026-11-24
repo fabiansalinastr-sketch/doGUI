@@ -156,6 +156,8 @@ describe('Tienda: cobrar en caja los pedidos online y limpieza a los 60 días (e
     const ov = (await http().get('/api/delivery/overview').set(bearer(sa.cashier)).expect(200))
       .body as DeliveryOverviewDto;
     expect(ov).toMatchObject({
+      onlineEnabled: true,
+      envioEnabled: true,
       unassigned: 0,
       onRoad: 0,
       deliveredToday: 1,

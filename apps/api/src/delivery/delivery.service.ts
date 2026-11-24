@@ -173,6 +173,8 @@ export class DeliveryService {
     ];
     const loc = new Map(locations.map((l) => [l.userId, l.updatedAt]));
     return {
+      onlineEnabled: r.tiendaOnline,
+      envioEnabled: r.tiendaEnvio,
       unassigned: all.filter((o) => o.waiting && !o.driverId).length,
       toConfirm: all.filter((o) => o.toConfirm).length,
       onRoad: all.filter((o) => o.onRoad).length,
