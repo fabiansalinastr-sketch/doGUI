@@ -93,6 +93,21 @@ class CreateSaleDto {
   payments: PaymentDto[];
 }
 
+class ChargeStoreOrderDto {
+  @IsUUID('4', { message: 'Falta el identificador del cobro.' })
+  clientId: string;
+
+  @ValidateNested()
+  @Type(() => CustomerDtoIn)
+  customer: CustomerDtoIn;
+
+  @IsArray()
+  @ArrayMaxSize(10, { message: 'Hasta 10 pagos por venta.' })
+  @ValidateNested({ each: true })
+  @Type(() => PaymentDto)
+  payments: PaymentDto[];
+}
+
 class VoidSaleDto {
   @Transform(trim)
   @IsString({ message: 'Escribe el motivo de la anulación.' })
@@ -118,6 +133,22 @@ export class SalesController {
     @CurrentUser() actor: AuthUser,
   ): Promise<{ sale: SaleDto; changeCents: number }> {
     return this.sales.create(dto as CreateSaleRequest, actor);
+  }
+
+  /** Cobrar en caja un pedido de la tienda online (venta con comprobante). */
+  @Roles('CAJERO')
+  @Post('store-orders/:id/charge')
+  @HttpCode(200)
+  charge(
+    @Param('id', UUID) id: string,
+    @Body() dto: ChargeStoreOrderDto,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<{ sale: SaleDto; changeCents: number }> {
+    return this.sales.chargeStoreOrder(
+      id,
+      dto as Pick<CreateSaleRequest, 'clientId' | 'customer' | 'payments'>,
+      actor,
+    );
   }
 
   @Roles('CAJERO')

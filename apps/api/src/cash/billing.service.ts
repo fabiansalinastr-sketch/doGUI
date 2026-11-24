@@ -12,6 +12,7 @@ import {
   type BillTotals,
   BillingError,
   calculateBill,
+  effectiveServiceRateBp,
   combinedStatus,
   CONSUMIDOR_FINAL_ID,
   type CreateBillsRequest,
@@ -60,12 +61,14 @@ type BillWith = Prisma.BillGetPayload<{ include: typeof BILL_INCLUDE }>;
 
 const MAX_PARTS = 20;
 
-function settingsOf(r: Restaurant): BillSettings {
+/** Configuración para cobrar un pedido (para llevar puede ir sin servicio). */
+function settingsOf(r: Restaurant, takeaway: boolean): BillSettings {
+  const serviceRateBp = effectiveServiceRateBp(r, takeaway);
   return {
     ivaRateBp: r.ivaRateBp,
     pricesIncludeIva: r.pricesIncludeIva,
-    serviceEnabled: r.serviceEnabled,
-    serviceRateBp: r.serviceRateBp,
+    serviceEnabled: serviceRateBp > 0,
+    serviceRateBp,
   };
 }
 
@@ -152,7 +155,8 @@ export class BillingService {
       guestName: order.guestName,
       waiterName: order.waiter.name,
       items: all.map((i) => ({ ...i, notDelivered: i.status !== 'ENTREGADO' })),
-      totals: calculateBill(order.items, settingsOf(r)),
+      totals: calculateBill(order.items, settingsOf(r, order.table.kind === 'LLEVAR')),
+      serviceRateBp: settingsOf(r, order.table.kind === 'LLEVAR').serviceRateBp,
       bills: order.bills.map((b) => this.toBillDto(b, all)),
       consumidorFinalLimitCents: r.consumidorFinalLimitCents,
     };
@@ -171,6 +175,7 @@ export class BillingService {
       include: {
         items: { where: { status: { not: 'CANCELADO' }, parentItemId: null } },
         bills: true,
+        table: { select: { kind: true } },
       },
     });
     if (!order) throw new NotFoundException('No se encontró el pedido.');
@@ -184,11 +189,11 @@ export class BillingService {
       throw new ConflictException('El pedido no tiene platos para cobrar.');
 
     const r = await this.restaurant();
-    const settings = settingsOf(r);
+    const settings = settingsOf(r, order.table.kind === 'LLEVAR');
     const snapshot = {
       ivaRateBp: r.ivaRateBp,
       pricesIncludeIva: r.pricesIncludeIva,
-      serviceRateBp: r.serviceEnabled ? r.serviceRateBp : 0,
+      serviceRateBp: settings.serviceRateBp,
     };
 
     // Partes a crear: totales + ítems de cada una.

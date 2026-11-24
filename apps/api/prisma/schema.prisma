@@ -113,6 +113,8 @@ model Restaurant {
   pricesIncludeIva    Boolean @default(true)
   serviceEnabled      Boolean @default(true)
   serviceRateBp       Int     @default(1000)
+  /// Cobrar el servicio también en pedidos para llevar y a domicilio (mesas «Para llevar»).
+  serviceOnTakeaway   Boolean @default(true)
   kitchenAlertMinutes Int     @default(15)
   /// Dispositivos compartidos: vuelven a la pantalla de PIN tras estos minutos sin uso (0 = nunca).
   autoLockMinutes     Int     @default(10)
@@ -929,7 +931,11 @@ model Sale {
   voidCashSessionId String?    @db.Uuid
   refundMethod      PayMethod?
 
+  /// Venta que cobra un pedido de la tienda online (el stock ya se descontó al confirmarlo).
+  storeOrderId String? @unique @db.Uuid
+
   restaurant      Restaurant    @relation(fields: [restaurantId], references: [id])
+  storeOrder      StoreOrder?   @relation(fields: [storeOrderId], references: [id])
   cashSession     CashSession   @relation("SaleSession", fields: [cashSessionId], references: [id])
   voidCashSession CashSession?  @relation("SaleVoidSession", fields: [voidCashSessionId], references: [id])
   customer        Customer?     @relation(fields: [customerId], references: [id])
@@ -945,10 +951,11 @@ model Sale {
 }
 
 model SaleItem {
-  id             String @id @default(uuid()) @db.Uuid
-  restaurantId   String @db.Uuid
-  saleId         String @db.Uuid
-  variantId      String @db.Uuid
+  id             String  @id @default(uuid()) @db.Uuid
+  restaurantId   String  @db.Uuid
+  saleId         String  @db.Uuid
+  /// null = línea sin prenda (el envío de un pedido online).
+  variantId      String? @db.Uuid
   /// Copias al momento de vender (el producto puede cambiar después).
   productName    String
   variantLabel   String
@@ -959,9 +966,9 @@ model SaleItem {
   /// Costo promedio al vender (para la ganancia).
   unitCostCents  Int
 
-  restaurant Restaurant     @relation(fields: [restaurantId], references: [id])
-  sale       Sale           @relation(fields: [saleId], references: [id])
-  variant    ProductVariant @relation(fields: [variantId], references: [id])
+  restaurant Restaurant      @relation(fields: [restaurantId], references: [id])
+  sale       Sale            @relation(fields: [saleId], references: [id])
+  variant    ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
 
   @@index([saleId])
   @@map("sale_items")
@@ -1019,8 +1026,10 @@ model StoreOrder {
   subtotalCents Int
   shippingCents Int       @default(0)
   totalCents    Int
-  /// La tienda marcó el pedido como pagado.
+  /// Pagado: se cobró en caja (venta con comprobante) o la tienda lo marcó.
   paidAt        DateTime? @db.Timestamptz(3)
+  /// El repartidor cobró al entregar: falta registrarlo en caja.
+  collectedAt   DateTime? @db.Timestamptz(3)
   cancelReason  String?
   /// El stock se descontó al confirmar (para devolverlo si se cancela).
   stockTaken    Boolean   @default(false)
@@ -1041,6 +1050,7 @@ model StoreOrder {
   restaurant Restaurant       @relation(fields: [restaurantId], references: [id])
   handledBy  User?            @relation("StoreOrderHandledBy", fields: [handledById], references: [id])
   driver     User?            @relation("StoreOrderDriver", fields: [driverId], references: [id], onDelete: Restrict)
+  sale       Sale?
   items      StoreOrderItem[]
 
   @@unique([restaurantId, clientId])

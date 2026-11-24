@@ -74,6 +74,8 @@ export interface RestaurantSettingsDto {
   ivaRateBp: number;
   pricesIncludeIva: boolean;
   serviceEnabled: boolean;
+  /** Cobrar el servicio también en pedidos para llevar y a domicilio. */
+  serviceOnTakeaway: boolean;
   serviceRateBp: number;
   kitchenAlertMinutes: number;
   autoLockMinutes: number;

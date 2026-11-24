@@ -32,6 +32,7 @@ interface Form {
   iva: string;
   pricesIncludeIva: boolean;
   serviceEnabled: boolean;
+  serviceOnTakeaway: boolean;
   service: string;
   kitchenAlertMinutes: string;
   autoLockMinutes: string;
@@ -56,6 +57,7 @@ const toForm = (s: RestaurantSettingsDto): Form => ({
   iva: bpToPercent(s.ivaRateBp),
   pricesIncludeIva: s.pricesIncludeIva,
   serviceEnabled: s.serviceEnabled,
+  serviceOnTakeaway: s.serviceOnTakeaway,
   service: bpToPercent(s.serviceRateBp),
   kitchenAlertMinutes: String(s.kitchenAlertMinutes),
   autoLockMinutes: String(s.autoLockMinutes),
@@ -104,6 +106,7 @@ export function AdminSettingsPage() {
           ivaRateBp,
           pricesIncludeIva: form.pricesIncludeIva,
           serviceEnabled: form.serviceEnabled,
+          serviceOnTakeaway: form.serviceOnTakeaway,
           serviceRateBp,
           kitchenAlertMinutes: Number(form.kitchenAlertMinutes),
           autoLockMinutes: Number(form.autoLockMinutes),
@@ -281,6 +284,17 @@ export function AdminSettingsPage() {
               label="Cobrar cargo por servicio"
               onLabel="Activado"
               offLabel="Desactivado"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="font-semibold">Servicio en llevar y domicilio</span>
+            <Toggle
+              checked={form.serviceOnTakeaway}
+              onChange={(v) => set('serviceOnTakeaway', v)}
+              label="Cobrar servicio en pedidos para llevar y a domicilio"
+              onLabel="También se cobra"
+              offLabel="No se cobra"
+              disabled={!form.serviceEnabled}
             />
           </div>
           <Field label="Servicio (%)" hint="Se calcula sobre la base sin IVA.">

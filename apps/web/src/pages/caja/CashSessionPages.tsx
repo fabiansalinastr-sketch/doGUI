@@ -132,6 +132,22 @@ export function CashClosePage() {
                 Hay {s.billsOpen} cuenta(s) generadas sin cobrar: cóbralas antes de cerrar.
               </p>
             )}
+            {s.driversPending.length > 0 && (
+              <div className="rounded-xl bg-amber-500/15 p-3 text-amber-100">
+                <p className="font-semibold">
+                  Los repartidores cobraron pedidos que aún no se registran en caja. Pídeles el
+                  dinero y cobra cada pedido antes de cerrar:
+                </p>
+                <ul className="mt-1 list-disc pl-6">
+                  {s.driversPending.map((d) => (
+                    <li key={d.driverName}>
+                      {d.driverName}: {formatCents(d.totalCents)} ({d.orders} pedido
+                      {d.orders === 1 ? '' : 's'})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <Field label="Efectivo contado en el cajón (USD)">
               {(id) => (
                 <TextInput

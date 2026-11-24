@@ -16,8 +16,8 @@ import { DomainEventsService } from '../events/domain-events.service';
 import { type TenantClient, TenantPrismaService } from '../tenancy/tenant-prisma.service';
 
 /** Celular que queda en los pedidos online ya anonimizados. */
-const ANON_PHONE = 'eliminado';
-const ANON_NAME = 'Cliente anonimizado';
+export const ANON_PHONE = 'eliminado';
+export const ANON_NAME = 'Cliente anonimizado';
 const OPEN_WEB = ['NUEVO', 'ACEPTADO', 'ENVIADO'];
 const OPEN_STORE = ['NUEVO', 'CONFIRMADO', 'LISTO', 'ENVIADO'];
 

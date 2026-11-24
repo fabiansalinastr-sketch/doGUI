@@ -119,6 +119,11 @@ export interface CashSessionDto {
   creditNotesCount: number;
   /** Cuentas generadas en esta caja que aún no se cobran (impiden cerrar). */
   billsOpen: number;
+  /**
+   * Caja abierta: lo que cobraron los repartidores y aún no se registra en caja (pedidos
+   * entregados «al recibir»). El efectivo lo tienen ellos hasta que lo entreguen.
+   */
+  driversPending: { driverName: string; orders: number; totalCents: number }[];
   notes: string | null;
 }
 
@@ -175,6 +180,8 @@ export interface BillingOverviewDto {
   items: (BillItemDto & { notDelivered: boolean })[];
   /** Total si se cobra en una sola cuenta, con la configuración actual. */
   totals: BillTotals;
+  /** Servicio que aplica a este pedido (0 si es para llevar y no se cobra ahí). */
+  serviceRateBp: number;
   bills: BillDto[];
   consumidorFinalLimitCents: number;
 }

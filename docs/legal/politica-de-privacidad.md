@@ -73,7 +73,7 @@ Al abrir WhatsApp (Meta) o Google Maps, los datos indicados pasan a esas empresa
 ## 8. Cuánto tiempo conservamos los datos
 
 - **Cuenta y personal:** mientras el restaurante use el servicio. Un usuario eliminado se desactiva y se le borra el PIN; si nunca tuvo actividad, se borra por completo.
-- **Pedidos online:** nombre, celular, dirección y notas se conservan `[60]` días después de la entrega y luego se borran o anonimizan `[pendiente: limpieza automática]`; el titular puede pedir antes su eliminación y el restaurante la hace desde Administración → Clientes. Se conservan fechas, montos y productos (registro contable).
+- **Pedidos online:** nombre, celular, dirección y notas se conservan **60 días** desde el último cambio del pedido y luego el sistema los anonimiza automáticamente (revisa cada 6 horas); el titular puede pedir antes su eliminación y el restaurante la hace desde Administración → Clientes. Se conservan fechas, montos y productos (registro contable).
 - **Clientes:** mientras el restaurante lo necesite o hasta que el titular pida su eliminación.
 - **Comprobantes y registros tributarios:** durante el plazo que exige la normativa tributaria, `[plazo: confirmar con contador o abogado]`.
 - **Copias de seguridad:** 30 días por defecto (configurable por el restaurante); los datos borrados desaparecen de las copias cuando estas se renuevan.

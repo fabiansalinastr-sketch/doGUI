@@ -742,3 +742,26 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   Suena en cualquier pantalla del personal (restaurante: botón del encabezado; tienda: pestañas).
   Los navegadores solo permiten sonido después de un primer toque en la app, así que el audio se
   habilita con el primer toque o tecla.
+
+## Caja: servicio para llevar, cobro de pedidos de tienda, efectivo de repartidores y limpieza
+
+- **2026-11-24 · Servicio en llevar y domicilio** (`serviceOnTakeaway`, por defecto sí, como
+  antes): el dueño puede no cobrarlo en pedidos «Para llevar» (incluye los pedidos online del
+  restaurante). La regla está en `effectiveServiceRateBp` y la usan la cuenta, la vista previa de
+  caja (`BillingOverviewDto.serviceRateBp`) y el total que ve el cliente de la carta online.
+- **Cobrar en caja un pedido de la tienda online** (`POST /store-orders/:id/charge`): crea una
+  venta normal (mismo correlativo de comprobantes, IVA, cierre de caja) enlazada al pedido
+  (`Sale.storeOrderId`), con el envío como una línea sin prenda (`SaleItem.variantId` null,
+  IVA general). No vuelve a descontar stock (se descontó al confirmar). Anular esa venta cancela
+  el pedido y devuelve las prendas una sola vez. Un pedido cobrado no se cancela desde Pedidos
+  web (se anula la venta). El interruptor «Pagado» se reemplazó por «Cobrar en caja».
+- **El repartidor ya no marca «pagado»** en la tienda: marca que cobró (`StoreOrder.collectedAt`)
+  y el pedido queda entre los pendientes hasta que caja lo registre (igual que en restaurantes).
+  Los entregados sin cobrar siguen en la lista de abiertos.
+- **Efectivo de repartidores en el cierre**: la caja abierta muestra cuánto cobró cada
+  repartidor y aún no se registra (`CashSessionDto.driversPending`), para pedirle el dinero antes
+  de cerrar.
+- **Limpieza a los 60 días** (`OnlineRetentionService`): al iniciar y cada 6 horas anonimiza los
+  pedidos online (restaurante y tienda) sin cambios hace más de 60 días: nombre, celular,
+  correo, dirección, punto de entrega y notas. Se conservan número, fechas, productos y montos.
+  Sin dependencias nuevas (temporizador simple; no corre en las pruebas).

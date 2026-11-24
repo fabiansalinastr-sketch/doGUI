@@ -228,7 +228,7 @@ export class DeliveryService {
       notes: o.notes,
       payment: o.payment as DeliveryJobDto['payment'],
       paid: !!o.paidAt,
-      collected: false,
+      collected: !!o.collectedAt,
       totalCents: o.totalCents,
       items: o.items.map((i) => ({
         name: i.variantLabel === 'Única' ? i.productName : `${i.productName} ${i.variantLabel}`,
@@ -248,12 +248,13 @@ export class DeliveryService {
   /** Entregado; si se pagaba al recibir y el repartidor cobró, queda pagado. */
   async deliver(id: string, collected: boolean, actor: AuthUser): Promise<StoreOrderDto> {
     const o = await this.ownJob(id, actor, 'ENVIADO');
-    if (o.payment === 'AL_RECIBIR' && !o.paidAt && !collected) {
+    const mustCollect = o.payment === 'AL_RECIBIR' && !o.paidAt && !o.collectedAt;
+    if (mustCollect && !collected) {
       throw new BadRequestException('Cobra el pedido antes de marcarlo entregado.');
     }
     const done = await this.store.advance(id, actor, {
       expect: 'ENTREGADO',
-      paidOnDelivery: o.payment === 'AL_RECIBIR' && collected,
+      collected: mustCollect,
     });
     await this.forgetIfIdle(actor);
     return done;

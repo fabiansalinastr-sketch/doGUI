@@ -67,6 +67,7 @@ function toDto(s: SessionWith): CashSessionDto {
     refundsCents: summary.refundsCents,
     creditNotesCount: s.creditNotes.length + s.salesVoided.length,
     billsOpen: s.bills.filter((b) => b.status === 'ABIERTA').length,
+    driversPending: [],
     notes: s.notes,
   };
 }
@@ -85,7 +86,30 @@ export class CashSessionsService {
       where: { status: 'ABIERTA' },
       include: SESSION_INCLUDE,
     });
-    return s ? toDto(s) : null;
+    return s ? { ...toDto(s), driversPending: await this.driversPending() } : null;
+  }
+
+  /** Cobrado por cada repartidor y todavía no registrado en caja (restaurante y tienda). */
+  private async driversPending(): Promise<CashSessionDto['driversPending']> {
+    const [web, store] = await Promise.all([
+      this.tp.db.webOrder.findMany({
+        where: { collectedAt: { not: null }, order: { status: { not: 'CERRADO' } } },
+        select: { totalCents: true, driver: { select: { name: true } } },
+      }),
+      this.tp.db.storeOrder.findMany({
+        where: { collectedAt: { not: null }, paidAt: null, status: { not: 'CANCELADO' } },
+        select: { totalCents: true, driver: { select: { name: true } } },
+      }),
+    ]);
+    const by = new Map<string, { driverName: string; orders: number; totalCents: number }>();
+    for (const o of [...web, ...store]) {
+      const name = o.driver?.name ?? 'Sin repartidor';
+      const cur = by.get(name) ?? { driverName: name, orders: 0, totalCents: 0 };
+      cur.orders += 1;
+      cur.totalCents += o.totalCents;
+      by.set(name, cur);
+    }
+    return [...by.values()].sort((a, b) => b.totalCents - a.totalCents);
   }
 
   async requireOpen() {

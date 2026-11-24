@@ -1,4 +1,4 @@
-import { Bike, MessageCircle, Package, Truck, XCircle } from 'lucide-react';
+import { Bike, Banknote, MessageCircle, Package, ReceiptText, Truck, XCircle } from 'lucide-react';
 import {
   type DriverDto,
   type OnlineOrdersSummaryDto,
@@ -12,7 +12,9 @@ import {
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OnlinePauseControl } from '@/components/OnlinePauseControl';
-import { ErrorText, Field, Modal, Select, TextInput, Toggle } from '@/components/ui';
+import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
+import { useAuth } from '@/auth/useAuth';
+import { PaymentModal } from '../caja/PaymentModal';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { apiFetch } from '@/lib/api';
@@ -45,6 +47,8 @@ export function PedidosWebPage() {
   const drivers = driverList.data ?? [];
   const action = useAction();
   const [cancelling, setCancelling] = useState<StoreOrderDto | null>(null);
+  const [charging, setCharging] = useState<{ order: StoreOrderDto; clientId: string } | null>(null);
+  const { me } = useAuth();
   const summary = useApiGet<OnlineOrdersSummaryDto>('/store-orders/resumen');
   useLiveReload(LIVE, () => {
     void list.reload();
@@ -143,6 +147,12 @@ export function PedidosWebPage() {
                 <p className="rounded-xl bg-amber-950/40 px-3 py-2 text-amber-200">“{o.notes}”</p>
               )}
               {o.cancelReason && <p className="text-red-300">Cancelado: {o.cancelReason}</p>}
+              {o.collected && !o.paid && (
+                <p className="rounded-xl bg-amber-500/15 px-3 py-2 font-semibold text-amber-200">
+                  {o.driverName ?? 'El repartidor'} cobró {formatCents(o.chargeTotalCents)}: recibe
+                  el dinero y regístralo con «Cobrar en caja».
+                </p>
+              )}
               {o.delivery === 'ENVIO' && next && (
                 <label className="flex flex-wrap items-center gap-2 text-slate-300">
                   <Bike className={ic} aria-hidden />
@@ -204,15 +214,22 @@ export function PedidosWebPage() {
                     <MessageCircle className={ic} aria-hidden /> WhatsApp
                   </a>
                 )}
-                {o.status !== 'CANCELADO' && (
-                  <span className="flex items-center gap-2 text-sm text-slate-300">
-                    Pagado
-                    <Toggle
-                      checked={o.paid}
-                      onChange={(v) => void run(`/store-orders/${o.id}/paid`, { paid: v })}
-                      label={`Pedido #${o.number} pagado`}
-                    />
-                  </span>
+                {o.saleId ? (
+                  <Link to={`/tienda/venta/${o.saleId}`} className="btn-secondary text-base">
+                    <ReceiptText className={ic} aria-hidden /> Cobrado · {o.saleNumber}
+                  </Link>
+                ) : (
+                  o.status !== 'NUEVO' &&
+                  o.status !== 'CANCELADO' && (
+                    <button
+                      type="button"
+                      className={`${o.collected ? 'btn-primary' : 'btn-secondary'} text-base`}
+                      onClick={() => setCharging({ order: o, clientId: crypto.randomUUID() })}
+                    >
+                      <Banknote className={ic} aria-hidden /> Cobrar en caja{' '}
+                      {formatCents(o.chargeTotalCents)}
+                    </button>
+                  )
                 )}
                 {next && (
                   <button
@@ -228,6 +245,29 @@ export function PedidosWebPage() {
           );
         })}
       </ul>
+      {charging && me && (
+        <PaymentModal
+          totalCents={charging.order.chargeTotalCents}
+          title={`Cobrar pedido web #${charging.order.number}`}
+          limitCents={me.restaurant.consumidorFinalLimitCents}
+          submit={async (body) => {
+            const r = await apiFetch<{ sale: { id: string; number: string }; changeCents: number }>(
+              `/store-orders/${charging.order.id}/charge`,
+              { method: 'POST', body: { clientId: charging.clientId, ...body } },
+            );
+            return {
+              changeCents: r.changeCents,
+              number: r.sale.number,
+              printPath: `/tienda/venta/${r.sale.id}`,
+            };
+          }}
+          onClose={() => setCharging(null)}
+          onPaid={() => {
+            setCharging(null);
+            void list.reload();
+          }}
+        />
+      )}
       {cancelling && (
         <CancelModal
           order={cancelling}

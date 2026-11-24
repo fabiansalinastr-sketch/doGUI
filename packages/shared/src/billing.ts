@@ -32,6 +32,18 @@ export interface RateTotals {
   ivaCents: number;
 }
 
+/**
+ * Servicio que corresponde a un pedido: el del restaurante, salvo que sea para llevar o a
+ * domicilio y el dueño haya decidido no cobrarlo ahí.
+ */
+export function effectiveServiceRateBp(
+  r: { serviceEnabled: boolean; serviceRateBp: number; serviceOnTakeaway: boolean },
+  takeaway: boolean,
+): number {
+  if (!r.serviceEnabled) return 0;
+  return takeaway && !r.serviceOnTakeaway ? 0 : r.serviceRateBp;
+}
+
 export interface BillSettings {
   /** Puntos básicos: 1500 = 15 %. */
   ivaRateBp: number;

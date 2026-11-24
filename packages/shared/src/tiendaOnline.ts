@@ -184,6 +184,13 @@ export interface StoreOrderDto {
   shippingCents: number;
   totalCents: number;
   paid: boolean;
+  /** El repartidor cobró al entregar: falta registrarlo en caja. */
+  collected: boolean;
+  /** Venta con la que se cobró en caja. */
+  saleId: string | null;
+  saleNumber: string | null;
+  /** Lo que se cobrará en caja (prendas y envío, con IVA si se suma aparte). */
+  chargeTotalCents: number;
   cancelReason: string | null;
   handledByName: string | null;
   zoneName: string | null;

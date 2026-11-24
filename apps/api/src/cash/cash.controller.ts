@@ -52,6 +52,7 @@ import { BillingService } from './billing.service';
 import { CashSessionsService } from './cash-sessions.service';
 import { CreditNotesService } from './credit-notes.service';
 import { type AnonymizeCustomerResult, CustomerPrivacyService } from './customer-privacy.service';
+import { OnlineRetentionService } from './online-retention.service';
 import { FacturacionService, FacturacionSimuladaService } from './facturacion.service';
 
 const MAX_CENTS = 100_000_00;
@@ -386,6 +387,7 @@ export class CashController {
     BillingService,
     CreditNotesService,
     CustomerPrivacyService,
+    OnlineRetentionService,
     { provide: FacturacionService, useClass: FacturacionSimuladaService },
   ],
   exports: [CashSessionsService, BillingService],

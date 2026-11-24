@@ -318,7 +318,8 @@ describe('Delivery: zonas, repartidores y entregas (e2e)', () => {
         .send({ collected: true })
         .expect(200)
     ).body as StoreOrderDto;
-    expect(done).toMatchObject({ status: 'ENTREGADO', paid: true });
+    // El repartidor cobró: queda pendiente registrarlo en caja.
+    expect(done).toMatchObject({ status: 'ENTREGADO', paid: false, collected: true });
     expect(done.deliveredAt).not.toBeNull();
     expect(
       (await http().get('/api/delivery/mine').set(bearer(carlosToken)).expect(200)).body,

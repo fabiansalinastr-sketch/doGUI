@@ -81,12 +81,14 @@ export function BillPage() {
   useLiveReload(LIVE, reload);
 
   // Vista previa de la división por ítems (misma lógica que el servidor).
-  const settings = me && {
-    ivaRateBp: me.restaurant.ivaRateBp,
-    pricesIncludeIva: me.restaurant.pricesIncludeIva,
-    serviceEnabled: me.restaurant.serviceEnabled,
-    serviceRateBp: me.restaurant.serviceRateBp,
-  };
+  // El servicio lo decide el servidor por pedido (para llevar puede ir sin servicio).
+  const settings = me &&
+    data && {
+      ivaRateBp: me.restaurant.ivaRateBp,
+      pricesIncludeIva: me.restaurant.pricesIncludeIva,
+      serviceEnabled: data.serviceRateBp > 0,
+      serviceRateBp: data.serviceRateBp,
+    };
   const itemParts = useMemo(() => {
     if (!data || !settings) return [];
     return Array.from({ length: parts }, (_, p) => {

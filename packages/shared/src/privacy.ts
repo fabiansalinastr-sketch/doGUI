@@ -72,3 +72,6 @@ export interface AnonymizeOnlineResult {
   storeOrders: number;
   customers: number;
 }
+
+/** Días que se guardan nombre, celular y dirección de un pedido online (luego se anonimizan). */
+export const ONLINE_ORDER_RETENTION_DAYS = 60;

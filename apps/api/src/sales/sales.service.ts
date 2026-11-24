@@ -39,6 +39,53 @@ const SALE_INCLUDE = {
 
 type SaleRow = Prisma.SaleGetPayload<{ include: typeof SALE_INCLUDE }>;
 
+/** Línea de una venta tal como se guarda (variantId null = el envío de un pedido online). */
+interface SaleLine {
+  variantId: string | null;
+  productName: string;
+  variantLabel: string;
+  barcode: string;
+  quantity: number;
+  unitPriceCents: number;
+  ivaRateBp: number;
+  unitCostCents: number;
+}
+
+/** Líneas para cobrar un pedido de la tienda online: sus prendas y el envío (IVA general). */
+export async function storeOrderLines(
+  db: TenantClient,
+  orderId: string,
+  generalIvaBp: number,
+): Promise<SaleLine[]> {
+  const o = await db.storeOrder.findUniqueOrThrow({
+    where: { id: orderId },
+    include: { items: { include: { variant: { include: { product: true } } } } },
+  });
+  const lines: SaleLine[] = o.items.map((i) => ({
+    variantId: i.variantId,
+    productName: i.productName,
+    variantLabel: i.variantLabel,
+    barcode: i.variant.barcode,
+    quantity: i.quantity,
+    unitPriceCents: i.unitPriceCents,
+    ivaRateBp: i.variant.product.ivaRateBp ?? generalIvaBp,
+    unitCostCents: i.variant.costCents,
+  }));
+  if (o.shippingCents > 0) {
+    lines.push({
+      variantId: null,
+      productName: 'Envío a domicilio',
+      variantLabel: o.zoneName ?? '',
+      barcode: '',
+      quantity: 1,
+      unitPriceCents: o.shippingCents,
+      ivaRateBp: generalIvaBp,
+      unitCostCents: 0,
+    });
+  }
+  return lines;
+}
+
 /** Ventas de mostrador de una tienda: cobro, comprobante, stock y anulación. */
 @Injectable()
 export class SalesService {
@@ -57,9 +104,7 @@ export class SalesService {
     if (again)
       return { sale: await this.get(again.id), changeCents: changeOf(await this.get(again.id)) };
 
-    const session = await this.cash.requireOpen();
     const r = await this.tp.db.restaurant.findFirstOrThrow();
-
     // Una línea por prenda (se suman las repetidas).
     const qty = new Map<string, number>();
     for (const i of dto.items) qty.set(i.variantId, (qty.get(i.variantId) ?? 0) + i.quantity);
@@ -82,12 +127,84 @@ export class SalesService {
         );
       }
     }
-    const lines = variants.map((v) => ({
-      v,
+    if (dto.discount && actor.role !== 'DUENO') {
+      throw new ForbiddenException('Solo el dueño puede dar descuentos.');
+    }
+    const lines: SaleLine[] = variants.map((v) => ({
+      variantId: v.id,
+      productName: v.product.name,
+      variantLabel: variantLabel(v),
+      barcode: v.barcode,
       quantity: qty.get(v.id)!,
       unitPriceCents: v.priceCents ?? v.product.priceCents,
       ivaRateBp: v.product.ivaRateBp ?? r.ivaRateBp,
+      unitCostCents: v.costCents,
     }));
+    return this.persist(
+      {
+        clientId: dto.clientId,
+        lines,
+        discount: dto.discount ?? null,
+        customer: dto.customer,
+        payments: dto.payments,
+        storeOrderId: null,
+        takeStock: true,
+      },
+      actor,
+    );
+  }
+
+  /**
+   * Cobra en caja un pedido de la tienda online: venta con comprobante y su envío como una línea
+   * más. El stock no se vuelve a descontar (se descontó al confirmar el pedido).
+   */
+  async chargeStoreOrder(
+    orderId: string,
+    dto: Pick<CreateSaleRequest, 'clientId' | 'customer' | 'payments'>,
+    actor: AuthUser,
+  ): Promise<{ sale: SaleDto; changeCents: number }> {
+    const again = await this.tp.db.sale.findFirst({ where: { clientId: dto.clientId } });
+    if (again)
+      return { sale: await this.get(again.id), changeCents: changeOf(await this.get(again.id)) };
+    const o = await this.tp.db.storeOrder.findUnique({
+      where: { id: orderId },
+      include: { sale: true },
+    });
+    if (!o) throw new NotFoundException('No se encontró el pedido.');
+    if (o.sale) throw new ConflictException(`Este pedido ya se cobró (venta ${o.sale.number}).`);
+    if (o.status === 'NUEVO') throw new ConflictException('Confirma el pedido antes de cobrarlo.');
+    if (o.status === 'CANCELADO') throw new ConflictException('Este pedido está cancelado.');
+    const r = await this.tp.db.restaurant.findFirstOrThrow();
+    return this.persist(
+      {
+        clientId: dto.clientId,
+        lines: await storeOrderLines(this.tp.db, o.id, r.ivaRateBp),
+        discount: null,
+        customer: dto.customer,
+        payments: dto.payments,
+        storeOrderId: o.id,
+        takeStock: false,
+      },
+      actor,
+    );
+  }
+
+  /** Calcula, valida el pago y guarda la venta (y descuenta el stock si corresponde). */
+  private async persist(
+    input: {
+      clientId: string;
+      lines: SaleLine[];
+      discount: CreateSaleRequest['discount'];
+      customer: CreateSaleRequest['customer'];
+      payments: CreateSaleRequest['payments'];
+      storeOrderId: string | null;
+      takeStock: boolean;
+    },
+    actor: AuthUser,
+  ): Promise<{ sale: SaleDto; changeCents: number }> {
+    const session = await this.cash.requireOpen();
+    const r = await this.tp.db.restaurant.findFirstOrThrow();
+    const { lines, discount, customer: customerIn, payments } = input;
 
     let totals;
     try {
@@ -99,25 +216,20 @@ export class SalesService {
           serviceEnabled: false,
           serviceRateBp: 0,
         },
-        dto.discount ? { type: dto.discount.type, value: dto.discount.value } : null,
+        discount ? { type: discount.type, value: discount.value } : null,
       );
     } catch (e) {
       if (e instanceof BillingError) throw new BadRequestException(e.message);
       throw e;
     }
-    if (dto.discount && actor.role !== 'DUENO') {
-      throw new ForbiddenException('Solo el dueño puede dar descuentos.');
-    }
 
     const changeCents =
-      totals.totalCents === 0
-        ? 0
-        : await this.billing.checkPayments(dto.payments, totals.totalCents);
-    if (totals.totalCents === 0 && dto.payments.length > 0) {
+      totals.totalCents === 0 ? 0 : await this.billing.checkPayments(payments, totals.totalCents);
+    if (totals.totalCents === 0 && payments.length > 0) {
       throw new BadRequestException('Una venta de $0 no lleva pagos.');
     }
     const customer = await this.billing.resolveCustomer(
-      dto.customer,
+      customerIn,
       totals.totalCents,
       r.consumidorFinalLimitCents,
     );
@@ -135,43 +247,33 @@ export class SalesService {
         const sale = await tx.sale.create({
           data: {
             restaurantId,
-            clientId: dto.clientId,
+            clientId: input.clientId,
             cashSessionId: session.id,
             number,
             sequential: seq.invoiceSeq,
             customerId: customer.record?.id ?? null,
             ...customer.invoice,
             aNombreDe:
-              dto.customer.idType === 'CONSUMIDOR_FINAL' ? dto.customer.name?.trim() || null : null,
+              customerIn.idType === 'CONSUMIDOR_FINAL' ? customerIn.name?.trim() || null : null,
             ivaRateBp: r.ivaRateBp,
             pricesIncludeIva: r.pricesIncludeIva,
             grossCents: totals.grossCents,
             discountCents: totals.discountCents,
-            discountReason: dto.discount?.reason?.trim() || null,
+            discountReason: discount?.reason?.trim() || null,
             baseCents: totals.baseCents,
             ivaCents: totals.ivaCents,
             totalCents: totals.totalCents,
             taxBreakdown: totals.byRate as unknown as Prisma.InputJsonValue,
             createdById: actor.id,
+            storeOrderId: input.storeOrderId,
           },
         });
         saleId = sale.id;
         await tx.saleItem.createMany({
-          data: lines.map((l) => ({
-            restaurantId,
-            saleId: sale.id,
-            variantId: l.v.id,
-            productName: l.v.product.name,
-            variantLabel: variantLabel(l.v),
-            barcode: l.v.barcode,
-            quantity: l.quantity,
-            unitPriceCents: l.unitPriceCents,
-            ivaRateBp: l.ivaRateBp,
-            unitCostCents: l.v.costCents,
-          })),
+          data: lines.map((l) => ({ restaurantId, saleId: sale.id, ...l })),
         });
         await tx.salePayment.createMany({
-          data: dto.payments.map((p) => {
+          data: payments.map((p) => {
             const received = p.method === 'EFECTIVO' ? (p.receivedCents ?? p.amountCents) : null;
             return {
               restaurantId,
@@ -188,15 +290,26 @@ export class SalesService {
             };
           }),
         });
-        for (const l of lines) {
-          await moveStock(tx, l.v.id, -l.quantity, 'VENTA', `Venta ${number}`, actor);
+        if (input.takeStock) {
+          for (const l of lines) {
+            if (l.variantId) {
+              await moveStock(tx, l.variantId, -l.quantity, 'VENTA', `Venta ${number}`, actor);
+            }
+          }
+        }
+        if (input.storeOrderId) {
+          await tx.storeOrder.update({
+            where: { id: input.storeOrderId },
+            data: { paidAt: new Date() },
+          });
         }
       });
     } catch (e) {
       // Dos toques seguidos con el mismo id: la otra petición ya la registró.
       if (isUniqueViolation(e)) {
-        const done = await this.tp.db.sale.findFirst({ where: { clientId: dto.clientId } });
+        const done = await this.tp.db.sale.findFirst({ where: { clientId: input.clientId } });
         if (done) return { sale: await this.get(done.id), changeCents };
+        if (input.storeOrderId) throw new ConflictException('Este pedido ya se cobró.');
       }
       throw e;
     }
@@ -222,7 +335,20 @@ export class SalesService {
         },
       });
       if (count !== 1) throw new ConflictException('Esta venta ya está anulada.');
+      // El pedido online que cobraba esta venta queda cancelado (sus prendas vuelven abajo).
+      if (sale.storeOrderId) {
+        await tx.storeOrder.update({
+          where: { id: sale.storeOrderId },
+          data: {
+            status: 'CANCELADO',
+            cancelReason: `Venta ${sale.number} anulada: ${dto.reason.trim()}`,
+            stockTaken: false,
+            paidAt: null,
+          },
+        });
+      }
       for (const i of sale.items) {
+        if (!i.variantId) continue;
         await moveStock(
           tx,
           i.variantId,

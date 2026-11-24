@@ -99,6 +99,10 @@ export class UpdateSettingsDto {
   serviceEnabled?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  serviceOnTakeaway?: boolean;
+
+  @IsOptional()
   @IsInt({ message: 'El servicio debe ser un número entero de puntos básicos.' })
   @Min(0)
   @Max(10_000, { message: 'El servicio no puede superar el 100 %.' })
@@ -178,6 +182,7 @@ function toSettings(r: Restaurant): RestaurantSettingsDto {
     ivaRateBp: r.ivaRateBp,
     pricesIncludeIva: r.pricesIncludeIva,
     serviceEnabled: r.serviceEnabled,
+    serviceOnTakeaway: r.serviceOnTakeaway,
     serviceRateBp: r.serviceRateBp,
     kitchenAlertMinutes: r.kitchenAlertMinutes,
     autoLockMinutes: r.autoLockMinutes,

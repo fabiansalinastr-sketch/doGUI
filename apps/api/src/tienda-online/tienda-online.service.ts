@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   type AuthUser,
+  calculateBill,
   type CreateStoreOrderRequest,
   type OnlineOrdersSummaryDto,
   type OnlinePauseDto,
@@ -45,7 +46,12 @@ import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
 const CUSTOMER_USER_ID = '00000000-0000-4000-8000-000000000000';
 
 const ORDER_INCLUDE = {
-  items: { include: { variant: { select: { stock: true } } } },
+  items: {
+    include: {
+      variant: { select: { stock: true, product: { select: { ivaRateBp: true } } } },
+    },
+  },
+  sale: { select: { id: true, number: true } },
   handledBy: { select: { name: true } },
   driver: { select: { name: true } },
 } satisfies Prisma.StoreOrderInclude;
@@ -330,23 +336,32 @@ export class TiendaOnlineService {
 
   async list(open: boolean): Promise<StoreOrderDto[]> {
     const rows = await this.tp.db.storeOrder.findMany({
-      where: open ? { status: { in: ['NUEVO', 'CONFIRMADO', 'LISTO', 'ENVIADO'] } } : {},
+      // Abiertos: en curso, y los entregados que aún no se cobran en caja.
+      where: open
+        ? {
+            OR: [
+              { status: { in: ['NUEVO', 'CONFIRMADO', 'LISTO', 'ENVIADO'] } },
+              { status: 'ENTREGADO', paidAt: null },
+            ],
+          }
+        : {},
       orderBy: { createdAt: open ? 'asc' : 'desc' },
       take: open ? 200 : 100,
       include: ORDER_INCLUDE,
     });
-    return rows.map(toDto);
+    const r = await this.tp.db.restaurant.findFirstOrThrow();
+    return rows.map((o) => toDto(o, r));
   }
 
   /**
    * Avanza al siguiente paso. Al confirmar se descuenta el stock (si alcanza). `expect` evita
-   * saltarse un paso si la pantalla estaba desactualizada; `paidOnDelivery` marca el pago al
+   * saltarse un paso si la pantalla estaba desactualizada; `collected` = el repartidor cobró al
    * entregar (el repartidor cobró).
    */
   async advance(
     id: string,
     actor: AuthUser,
-    opts: { expect?: StoreOrderStatus; paidOnDelivery?: boolean } = {},
+    opts: { expect?: StoreOrderStatus; collected?: boolean } = {},
   ): Promise<StoreOrderDto> {
     const o = await this.find(id);
     const next = nextStoreOrderStatus(o.status as StoreOrderStatus, o.delivery as StoreDelivery);
@@ -354,7 +369,7 @@ export class TiendaOnlineService {
     if (opts.expect && next !== opts.expect) {
       throw new ConflictException('El pedido cambió. Actualiza la pantalla.');
     }
-    const paidOnDelivery = !!opts.paidOnDelivery;
+    const collectedOnDelivery = !!opts.collected;
     await this.tp.db.$transaction(async (tx) => {
       const { count } = await tx.storeOrder.updateMany({
         where: { id, status: o.status },
@@ -364,7 +379,7 @@ export class TiendaOnlineService {
           ...(next === 'CONFIRMADO' ? { stockTaken: true } : {}),
           ...(next === 'ENVIADO' ? { departedAt: new Date() } : {}),
           ...(next === 'ENTREGADO' ? { deliveredAt: new Date() } : {}),
-          ...(next === 'ENTREGADO' && paidOnDelivery ? { paidAt: new Date() } : {}),
+          ...(next === 'ENTREGADO' && collectedOnDelivery ? { collectedAt: new Date() } : {}),
         },
       });
       if (count !== 1) throw new ConflictException('Otra persona ya cambió este pedido.');
@@ -388,7 +403,7 @@ export class TiendaOnlineService {
       }
     });
     this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED);
-    return toDto(await this.find(id));
+    return this.dto(await this.find(id));
   }
 
   /** Cancela: si el stock ya se había descontado, vuelve a la tienda. */
@@ -396,6 +411,11 @@ export class TiendaOnlineService {
     const o = await this.find(id);
     if (o.status === 'ENTREGADO' || o.status === 'CANCELADO') {
       throw new ConflictException('Este pedido ya está cerrado.');
+    }
+    if (o.sale) {
+      throw new ConflictException(
+        `Este pedido ya se cobró (venta ${o.sale.number}): anula la venta en Ventas.`,
+      );
     }
     await this.tp.db.$transaction(async (tx) => {
       const { count } = await tx.storeOrder.updateMany({
@@ -422,7 +442,7 @@ export class TiendaOnlineService {
       }
     });
     this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED);
-    return toDto(await this.find(id));
+    return this.dto(await this.find(id));
   }
 
   async setPaid(id: string, paid: boolean): Promise<StoreOrderDto> {
@@ -432,7 +452,7 @@ export class TiendaOnlineService {
       data: { paidAt: paid ? new Date() : null },
     });
     this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED);
-    return toDto(await this.find(id));
+    return this.dto(await this.find(id));
   }
 
   async settings(): Promise<StoreOnlineSettingsDto> {
@@ -527,7 +547,7 @@ export class TiendaOnlineService {
     }
     await this.tp.db.storeOrder.update({ where: { id }, data: { driverId } });
     this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED);
-    return toDto(await this.find(id));
+    return this.dto(await this.find(id));
   }
 
   private activeZones() {
@@ -535,6 +555,10 @@ export class TiendaOnlineService {
       where: { active: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
+  }
+
+  private async dto(o: OrderRow): Promise<StoreOrderDto> {
+    return toDto(o, await this.tp.db.restaurant.findFirstOrThrow());
   }
 
   private async find(id: string): Promise<OrderRow> {
@@ -562,7 +586,24 @@ function toSettings(r: Restaurant): StoreOnlineSettingsDto {
   };
 }
 
-function toDto(o: OrderRow): StoreOrderDto {
+/** Lo que cobrará caja: prendas y envío con el IVA del negocio (igual que la venta). */
+function chargeTotal(o: OrderRow, r: Restaurant): number {
+  const lines = o.items.map((i) => ({
+    unitPriceCents: i.unitPriceCents,
+    quantity: i.quantity,
+    ivaRateBp: i.variant.product.ivaRateBp ?? r.ivaRateBp,
+  }));
+  if (o.shippingCents > 0)
+    lines.push({ unitPriceCents: o.shippingCents, quantity: 1, ivaRateBp: r.ivaRateBp });
+  return calculateBill(lines, {
+    ivaRateBp: r.ivaRateBp,
+    pricesIncludeIva: r.pricesIncludeIva,
+    serviceEnabled: false,
+    serviceRateBp: 0,
+  }).totalCents;
+}
+
+function toDto(o: OrderRow, r: Restaurant): StoreOrderDto {
   return {
     id: o.id,
     number: o.number,
@@ -586,6 +627,10 @@ function toDto(o: OrderRow): StoreOrderDto {
     shippingCents: o.shippingCents,
     totalCents: o.totalCents,
     paid: !!o.paidAt,
+    collected: !!o.collectedAt,
+    saleId: o.sale?.id ?? null,
+    saleNumber: o.sale?.number ?? null,
+    chargeTotalCents: chargeTotal(o, r),
     cancelReason: o.cancelReason,
     handledByName: o.handledBy?.name ?? null,
     zoneName: o.zoneName,

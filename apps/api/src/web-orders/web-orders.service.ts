@@ -14,6 +14,7 @@ import {
   type CreateWebOrderRequest,
   deliveryFee,
   deliveryMissingCents,
+  effectiveServiceRateBp,
   firstName,
   formatCents,
   MAX_PENDING_WEB_ORDERS,
@@ -120,7 +121,8 @@ export class WebOrdersService {
         color: r.cartaColor,
         logoUrl: r.logoUrl,
         pricesIncludeIva: r.pricesIncludeIva,
-        serviceRateBp: r.serviceEnabled ? r.serviceRateBp : 0,
+        // Los pedidos online son para llevar o a domicilio.
+        serviceRateBp: effectiveServiceRateBp(r, true),
         categories: categories
           .filter((c) => c.dishes.length > 0)
           .map((c) => ({
@@ -213,8 +215,8 @@ export class WebOrdersService {
         {
           ivaRateBp: r.ivaRateBp,
           pricesIncludeIva: r.pricesIncludeIva,
-          serviceEnabled: r.serviceEnabled,
-          serviceRateBp: r.serviceRateBp,
+          serviceEnabled: effectiveServiceRateBp(r, true) > 0,
+          serviceRateBp: effectiveServiceRateBp(r, true),
         },
       ).totalCents;
 
@@ -323,7 +325,15 @@ export class WebOrdersService {
 
   async list(open: boolean): Promise<WebOrderDto[]> {
     const rows = await this.tp.db.webOrder.findMany({
-      where: open ? { status: { in: OPEN } } : {},
+      // Abiertos: en curso, y los entregados cuya cuenta aún no se cobra en caja.
+      where: open
+        ? {
+            OR: [
+              { status: { in: OPEN } },
+              { status: 'ENTREGADO', order: { status: { not: 'CERRADO' } } },
+            ],
+          }
+        : {},
       orderBy: { createdAt: open ? 'asc' : 'desc' },
       take: open ? 200 : 100,
       include: INCLUDE,
