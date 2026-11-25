@@ -63,6 +63,16 @@ export class Env {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : ''))
   @IsString()
   SRI_CERT_KEY = '';
+
+  /** Envío de facturas por correo (Brevo). Vacía = no se envían. */
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : ''))
+  @IsString()
+  BREVO_API_KEY = '';
+
+  /** Remitente de los correos (dirección verificada en Brevo). */
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : ''))
+  @IsString()
+  MAIL_FROM = '';
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {

@@ -893,3 +893,14 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **2026-11-25 · `doguidev@gmail.com`** (`PRIVACY_CONTACT_EMAIL`): aparece en el aviso de privacidad
   que aceptan los clientes (`/privacidad`) y en la política (`docs/legal`) para pedir, corregir o
   borrar sus datos.
+
+## Factura electrónica por correo al cliente
+
+- **2026-11-25 · Brevo por su API** (`BREVO_API_KEY`, `MAIL_FROM` en el servidor; vacías = apagado):
+  cuando el SRI autoriza una factura o nota de crédito y el cliente dejó un correo válido, le llega
+  un correo del negocio (nombre del negocio como remitente) con número, fecha, total, número de
+  autorización y el XML autorizado adjunto. En pruebas el correo lo dice. Se guarda a quién y
+  cuándo se envió, o el último error (`emailedAt`, `emailTo`, `emailError`).
+- Un fallo del correo nunca afecta la autorización. El dueño puede enviarlo o reenviarlo desde
+  Facturación SRI, también a otro correo (p. ej. si era consumidor final y lo pide después).
+- Sin PDF todavía: el correo hace de resumen y el XML es el comprobante válido ante el SRI.

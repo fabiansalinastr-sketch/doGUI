@@ -18,9 +18,10 @@ import {
   type SriEnvironment,
   type SriSettingsDto,
 } from '@dogui/shared';
-import { IsIn, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Roles } from '../auth/decorators';
 import { SriHttpClient, SriClient } from './sri-client';
+import { BrevoMailer, Mailer } from './mailer';
 import { SriService } from './sri.service';
 import { SriWorker } from './sri.worker';
 
@@ -34,6 +35,13 @@ class CertificateDto {
   @MinLength(1)
   @MaxLength(200)
   password!: string;
+}
+
+class EmailDto {
+  @IsOptional()
+  @IsEmail({}, { message: 'Escribe un correo válido.' })
+  @MaxLength(200)
+  email?: string;
 }
 
 class EnvironmentDto {
@@ -77,6 +85,16 @@ export class SriController {
     return this.sri.retry(id);
   }
 
+  /** Envía (o reenvía) el comprobante autorizado por correo; `email` opcional cambia el destino. */
+  @Post('documents/:id/email')
+  @HttpCode(200)
+  email(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: EmailDto,
+  ): Promise<{ sent: true; to: string } | { sent: false; reason: string }> {
+    return this.sri.sendEmail(id, dto.email);
+  }
+
   /** XML para entregar al cliente (la pantalla lo guarda como archivo). */
   @Get('documents/:id/xml')
   xml(@Param('id', ParseUUIDPipe) id: string): Promise<{ fileName: string; xml: string }> {
@@ -88,7 +106,12 @@ export class SriController {
 @Global()
 @Module({
   controllers: [SriController],
-  providers: [SriService, SriWorker, { provide: SriClient, useClass: SriHttpClient }],
+  providers: [
+    SriService,
+    SriWorker,
+    { provide: SriClient, useClass: SriHttpClient },
+    { provide: Mailer, useClass: BrevoMailer },
+  ],
   exports: [SriService, SriWorker],
 })
 export class SriModule {}

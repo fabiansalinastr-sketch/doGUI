@@ -35,6 +35,8 @@ export interface SriSettingsDto {
   missing: string[];
   /** El servidor tiene la clave para guardar firmas. */
   keyConfigured: boolean;
+  /** El servidor puede enviar los comprobantes por correo (Brevo). */
+  mailConfigured: boolean;
   /** Comprobantes con problemas (devueltos, no autorizados o con error). */
   problems: number;
 }
@@ -57,6 +59,10 @@ export interface ElectronicDocDto {
   authorizedAt: string | null;
   issuedAt: string;
   attempts: number;
+  /** Correo al cliente: cuándo y a quién se envió, o el último error. */
+  emailedAt: string | null;
+  emailTo: string | null;
+  emailError: string | null;
   customerName: string | null;
   totalCents: number | null;
 }

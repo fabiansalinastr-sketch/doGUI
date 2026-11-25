@@ -39,6 +39,9 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-jwt-secret-cambia-esto-en-produccion-0123456789}
       # Cifra las firmas electrónicas (.p12) de la facturación del SRI. Vacía = no se pueden subir.
       SRI_CERT_KEY: ${SRI_CERT_KEY:-}
+      # Facturas por correo al cliente (Brevo). Vacías = no se envían.
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
       interval: 10s

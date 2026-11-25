@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { Download, FileKey2, RefreshCw, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
+import {
+  Download,
+  FileKey2,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+  TriangleAlert,
+  Upload,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   ELECTRONIC_STATUS_LABEL,
@@ -119,6 +127,20 @@ export function AdminSriPage() {
     if (r) downloadText(r.fileName, r.xml, 'application/xml');
   }
 
+  async function email(x: ElectronicDocDto) {
+    const to = window.prompt('Correo del cliente', x.emailTo ?? '');
+    if (to === null) return;
+    const r = await act.run(() =>
+      apiFetch<{ sent: true; to: string } | { sent: false; reason: string }>(
+        `/sri/documents/${x.id}/email`,
+        { method: 'POST', body: to.trim() ? { email: to.trim() } : {} },
+      ),
+    );
+    if (!r) return;
+    if (r.sent) void docs.reload();
+    else act.setError(r.reason);
+  }
+
   return (
     <>
       <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
@@ -128,6 +150,9 @@ export function AdminSriPage() {
         <p className="text-slate-300">
           Cada cobro se firma con tu firma electrónica y se envía al SRI. El cliente recibe su
           comprobante al instante; la autorización llega en segundos y queda registrada aquí.
+          {d.mailConfigured
+            ? ' Si el cliente deja su correo, le llega su factura con el XML autorizado.'
+            : ''}
         </p>
         {!d.keyConfigured && (
           <p className="rounded-xl bg-amber-500/15 p-3 text-amber-200">
@@ -259,6 +284,7 @@ export function AdminSriPage() {
           ))}
         </div>
         {docs.error && <ErrorText>{docs.error}</ErrorText>}
+        {act.error && <ErrorText>{act.error}</ErrorText>}
         {docs.data?.length === 0 && (
           <p className="text-slate-400">
             {filter === 'todos'
@@ -322,7 +348,26 @@ export function AdminSriPage() {
                       <Download className={ic} aria-hidden /> XML
                     </button>
                   )}
+                  {x.status === 'AUTORIZADO' && d.mailConfigured && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={act.busy}
+                      onClick={() => void email(x)}
+                    >
+                      <Mail className={ic} aria-hidden />{' '}
+                      {x.emailedAt ? 'Reenviar correo' : 'Enviar por correo'}
+                    </button>
+                  )}
                 </div>
+                {x.emailedAt && x.emailTo && (
+                  <p className="text-sm text-emerald-300">Enviada por correo a {x.emailTo}</p>
+                )}
+                {!x.emailedAt && x.emailError && (
+                  <p className="text-sm text-amber-300">
+                    No se pudo enviar el correo{x.emailTo ? ` a ${x.emailTo}` : ''}.
+                  </p>
+                )}
               </li>
             );
           })}

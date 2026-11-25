@@ -11,6 +11,8 @@ import { type Ambiente } from './comprobantes';
 import { DatosError, xmlDe } from './datos';
 import { firmarXml, FirmaError, leerP12 } from './firma';
 import { SriClient, type SriMensaje } from './sri-client';
+import { correoComprobante, destinoDe, validEmail } from './factura-email';
+import { Mailer } from './mailer';
 
 const EVERY_MS = 30_000;
 const BATCH = 20;
@@ -31,6 +33,7 @@ export class SriWorker implements OnApplicationBootstrap, OnApplicationShutdown 
   constructor(
     private readonly prisma: PrismaService,
     private readonly client: SriClient,
+    private readonly mailer: Mailer,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -158,6 +161,12 @@ export class SriWorker implements OnApplicationBootstrap, OnApplicationShutdown 
         messages: aut.mensajes as unknown as Prisma.InputJsonValue,
         attempts: { increment: 1 },
       });
+      // Al cliente que dejó su correo le llega su comprobante (si el envío está configurado).
+      if (this.mailer.configured()) {
+        await this.sendEmail(doc.id).catch((e: unknown) =>
+          this.logger.error(`Correo del comprobante ${doc.number} falló`, e),
+        );
+      }
     } else if (aut.estado === 'NO AUTORIZADO') {
       await this.update(doc.id, {
         status: 'NO_AUTORIZADO',
@@ -169,6 +178,32 @@ export class SriWorker implements OnApplicationBootstrap, OnApplicationShutdown 
       await this.retryLater(fresh, 'El SRI aún está procesando el comprobante.');
       await this.update(doc.id, { status: 'RECIBIDA' });
     }
+  }
+
+  /**
+   * Envía el comprobante autorizado por correo. Sin destino, al correo que dejó el cliente.
+   * Devuelve a quién se envió, o por qué no.
+   */
+  async sendEmail(
+    id: string,
+    to?: string,
+  ): Promise<{ sent: true; to: string } | { sent: false; reason: string }> {
+    const doc = await this.prisma.electronicDoc.findUniqueOrThrow({ where: { id } });
+    if (doc.status !== 'AUTORIZADO') return { sent: false, reason: 'Aún no está autorizado.' };
+    if (!this.mailer.configured()) {
+      return { sent: false, reason: 'El envío de correos no está configurado.' };
+    }
+    const dest = to?.trim() || (await this.prisma.$transaction((tx) => destinoDe(tx, doc))).email;
+    if (!validEmail(dest)) return { sent: false, reason: 'El cliente no dejó un correo válido.' };
+    const mail = await this.prisma.$transaction((tx) => correoComprobante(tx, doc, dest));
+    try {
+      await this.mailer.send(mail);
+    } catch (e) {
+      await this.update(id, { emailTo: dest, emailError: msg_(e) });
+      return { sent: false, reason: 'No se pudo enviar el correo. Intenta más tarde.' };
+    }
+    await this.update(id, { emailTo: dest, emailedAt: new Date(), emailError: null });
+    return { sent: true, to: dest };
   }
 
   private async sign(doc: ElectronicDoc): Promise<string> {
@@ -184,6 +219,7 @@ export class SriWorker implements OnApplicationBootstrap, OnApplicationShutdown 
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const msg_ = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 200);
 
 export type { SriMensaje };

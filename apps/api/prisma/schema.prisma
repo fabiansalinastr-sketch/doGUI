@@ -774,6 +774,10 @@ model ElectronicDoc {
   authorizationNumber String?
   authorizedAt        DateTime? @db.Timestamptz(3)
   attempts            Int       @default(0)
+  /// Envío al correo del cliente (Brevo) después de autorizado.
+  emailedAt           DateTime? @db.Timestamptz(3)
+  emailTo             String?
+  emailError          String?
   nextAttemptAt       DateTime  @default(now()) @db.Timestamptz(3)
   issuedAt            DateTime  @db.Timestamptz(3)
   createdAt           DateTime  @default(now()) @db.Timestamptz(3)

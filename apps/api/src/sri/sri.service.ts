@@ -21,6 +21,8 @@ import { claveAcceso, type Ambiente } from './comprobantes';
 import { DatosError, emisorDe } from './datos';
 import { FirmaError, leerP12 } from './firma';
 import { SriWorker } from './sri.worker';
+import { xmlParaCliente } from './factura-email';
+import { Mailer } from './mailer';
 
 const PROBLEMS: ElectronicDocStatus[] = ['DEVUELTA', 'NO_AUTORIZADO', 'ERROR'];
 
@@ -40,6 +42,7 @@ export class SriService {
   constructor(
     private readonly tp: TenantPrismaService,
     private readonly worker: SriWorker,
+    private readonly mailer: Mailer,
   ) {}
 
   private async missing(): Promise<string[]> {
@@ -78,6 +81,7 @@ export class SriService {
           : null,
       missing: await this.missing(),
       keyConfigured: certKeyConfigured(),
+      mailConfigured: this.mailer.configured(),
       problems,
     };
   }
@@ -198,6 +202,9 @@ export class SriService {
       authorizedAt: d.authorizedAt?.toISOString() ?? null,
       issuedAt: d.issuedAt.toISOString(),
       attempts: d.attempts,
+      emailedAt: d.emailedAt?.toISOString() ?? null,
+      emailTo: d.emailTo,
+      emailError: d.emailError,
       customerName:
         d.invoice?.customerName ??
         d.creditNote?.invoice.customerName ??
@@ -249,20 +256,20 @@ export class SriService {
   /** XML autorizado (lo que se entrega al cliente), o el firmado si aún no se autoriza. */
   async xml(id: string): Promise<{ fileName: string; xml: string }> {
     const d = await this.tp.db.electronicDoc.findUnique({ where: { id } });
-    if (!d?.signedXml) throw new NotFoundException('Este comprobante aún no se firma.');
-    const body = d.signedXml.replace(/^<\?xml[^>]*\?>/, '');
-    const xml =
-      d.status === 'AUTORIZADO'
-        ? '<?xml version="1.0" encoding="UTF-8"?><autorizacion>' +
-          `<estado>AUTORIZADO</estado><numeroAutorizacion>${d.authorizationNumber}</numeroAutorizacion>` +
-          `<fechaAutorizacion>${d.authorizedAt?.toISOString() ?? ''}</fechaAutorizacion>` +
-          `<ambiente>${d.environment}</ambiente><comprobante><![CDATA[${body}]]></comprobante>` +
-          '</autorizacion>'
-        : d.signedXml;
-    return {
-      fileName: `${d.kind === 'FACTURA' ? 'factura' : 'nota-credito'}-${d.number}.xml`,
-      xml,
-    };
+    const file = d && xmlParaCliente(d);
+    if (!file) throw new NotFoundException('Este comprobante aún no se firma.');
+    return file;
+  }
+
+  /** Envía el comprobante autorizado al correo del cliente (o al indicado). */
+  async sendEmail(
+    id: string,
+    to?: string,
+  ): Promise<{ sent: true; to: string } | { sent: false; reason: string }> {
+    // Primero dentro del negocio: no se puede enviar el comprobante de otro.
+    const d = await this.tp.db.electronicDoc.findUnique({ where: { id }, select: { id: true } });
+    if (!d) throw new NotFoundException('No se encontró el comprobante.');
+    return this.worker.sendEmail(id, to);
   }
 
   /** Para el comprobante impreso. */
