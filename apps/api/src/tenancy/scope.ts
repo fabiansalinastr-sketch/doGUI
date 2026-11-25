@@ -47,6 +47,7 @@ export const TENANT_MODELS = new Set([
   'Layaway',
   'LayawayItem',
   'LayawayPayment',
+  'SaleTicket',
 ]);
 
 const WHERE_OPERATIONS = new Set([

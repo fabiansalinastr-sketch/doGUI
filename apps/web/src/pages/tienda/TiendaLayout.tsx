@@ -42,12 +42,13 @@ const TABS = [
 export function TiendaLayout() {
   const { me } = useAuth();
   const owner = me?.user.role === 'DUENO';
+  const seller = me?.user.role === 'VENDEDOR';
   const nav = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   // En el celular las pestañas no caben: se avisa que hay más a la derecha.
   const [more, setMore] = useState(false);
   // Pedidos web nuevos: número en la pestaña y aviso sonoro en cualquier pantalla de la tienda.
-  const summary = useApiGet<OnlineOrdersSummaryDto>('/store-orders/resumen');
+  const summary = useApiGet<OnlineOrdersSummaryDto>(seller ? null : '/store-orders/resumen');
   useLiveReload(LIVE, () => summary.reload());
   const nuevos = summary.data?.nuevos ?? 0;
   useNewOrderAlert(nuevos);
@@ -75,7 +76,10 @@ export function TiendaLayout() {
           className="flex gap-2 overflow-x-auto border-b border-slate-800 bg-slate-950 px-4 py-2"
           aria-label="Secciones de la tienda"
         >
-          {TABS.filter((t) => owner || !t.ownerOnly).map(({ to, label, Icon, end }) => (
+          {(seller
+            ? [{ to: '/tienda/vendedor', label: 'Vender', Icon: ShoppingCart, end: true }]
+            : TABS.filter((t) => owner || !t.ownerOnly)
+          ).map(({ to, label, Icon, end }) => (
             <NavLink
               key={to}
               to={to}

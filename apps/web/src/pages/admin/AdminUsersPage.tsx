@@ -15,9 +15,17 @@ interface Form {
   password: string;
 }
 
-const ROLE_ORDER: Role[] = ['MESERO', 'COCINA', 'CAJERO', 'SUPERVISOR', 'REPARTIDOR', 'DUENO'];
+const ROLE_ORDER: Role[] = [
+  'MESERO',
+  'COCINA',
+  'CAJERO',
+  'VENDEDOR',
+  'SUPERVISOR',
+  'REPARTIDOR',
+  'DUENO',
+];
 /** Roles que tienen sentido en una tienda (sin mesas ni cocina). */
-const STORE_ROLES: Role[] = ['CAJERO', 'REPARTIDOR', 'DUENO'];
+const STORE_ROLES: Role[] = ['CAJERO', 'VENDEDOR', 'REPARTIDOR', 'DUENO'];
 const RESTAURANT_ROLES: Role[] = [
   'MESERO',
   'COCINA',
@@ -34,6 +42,7 @@ const ROLE_COLORS: Record<Role, string> = {
   CAJERO: 'bg-emerald-600/20 text-emerald-200',
   SUPERVISOR: 'bg-violet-600/20 text-violet-200',
   REPARTIDOR: 'bg-rose-600/20 text-rose-200',
+  VENDEDOR: 'bg-violet-600/20 text-violet-200',
 };
 
 export function AdminUsersPage() {
@@ -125,7 +134,7 @@ export function AdminUsersPage() {
           <h2 className="text-2xl font-bold">Usuarios</h2>
           <p className="text-slate-400">
             {store
-              ? 'Caja y repartidores entran con un PIN de 4 dígitos en un dispositivo vinculado. Cada repartidor vincula su celular una vez y ve solo sus entregas.'
+              ? 'Caja, vendedores y repartidores entran con un PIN de 4 dígitos en un dispositivo vinculado. El vendedor arma la venta y la manda a caja; el repartidor ve solo sus entregas.'
               : 'Meseros, cocina, caja, supervisor y repartidores entran con un PIN de 4 dígitos en un dispositivo vinculado. El supervisor ve y maneja mesas y cocina, sin caja ni administración. El repartidor solo ve sus entregas.'}
           </p>
         </div>

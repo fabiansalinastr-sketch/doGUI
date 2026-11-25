@@ -16,6 +16,10 @@ export interface SaleItemInput {
 export interface CreateSaleRequest {
   /** Id de la pantalla (uuid): un reintento no cobra dos veces. */
   clientId: string;
+  /** Ticket de un vendedor que se cobra (la venta queda a su nombre). */
+  ticketId?: string | null;
+  /** Vendedor que atendió (si la caja vende directo); null = la caja. */
+  sellerId?: string | null;
   items: SaleItemInput[];
   discount?: { type: 'MONTO' | 'PORCENTAJE'; value: number; reason: string } | null;
   customer: CustomerInput;
@@ -84,6 +88,8 @@ export interface SaleDto {
     number: string;
     returns: { productName: string; variantLabel: string; quantity: number }[];
   } | null;
+  /** Vendedor que atendió (null = la caja). */
+  sellerName: string | null;
   /** Venta que liquidó un apartado: se pagó con sus abonos. */
   layaway: { number: number; paidCents: number } | null;
   /** Cambios hechos sobre esta venta. */
@@ -121,4 +127,50 @@ export interface ExchangeSaleRequest {
   items: SaleItemInput[];
   customer: CustomerInput;
   payments: PaymentInput[];
+}
+
+// ─────────────────────────── Vendedores ───────────────────────────
+
+export type SaleTicketStatus = 'ABIERTO' | 'COBRADO' | 'ANULADO';
+
+/** Ticket que el vendedor manda a caja con las prendas que el cliente se lleva. */
+export interface SaleTicketDto {
+  id: string;
+  number: number;
+  status: SaleTicketStatus;
+  sellerId: string;
+  sellerName: string;
+  customerName: string | null;
+  createdAt: string;
+  saleId: string | null;
+  saleNumber: string | null;
+  items: {
+    variantId: string;
+    productName: string;
+    variantLabel: string;
+    quantity: number;
+    unitPriceCents: number;
+    /** Stock actual (por si se agotó mientras tanto). */
+    stock: number;
+  }[];
+  totalCents: number;
+}
+
+export interface CreateSaleTicketRequest {
+  clientId: string;
+  items: SaleItemInput[];
+  customerName?: string | null;
+}
+
+/** Ventas por vendedor en un periodo (para comisiones). */
+export interface SellerSalesDto {
+  from: string;
+  to: string;
+  rows: {
+    sellerId: string | null;
+    name: string;
+    sales: number;
+    units: number;
+    totalCents: number;
+  }[];
 }

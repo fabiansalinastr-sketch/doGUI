@@ -16,9 +16,10 @@ import {
   type ProductDto,
   type ProductVariantDto,
   type SaleDto,
+  type SaleTicketDto,
   variantLabel,
 } from '@dogui/shared';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
@@ -28,6 +29,7 @@ import { ic } from '@/lib/icon';
 import { normalize } from '@/lib/text';
 import { uuid } from '@/lib/uuid';
 import { PaymentModal } from '../caja/PaymentModal';
+import { plural } from '../panel/format';
 import { DepositFields } from '@/components/DepositFields';
 import { depositPayments, EMPTY_DEPOSIT } from '@/lib/deposit';
 
@@ -48,9 +50,21 @@ interface Discount {
  * Vender en caja: se escanea cada prenda (un lector USB escribe el código y presiona Enter) o se
  * busca por nombre; se cobra con el mismo cobro de siempre y el stock se descuenta solo.
  */
-export function VenderPage() {
+export function VenderPage({ seller = false }: { seller?: boolean }) {
   const { me } = useAuth();
-  const session = useApiGet<CashSessionDto | undefined>('/cash-sessions/current');
+  // Vendedor: arma la venta y la manda a caja como ticket (no cobra ni necesita caja abierta).
+  const session = useApiGet<CashSessionDto | undefined>(seller ? null : '/cash-sessions/current');
+  const tickets = useApiGet<SaleTicketDto[]>('/sale-tickets');
+  const sellers = useApiGet<{ id: string; name: string }[]>(seller ? null : '/sellers');
+  const [ticket, setTicket] = useState<SaleTicketDto | null>(null);
+  const [sellerId, setSellerId] = useState('');
+  const [sent, setSent] = useState<SaleTicketDto | null>(null);
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    const t = window.setInterval(() => void tickets.reload(), 15_000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const products = useApiGet<ProductDto[]>('/products');
   const [q, setQ] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -174,7 +188,59 @@ export function VenderPage() {
     setCart([]);
     setDiscount(null);
     setClientId(uuid());
+    setTicket(null);
+    setSellerId('');
     void products.reload();
+    void tickets.reload();
+  }
+
+  /** Caja: carga el ticket de un vendedor en la venta (con los precios y stock de hoy). */
+  function loadTicket(t: SaleTicketDto) {
+    const lines: CartLine[] = [];
+    for (const i of t.items) {
+      const p = products.data?.find((x) => x.variants.some((v) => v.id === i.variantId));
+      const v = p?.variants.find((x) => x.id === i.variantId);
+      if (!p || !v) continue;
+      lines.push({ variant: v, productName: p.name, ivaRateBp: p.ivaRateBp, quantity: i.quantity });
+    }
+    setCart(lines);
+    setTicket(t);
+    setSellerId('');
+    setDiscount(null);
+    setProblem(
+      lines.length < t.items.length ? 'Alguna prenda del ticket ya no está disponible.' : null,
+    );
+  }
+
+  /** Vendedor: manda la venta a caja. */
+  async function sendTicket() {
+    setSending(true);
+    setProblem(null);
+    try {
+      const t = await apiFetch<SaleTicketDto>('/sale-tickets', {
+        method: 'POST',
+        body: {
+          clientId,
+          items: cart.map((l) => ({ variantId: l.variant.id, quantity: l.quantity })),
+        },
+      });
+      setSent(t);
+      reset();
+    } catch (e) {
+      setProblem((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function cancelTicket(t: SaleTicketDto) {
+    if (!window.confirm(`¿Anular el ticket #${t.number}?`)) return;
+    try {
+      await apiFetch(`/sale-tickets/${t.id}/cancel`, { method: 'POST' });
+      await tickets.reload();
+    } catch (e) {
+      setProblem((e as Error).message);
+    }
   }
 
   function exchangeBody(extra: { customer: unknown; payments: unknown[] }) {
@@ -213,8 +279,10 @@ export function VenderPage() {
     }
   }
 
-  if (session.loading && !session.data) return <p className="text-slate-400">Cargando…</p>;
-  if (!session.data) {
+  if (!seller && session.loading && !session.data) {
+    return <p className="text-slate-400">Cargando…</p>;
+  }
+  if (!seller && !session.data) {
     return (
       <section className="flex flex-col items-start gap-3 rounded-2xl bg-slate-900 p-6">
         <h2 className="flex items-center gap-2 text-2xl font-bold">
@@ -247,14 +315,91 @@ export function VenderPage() {
             Cancelar cambio
           </Link>
         )}
-        <span className="text-sm text-slate-400">Caja abierta por {session.data.openedByName}</span>
-        <Link to="/caja/cierre" className="btn-secondary text-base">
-          Cerrar caja
-        </Link>
+        {!seller && session.data && (
+          <>
+            <span className="text-sm text-slate-400">
+              Caja abierta por {session.data.openedByName}
+            </span>
+            <Link to="/caja/cierre" className="btn-secondary text-base">
+              Cerrar caja
+            </Link>
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-3">
+          {seller && sent && (
+            <section className="flex flex-col items-center gap-1 rounded-2xl bg-emerald-950/60 p-5 text-center ring-1 ring-emerald-700">
+              <p className="text-lg">Ticket enviado a caja</p>
+              <p className="text-5xl font-extrabold">#{sent.number}</p>
+              <p className="text-emerald-100">
+                {formatCents(sent.totalCents)} · dile al cliente que pase a caja con este número.
+              </p>
+              <button
+                type="button"
+                className="btn-secondary mt-2 text-base"
+                onClick={() => setSent(null)}
+              >
+                Listo
+              </button>
+            </section>
+          )}
+          {!cambioId && !apartado && (tickets.data ?? []).length > 0 && (
+            <section className="flex flex-col gap-2 rounded-2xl bg-slate-900 p-4 ring-1 ring-violet-800">
+              <h3 className="text-xl font-bold">
+                {seller ? 'Mis tickets' : 'Tickets de vendedores'}
+              </h3>
+              <ul className="divide-y divide-slate-800">
+                {(tickets.data ?? []).map((t) => (
+                  <li key={t.id} className="flex flex-wrap items-center gap-2 py-2">
+                    <span className="text-lg font-extrabold">#{t.number}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold">
+                        {seller
+                          ? t.status === 'ABIERTO'
+                            ? 'En caja'
+                            : t.status === 'COBRADO'
+                              ? 'Cobrado'
+                              : 'Anulado'
+                          : t.sellerName}
+                      </span>
+                      {t.customerName && (
+                        <span className="text-slate-400"> · {t.customerName}</span>
+                      )}
+                      <span className="block text-sm text-slate-400">
+                        {plural(
+                          t.items.reduce((n, i) => n + i.quantity, 0),
+                          'prenda',
+                          'prendas',
+                        )}{' '}
+                        · {formatCents(t.totalCents)}
+                      </span>
+                    </span>
+                    {!seller && (
+                      <button
+                        type="button"
+                        className="btn-primary text-base"
+                        disabled={ticket?.id === t.id}
+                        onClick={() => loadTicket(t)}
+                      >
+                        {ticket?.id === t.id ? 'En la venta' : 'Cobrar'}
+                      </button>
+                    )}
+                    {t.status === 'ABIERTO' && (
+                      <button
+                        type="button"
+                        className="btn-secondary px-3 text-base text-red-300"
+                        onClick={() => void cancelTicket(t)}
+                      >
+                        Anular
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {cambioId && (
             <section className="flex flex-col gap-2 rounded-2xl bg-slate-900 p-4 ring-1 ring-sky-800">
               <h3 className="flex items-center gap-2 text-xl font-bold">
@@ -387,7 +532,9 @@ export function VenderPage() {
           <h3 className="flex items-center gap-2 text-xl font-bold">
             <ShoppingCart className="h-5 w-5" aria-hidden /> {cambioId ? 'Se lleva' : 'Venta'}
             {units > 0 && (
-              <span className="text-base font-normal text-slate-400">· {units} prendas</span>
+              <span className="text-base font-normal text-slate-400">
+                · {plural(units, 'prenda', 'prendas')}
+              </span>
             )}
           </h3>
           {cart.length === 0 ? (
@@ -459,7 +606,7 @@ export function VenderPage() {
           )}
 
           <div className="flex flex-wrap gap-2">
-            {owner && !cambioId && !apartado && cart.length > 0 && (
+            {owner && !seller && !cambioId && !apartado && cart.length > 0 && (
               <button
                 type="button"
                 className="btn-secondary text-base"
@@ -482,7 +629,41 @@ export function VenderPage() {
             </p>
           )}
           <ErrorText>{exchangeError}</ErrorText>
-          {apartado ? (
+          {!seller && !cambioId && !apartado && ticket && (
+            <p className="flex items-center justify-between gap-2 rounded-xl bg-violet-950/60 px-3 py-2 text-violet-100">
+              <span>
+                Ticket #{ticket.number} de <strong>{ticket.sellerName}</strong>
+              </span>
+              <button type="button" className="underline" onClick={reset}>
+                Soltar
+              </button>
+            </p>
+          )}
+          {!seller && !cambioId && !apartado && !ticket && (sellers.data ?? []).length > 0 && (
+            <label className="flex items-center gap-2 text-slate-300">
+              <span className="shrink-0">Atendió</span>
+              <Select value={sellerId} onChange={(e) => setSellerId(e.target.value)}>
+                <option value="">Caja (sin vendedor)</option>
+                {(sellers.data ?? []).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+          {seller ? (
+            <button
+              type="button"
+              className="btn-primary h-14 text-xl"
+              disabled={cart.length === 0 || !totals || sending}
+              onClick={() => void sendTicket()}
+            >
+              {totals && cart.length > 0
+                ? `Enviar a caja · ${formatCents(totals.totalCents)}`
+                : 'Enviar a caja'}
+            </button>
+          ) : apartado ? (
             <button
               type="button"
               className="btn-primary h-14 text-xl"
@@ -538,6 +719,8 @@ export function VenderPage() {
                     clientId,
                     items: cart.map((l) => ({ variantId: l.variant.id, quantity: l.quantity })),
                     discount,
+                    ticketId: ticket?.id ?? null,
+                    sellerId: ticket ? null : sellerId || null,
                     ...body,
                   },
                 });

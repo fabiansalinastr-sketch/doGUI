@@ -838,3 +838,18 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   la caja abierta como devolución, `refundCashSessionId`) o no.
 - Los apartados vencidos (pasada la fecha límite) se marcan en ámbar para llamar al cliente
   (botón de WhatsApp con el saldo).
+
+## Tienda: rol Vendedor, tickets y ventas por vendedor
+
+- **2026-11-25** · Rol `VENDEDOR` (solo en tiendas). Entra con PIN y ve una sola pantalla
+  (`/tienda/vendedor`): el mismo Vender, sin caja ni descuentos, con **«Enviar a caja»**, que crea
+  un **ticket numerado** (`SaleTicket`; no separa stock, se revisa al cobrar). Ve sus tickets del
+  día y puede anular los suyos.
+- **Caja**: en Vender aparece «Tickets de vendedores»; «Cobrar» carga el ticket en la venta y al
+  cobrar la venta queda a nombre del vendedor (`Sale.sellerId`) y el ticket, cobrado (un ticket no
+  se cobra dos veces). En una venta directa la caja puede elegir «Atendió: …».
+- **Dueño**: «Ventas por vendedor» en el Resumen (`GET /reports/sellers`): ventas, prendas y monto
+  por vendedor; lo vendido sin vendedor va como «Caja». Un vendedor con ventas no se borra del todo
+  (queda oculto con su historial).
+- Las pruebas de la plataforma ahora comparan solo los roles que les importan (cada rol nuevo ya no
+  las rompe).

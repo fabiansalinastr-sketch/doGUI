@@ -34,7 +34,7 @@ const UUID = new ParseUUIDPipe({ version: '4' });
 export class InventoryController {
   constructor(private readonly inv: InventoryService) {}
 
-  @Roles('CAJERO')
+  @Roles('CAJERO', 'VENDEDOR')
   @Get('products')
   list(@Query('q') q?: string, @Query('archivados') archived?: string): Promise<ProductDto[]> {
     return this.inv.list(typeof q === 'string' ? q.slice(0, 80) : undefined, archived === '1');
@@ -84,7 +84,7 @@ export class InventoryController {
     return this.inv.kardex(id);
   }
 
-  @Roles('CAJERO')
+  @Roles('CAJERO', 'VENDEDOR')
   @Get('variants/codigo/:code')
   byBarcode(@Param('code') code: string): Promise<BarcodeLookupDto> {
     return this.inv.byBarcode(code.slice(0, 32));

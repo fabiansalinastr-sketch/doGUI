@@ -24,6 +24,8 @@ enum Role {
   SUPERVISOR
   /// Lleva los pedidos a domicilio: ve solo sus entregas.
   REPARTIDOR
+  /// Tienda: arma la venta y la manda a caja como ticket (no cobra).
+  VENDEDOR
 }
 
 enum OrderStatus {
@@ -146,6 +148,8 @@ model Restaurant {
   barcodeSeq   Int    @default(0)
   /// Número de los apartados de la tienda (#1, #2…).
   layawaySeq   Int    @default(0)
+  /// Número de los tickets que los vendedores mandan a caja.
+  ticketSeq    Int    @default(0)
 
   /// Tienda online (catálogo por QR en /t/<slug>): si está abierta y cómo se entrega y se paga.
   tiendaOnline          Boolean   @default(false)
@@ -205,6 +209,7 @@ model Restaurant {
   webOrders       WebOrder[]
   driverLocations DriverLocation[]
   layaways        Layaway[]
+  saleTickets     SaleTicket[]
   layawayItems    LayawayItem[]
   layawayPayments LayawayPayment[]
 
@@ -261,6 +266,8 @@ model User {
   location           DriverLocation?
   webDeliveries      WebOrder[]       @relation("WebOrderDriver")
   layawaysCreated    Layaway[]        @relation("LayawayCreatedBy")
+  salesAsSeller      Sale[]           @relation("SaleSeller")
+  saleTickets        SaleTicket[]     @relation("SaleTicketSeller")
   layawayPayments    LayawayPayment[] @relation("LayawayPaymentBy")
 
   @@unique([restaurantId, pinLookup])
@@ -954,6 +961,10 @@ model Sale {
   storeOrder      StoreOrder?   @relation(fields: [storeOrderId], references: [id])
   /// Venta que liquida un apartado: ya se pagó con sus abonos (no lleva pagos propios).
   layaway         Layaway?
+  /// Vendedor que hizo la venta (para sus ventas y comisiones); null = la caja.
+  sellerId        String?       @db.Uuid
+  seller          User?         @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  ticket          SaleTicket?
   exchangeOf      Sale?         @relation("SaleExchange", fields: [exchangeOfId], references: [id])
   exchanges       Sale[]        @relation("SaleExchange")
   cashSession     CashSession   @relation("SaleSession", fields: [cashSessionId], references: [id])
@@ -1288,4 +1299,33 @@ model LayawayPayment {
   @@index([cashSessionId])
   @@index([layawayId])
   @@map("layaway_payments")
+}
+
+/**
+ * Ticket que arma un vendedor y manda a caja: la caja lo abre, lo cobra y la venta queda a nombre
+ * del vendedor. No separa stock (se revisa al cobrar).
+ */
+model SaleTicket {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  clientId     String   @db.Uuid
+  number       Int
+  sellerId     String   @db.Uuid
+  /// ABIERTO | COBRADO | ANULADO
+  status       String   @default("ABIERTO")
+  /// Prendas: [{variantId, quantity}]
+  items        Json
+  customerName String?
+  saleId       String?  @unique @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  seller     User       @relation("SaleTicketSeller", fields: [sellerId], references: [id])
+  sale       Sale?      @relation(fields: [saleId], references: [id])
+
+  @@unique([restaurantId, clientId])
+  @@unique([restaurantId, number])
+  @@index([restaurantId, status])
+  @@map("sale_tickets")
 }

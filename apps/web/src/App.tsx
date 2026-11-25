@@ -125,16 +125,60 @@ export function App() {
           <Route
             path="/tienda"
             element={
-              <RequireAuth roles={['CAJERO']}>
+              <RequireAuth roles={['CAJERO', 'VENDEDOR']}>
                 <TiendaLayout />
               </RequireAuth>
             }
           >
-            <Route path="vender" element={<VenderPage />} />
-            <Route path="ventas" element={<VentasPage />} />
-            <Route path="pedidos" element={<PedidosWebPage />} />
-            <Route path="delivery" element={<DeliveryPage />} />
-            <Route path="apartados" element={<ApartadosPage />} />
+            <Route
+              path="vendedor"
+              element={
+                <RequireAuth roles={['VENDEDOR']}>
+                  <VenderPage seller />
+                </RequireAuth>
+              }
+            />
+            {/* Caja y dueño (el vendedor va a su pantalla). */}
+            <Route
+              path="vender"
+              element={
+                <RequireAuth roles={['CAJERO']}>
+                  <VenderPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="ventas"
+              element={
+                <RequireAuth roles={['CAJERO']}>
+                  <VentasPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="pedidos"
+              element={
+                <RequireAuth roles={['CAJERO']}>
+                  <PedidosWebPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="delivery"
+              element={
+                <RequireAuth roles={['CAJERO']}>
+                  <DeliveryPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="apartados"
+              element={
+                <RequireAuth roles={['CAJERO']}>
+                  <ApartadosPage />
+                </RequireAuth>
+              }
+            />
             <Route
               path="online"
               element={

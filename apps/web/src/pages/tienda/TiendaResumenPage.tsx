@@ -3,6 +3,7 @@ import { formatCents, type InventorySummaryDto, type StoreOnlineSettingsDto } fr
 import { Link } from 'react-router-dom';
 import { ErrorText } from '@/components/ui';
 import { useApiGet } from '@/hooks/useApi';
+import { SellerSales } from './SellerSales';
 import { ic } from '@/lib/icon';
 
 /** Inicio de la tienda: cuánto hay, cuánto vale y qué se está acabando. */
@@ -58,6 +59,8 @@ export function TiendaResumenPage() {
       </div>
 
       <TiendaOnlineCard />
+
+      <SellerSales />
 
       <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-5">
         <h2 className="flex items-center gap-2 text-xl font-bold">

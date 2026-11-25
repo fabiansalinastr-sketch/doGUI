@@ -38,6 +38,7 @@ import { CurrentUser, Roles } from '../auth/decorators';
 import { CashModule, CustomerDtoIn, PaymentDto } from '../cash/cash.controller';
 import { trim } from '../common/dto';
 import { LayawaysController } from './layaways.controller';
+import { TicketsController, TicketsService } from './tickets';
 import { LayawaysService } from './layaways.service';
 import { SalesService } from './sales.service';
 
@@ -71,6 +72,16 @@ class SaleDiscountDto {
 class CreateSaleDto {
   @IsUUID('4', { message: 'Falta el identificador de la venta.' })
   clientId: string;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID('4', { message: 'Ticket no válido.' })
+  ticketId?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID('4', { message: 'Vendedor no válido.' })
+  sellerId?: string | null;
 
   @IsArray()
   @ArrayMinSize(1, { message: 'Agrega al menos una prenda.' })
@@ -231,7 +242,7 @@ export class SalesController {
 
 @Module({
   imports: [CashModule],
-  controllers: [SalesController, LayawaysController],
-  providers: [SalesService, LayawaysService],
+  controllers: [SalesController, LayawaysController, TicketsController],
+  providers: [SalesService, LayawaysService, TicketsService],
 })
 export class SalesModule {}

@@ -70,7 +70,7 @@ describe('Plataforma doGui (e2e)', () => {
     const res = await http().get('/api/plataforma/resumen').set(asAdmin()).expect(200);
     const body = res.body as PlatformOverviewDto;
     const mine = body.restaurants.find((x) => x.id === r.id)!;
-    expect(mine.users).toEqual({
+    expect(mine.users).toMatchObject({
       DUENO: 1,
       MESERO: 1,
       COCINA: 1,

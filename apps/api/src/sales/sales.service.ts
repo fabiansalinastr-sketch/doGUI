@@ -36,6 +36,7 @@ const SALE_INCLUDE = {
   voidedBy: { select: { name: true } },
   exchangeOf: { select: { id: true, number: true } },
   layaway: { select: { number: true, paidCents: true } },
+  seller: { select: { name: true } },
   exchanges: { select: { id: true, number: true, status: true }, orderBy: { createdAt: 'asc' } },
   restaurant: {
     select: { name: true, legalName: true, ruc: true, address: true, phone: true },
@@ -112,9 +113,35 @@ export class SalesService {
     if (dto.discount && actor.role !== 'DUENO') {
       throw new ForbiddenException('Solo el dueño puede dar descuentos.');
     }
+    // Ticket de un vendedor: la venta queda a su nombre y el ticket, cobrado.
+    let sellerId = dto.sellerId ?? null;
+    let ticketId: string | null = null;
+    if (dto.ticketId) {
+      const t = await this.tp.db.saleTicket.findUnique({ where: { id: dto.ticketId } });
+      if (!t) throw new NotFoundException('No se encontró el ticket.');
+      if (t.status !== 'ABIERTO')
+        throw new ConflictException(`El ticket #${t.number} ya no está abierto.`);
+      sellerId = t.sellerId;
+      ticketId = t.id;
+    } else if (sellerId) {
+      const seller = await this.tp.db.user.findFirst({
+        where: { id: sellerId, role: 'VENDEDOR', active: true, deletedAt: null },
+      });
+      if (!seller) throw new BadRequestException('Ese vendedor no existe o está desactivado.');
+    }
     return this.persist(
       {
         clientId: dto.clientId,
+        sellerId,
+        afterSave: ticketId
+          ? async (tx, sale) => {
+              const { count } = await tx.saleTicket.updateMany({
+                where: { id: ticketId!, status: 'ABIERTO' },
+                data: { status: 'COBRADO', saleId: sale.id },
+              });
+              if (count !== 1) throw new ConflictException('Ese ticket ya se cobró. Actualiza.');
+            }
+          : undefined,
         lines: await this.variantLines(dto.items),
         discount: dto.discount ?? null,
         customer: dto.customer,
@@ -321,6 +348,8 @@ export class SalesService {
       exchange?: { ofId: string; ofNumber: string; returns: ExchangeReturn[] };
       /** Ya pagado antes (abonos de un apartado): no se vuelve a cobrar. */
       prepaidCents?: number;
+      /** Vendedor que atendió (para sus ventas y comisiones). */
+      sellerId?: string | null;
       /** Más cambios en la misma transacción (ej.: cerrar el apartado que se liquida). */
       afterSave?: (tx: Tx, sale: { id: string; number: string }) => Promise<void>;
     },
@@ -391,6 +420,7 @@ export class SalesService {
             taxBreakdown: totals.byRate as unknown as Prisma.InputJsonValue,
             createdById: actor.id,
             storeOrderId: input.storeOrderId,
+            sellerId: input.sellerId ?? null,
             exchangeOfId: input.exchange?.ofId ?? null,
             exchangeReturns: input.exchange
               ? (input.exchange.returns as unknown as Prisma.InputJsonValue)
@@ -662,6 +692,7 @@ function toSaleDto(s: SaleRow): SaleDto {
         }
       : null,
     layaway: s.layaway,
+    sellerName: s.seller?.name ?? null,
     exchanges: s.exchanges.map((x) => ({
       id: x.id,
       number: x.number,
