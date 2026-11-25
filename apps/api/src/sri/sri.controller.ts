@@ -96,6 +96,11 @@ export class SriController {
   }
 
   /** XML para entregar al cliente (la pantalla lo guarda como archivo). */
+  @Get('documents/:id/pdf')
+  pdf(@Param('id', ParseUUIDPipe) id: string): Promise<{ fileName: string; base64: string }> {
+    return this.sri.pdf(id);
+  }
+
   @Get('documents/:id/xml')
   xml(@Param('id', ParseUUIDPipe) id: string): Promise<{ fileName: string; xml: string }> {
     return this.sri.xml(id);

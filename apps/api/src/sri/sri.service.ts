@@ -23,6 +23,7 @@ import { FirmaError, leerP12 } from './firma';
 import { SriWorker } from './sri.worker';
 import { xmlParaCliente } from './factura-email';
 import { Mailer } from './mailer';
+import { ridePdf } from './ride';
 
 const PROBLEMS: ElectronicDocStatus[] = ['DEVUELTA', 'NO_AUTORIZADO', 'ERROR'];
 
@@ -259,6 +260,22 @@ export class SriService {
     const file = d && xmlParaCliente(d);
     if (!file) throw new NotFoundException('Este comprobante aún no se firma.');
     return file;
+  }
+
+  /** RIDE en PDF (base64, la pantalla lo guarda como archivo). */
+  async pdf(id: string): Promise<{ fileName: string; base64: string }> {
+    const d = await this.tp.db.electronicDoc.findUnique({ where: { id } });
+    const file = d && xmlParaCliente(d);
+    if (!d?.signedXml || !file) throw new NotFoundException('Este comprobante aún no se firma.');
+    const r = await this.tp.db.restaurant.findUniqueOrThrow({ where: { id: d.restaurantId } });
+    const pdf = await ridePdf({
+      signedXml: d.signedXml,
+      status: d.status,
+      authorizationNumber: d.authorizationNumber,
+      authorizedAt: d.authorizedAt,
+      timeZone: r.timezone,
+    });
+    return { fileName: file.fileName.replace(/xml$/, 'pdf'), base64: pdf.toString('base64') };
   }
 
   /** Envía el comprobante autorizado al correo del cliente (o al indicado). */

@@ -1,6 +1,7 @@
 import { formatCents } from '@dogui/shared';
 import { type ElectronicDoc, type Prisma } from '@prisma/client';
 import { type MailMessage } from './mailer';
+import { ridePdf } from './ride';
 
 type Db = Prisma.TransactionClient;
 
@@ -87,7 +88,7 @@ ${fila('Emisor', `${r.legalName || r.name} · RUC ${r.ruc ?? ''}`)}
 ${fila('Autorización SRI', d.authorizationNumber ?? d.accessKey)}
 </table>
 ${d.environment === 'PRUEBAS' ? '<p style="color:#b45309"><b>Ambiente de pruebas: este comprobante no tiene validez tributaria.</b></p>' : ''}
-<p>Adjuntamos el archivo XML autorizado por el SRI. Puedes verificarlo en
+<p>Adjuntamos tu comprobante en PDF y el archivo XML autorizado por el SRI. Puedes verificarlo en
 <a href="https://srienlinea.sri.gob.ec">srienlinea.sri.gob.ec</a> con el número de autorización.</p>
 <p style="color:#777;font-size:12px">Enviado con doGui. Si no esperabas este correo, puedes ignorarlo.</p>
 </body></html>`;
@@ -97,6 +98,22 @@ ${d.environment === 'PRUEBAS' ? '<p style="color:#b45309"><b>Ambiente de pruebas
     fromName: r.name,
     subject: `${tipo} ${d.number} · ${r.name}`,
     html,
-    attachments: file ? [{ name: file.fileName, content: Buffer.from(file.xml, 'utf8') }] : [],
+    attachments: [
+      ...(d.signedXml
+        ? [
+            {
+              name: file!.fileName.replace(/xml$/, 'pdf'),
+              content: await ridePdf({
+                signedXml: d.signedXml,
+                status: d.status,
+                authorizationNumber: d.authorizationNumber,
+                authorizedAt: d.authorizedAt,
+                timeZone: r.timezone,
+              }),
+            },
+          ]
+        : []),
+      ...(file ? [{ name: file.fileName, content: Buffer.from(file.xml, 'utf8') }] : []),
+    ],
   };
 }

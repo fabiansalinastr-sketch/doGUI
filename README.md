@@ -1,9 +1,11 @@
 # Dogui
 
-Sistema de gestión para restaurantes en Ecuador: pedidos desde el celular del mesero, pantallas de
-cocina por estación en tiempo real, caja y panel del dueño.
+Sistema de gestión para restaurantes **y tiendas** en Ecuador: pedidos desde el celular del mesero,
+pantallas de cocina por estación en tiempo real, caja, panel del dueño, y para tiendas inventario,
+ventas de mostrador, apartados y tienda online.
 
-> Estado: **Fase 1 completa (etapa 9 — panel del dueño)**.
+> Estado: **Fase 1 completa (etapa 9 — panel del dueño)**. Después se añadieron el **módulo de tienda**
+> (inventario, ventas, apartados, tienda online), **delivery** y **facturación electrónica del SRI**.
 
 > **¿Vas a instalarlo en un restaurante?** Sigue la [guía de instalación](docs/guia-instalacion.md).
 
@@ -268,8 +270,7 @@ Entra con el PIN de caja (`5555`) o como dueño y abre **Caja** (`/caja`):
 | `GET /api/invoices/:id`             | Datos del comprobante para imprimir          |
 
 Todas son para cajero y dueño. Eventos nuevos: `cash.sessionUpdated` y `bill.paid` (a caja y
-dueño). La facturación es **simulada** (`FacturacionService`): la integración con el SRI será
-otra implementación.
+dueño). La facturación electrónica con el SRI se describe en «Facturación electrónica (SRI) y correo».
 
 ## Panel del dueño (etapa 9)
 
@@ -413,6 +414,80 @@ pnpm docker:usuario:clave -- --correo dueno@restaurante.ec --clave "Nueva-2026"
   tu logo, con vista previa. Los carteles QR usan el mismo estilo.
 - **Caja:** «A nombre de» para consumidor final; en transferencias, titular y **foto del
   comprobante** (privada: solo caja y dueño la ven, desde el comprobante).
+
+## Módulo de tienda (boutiques y comercios)
+
+Dogui sirve para dos tipos de negocio: **restaurante** y **tienda**. Cada negocio elige uno al
+crearse (`businessType`: `RESTAURANTE` o `TIENDA`). La tienda comparte con el restaurante los
+usuarios, dispositivos con PIN, caja, facturación y panel, pero cambia mesas y cocina por
+inventario y ventas de mostrador.
+
+Crear una tienda nueva: desde el panel de plataforma (`/plataforma` → **Nuevo negocio**), eligiendo el
+tipo **TIENDA**. El script `pnpm restaurante:crear` crea siempre restaurantes. La tienda entra por `/tienda`.
+
+### Quién usa qué
+
+| Rol      | Qué hace en la tienda                                                                 |
+| -------- | ------------------------------------------------------------------------------------- |
+| Dueño    | Todo: resumen, productos, entrada de mercadería, tienda online, usuarios y ajustes    |
+| Cajero   | Vender, cobrar tickets, ventas, apartados, pedidos web y delivery                     |
+| Vendedor | Arma la venta y la manda a caja como **ticket** (no cobra); ve sus ventas (`/tienda/vendedor`) |
+| Repartidor | Ve solo sus entregas a domicilio (`/reparto`)                                       |
+
+### Secciones (`/tienda`)
+
+- **Resumen** (dueño): ventas e indicadores de la tienda.
+- **Vender:** busca por nombre o escanea el código de barras, elige talla y color, y cobra
+  (efectivo, tarjeta, transferencia o mixto). Usa la misma caja y numeración que el resto del negocio.
+- **Ventas:** historial con detalle y comprobante; **cambio** de talla o color (con crédito y cobro de
+  la diferencia) y **anulación**. Incluye ventas por vendedor.
+- **Apartados:** el cliente deja un abono y se lleva el producto al liquidar; cada abono y la
+  liquidación tienen comprobante, y se puede cancelar.
+- **Pedidos web:** pedidos de la tienda online; se confirman, se preparan y se entregan o retiran.
+- **Delivery:** zonas con costo, repartidores con ubicación en vivo, tiempos y reporte.
+- **Tienda online** (dueño): catálogo público por QR en `/t/<slug>`, con retiro y/o envío a
+  domicilio, costo de envío, WhatsApp y datos de pago; se puede pausar.
+- **Productos** (dueño): productos con **variantes** de talla y color, precio, IVA, imagen y
+  archivado. **Etiquetas** imprime códigos de barras (EAN-13 internos que empiezan en 2).
+- **Entrada de mercadería** (dueño): registra compras y ajustes; cada variante tiene su **kardex**
+  (movimientos de stock).
+
+### API de la tienda
+
+| Método y ruta                                        | Para qué                                       |
+| ---------------------------------------------------- | ---------------------------------------------- |
+| `GET/POST/PATCH /api/products`, `/api/products/:id`  | Productos y variantes                          |
+| `POST /api/products/:id/archive` / `restore`         | Archivar y recuperar                           |
+| `GET /api/variants/:id/kardex`, `/variants/codigo/:c`| Kardex y búsqueda por código de barras         |
+| `POST /api/stock/entries`, `/api/stock/adjust`       | Entradas y ajustes de stock                    |
+| `GET /api/inventory/summary`                         | Resumen del inventario                         |
+| `POST /api/sales`, `GET /api/sales[/:id]`            | Ventas de mostrador                            |
+| `POST /api/sales/:id/exchange` / `void`              | Cambios y anulaciones                          |
+| `POST /api/store-orders/:id/charge`                  | Cobrar un ticket o pedido web en caja          |
+| `GET/POST /api/layaways`, `/:id/payments`, `/complete`, `/cancel` | Apartados                         |
+| `GET/PATCH /api/store-online`, `pause`, `resume`     | Configuración de la tienda online              |
+| `GET /api/tienda-publica/:slug`, `POST …/pedidos`    | Catálogo y pedidos públicos (sin login)        |
+| `GET /api/store-orders`, `/:id/advance`, `/cancel`   | Pedidos de la tienda online                    |
+
+## Delivery y pedidos web (restaurante y tienda)
+
+- **Restaurante:** los clientes piden desde `/pedir/<slug>` (retiro o domicilio); el personal los
+  gestiona en **Pedidos web** (`/pedidos-web`) y **Delivery** (`/delivery`).
+- **Zonas de entrega** con costo (`/api/delivery-zones`), **repartidores** (rol Repartidor) que
+  comparten su ubicación y marcan *salió* y *entregado*, y reporte de pedidos online y tiempos.
+- El cliente sigue su pedido con un enlace (`/pedir/<slug>/pedido/<token>` o
+  `/t/<slug>/pedido/<token>`).
+
+## Facturación electrónica (SRI) y correo
+
+La facturación **ya no es simulada**: Dogui emite facturas electrónicas directamente al SRI
+(firma XML con el certificado `.p12`, envío, autorización y reintentos en segundo plano).
+
+- **Administrar → SRI** (`/admin/sri`): carga de la firma electrónica (`.p12`) y datos de emisión.
+- El comprobante autorizado se envía por **correo al cliente** (Brevo). Variables en `.env`:
+  `SRI_CERT_KEY` (clave que cifra las firmas `.p12` guardadas; mínimo 32 caracteres), `BREVO_API_KEY` y `MAIL_FROM`.
+- Hay un script para configurar el correo en el servidor sin exponer la clave.
+- Contacto de privacidad y documentos legales: carpeta [docs/legal](docs/legal).
 
 ## Modelo de datos
 

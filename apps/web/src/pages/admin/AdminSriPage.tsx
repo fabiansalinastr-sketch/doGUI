@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Download,
   FileKey2,
+  FileText,
   Mail,
   RefreshCw,
   ShieldCheck,
@@ -125,6 +126,22 @@ export function AdminSriPage() {
       apiFetch<{ fileName: string; xml: string }>(`/sri/documents/${id}/xml`),
     );
     if (r) downloadText(r.fileName, r.xml, 'application/xml');
+  }
+
+  async function pdf(id: string) {
+    const r = await act.run(() =>
+      apiFetch<{ fileName: string; base64: string }>(`/sri/documents/${id}/pdf`),
+    );
+    if (!r) return;
+    const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = r.fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 
   async function email(x: ElectronicDocDto) {
@@ -339,14 +356,24 @@ export function AdminSriPage() {
                     </button>
                   )}
                   {x.status !== 'PENDIENTE' && x.status !== 'ERROR' && (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={act.busy}
-                      onClick={() => void xml(x.id)}
-                    >
-                      <Download className={ic} aria-hidden /> XML
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={act.busy}
+                        onClick={() => void pdf(x.id)}
+                      >
+                        <FileText className={ic} aria-hidden /> PDF
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={act.busy}
+                        onClick={() => void xml(x.id)}
+                      >
+                        <Download className={ic} aria-hidden /> XML
+                      </button>
+                    </>
                   )}
                   {x.status === 'AUTORIZADO' && d.mailConfigured && (
                     <button

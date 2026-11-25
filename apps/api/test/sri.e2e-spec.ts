@@ -280,12 +280,21 @@ describe('Facturación electrónica directa con el SRI (e2e)', () => {
     expect(mailer.sent[0]!.subject).toMatch(/^Factura 001-001-\d{9} · /);
     expect(mailer.sent[0]!.html).toContain('Ana Mora');
     expect(mailer.sent[0]!.html).toContain('Ambiente de pruebas');
-    expect(mailer.sent[0]!.attachments![0]!.content.toString()).toContain(
-      '<estado>AUTORIZADO</estado>',
-    );
+    const [pdfAtt, xmlAtt] = mailer.sent[0]!.attachments!;
+    expect(pdfAtt!.name).toMatch(/^factura-.*\.pdf$/);
+    expect(pdfAtt!.content.subarray(0, 4).toString()).toBe('%PDF');
+    expect(xmlAtt!.content.toString()).toContain('<estado>AUTORIZADO</estado>');
     const fact = list.find((x) => x.kind === 'FACTURA')!;
     expect(fact).toMatchObject({ emailTo: 'ana@example.com', emailError: null });
     expect(fact.emailedAt).not.toBeNull();
+
+    // RIDE en PDF para descargar (solo el dueño del negocio).
+    const pdf = (
+      await http().get(`/api/sri/documents/${fact.id}/pdf`).set(bearer(sa.owner)).expect(200)
+    ).body as { fileName: string; base64: string };
+    expect(pdf.fileName).toMatch(/\.pdf$/);
+    expect(Buffer.from(pdf.base64, 'base64').subarray(0, 4).toString()).toBe('%PDF');
+    await http().get(`/api/sri/documents/${fact.id}/pdf`).set(bearer(st.owner)).expect(404);
   });
 
   it('tienda: venta y anulación; rechazo, SRI caído y reenvío', async () => {

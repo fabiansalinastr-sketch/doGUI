@@ -904,3 +904,12 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - Un fallo del correo nunca afecta la autorización. El dueño puede enviarlo o reenviarlo desde
   Facturación SRI, también a otro correo (p. ej. si era consumidor final y lo pide después).
 - Sin PDF todavía: el correo hace de resumen y el XML es el comprobante válido ante el SRI.
+
+## RIDE en PDF
+
+- **2026-11-25 · El PDF se arma desde el XML firmado** (`src/sri/ride.ts`, pdfkit + bwip-js), no
+  desde la base: lo impreso coincide siempre con lo que recibió el SRI. Lleva los datos del
+  emisor, número de autorización, ambiente, clave de acceso con código de barras (Code 128),
+  comprador, detalle, subtotales por tarifa, IVA, servicio (propina), total, forma de pago e
+  información adicional. En pruebas lo dice en el documento.
+- Se adjunta al correo junto al XML y se descarga desde Facturación SRI («PDF»).
