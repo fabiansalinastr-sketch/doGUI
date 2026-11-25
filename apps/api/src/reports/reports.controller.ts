@@ -1,5 +1,5 @@
 import { Controller, Get, Module, Query } from '@nestjs/common';
-import { type LiveReportDto, type PeriodReportDto } from '@dogui/shared';
+import { type DeliveryReportDto, type LiveReportDto, type PeriodReportDto } from '@dogui/shared';
 import { IsString, Matches } from 'class-validator';
 import { Roles } from '../auth/decorators';
 import { ReportsService } from './reports.service';
@@ -25,6 +25,11 @@ export class ReportsController {
   @Get('live')
   live(): Promise<LiveReportDto> {
     return this.reports.live();
+  }
+
+  @Get('delivery')
+  delivery(@Query() q: PeriodQuery): Promise<DeliveryReportDto> {
+    return this.reports.delivery({ from: q.from, to: q.to });
   }
 
   @Get('period')

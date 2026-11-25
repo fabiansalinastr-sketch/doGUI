@@ -15,6 +15,8 @@ import {
   type HourRow,
   type LiveReportDto,
   localDateKey,
+  type DeliveryReportDto,
+  eachDay,
   maskIdentifier,
   type PayMethod,
   type PeriodReportDto,
@@ -257,6 +259,177 @@ export class ReportsService {
       customers,
       cancellations: cancellations.rows,
       discounts: discounts.rows,
+    };
+  }
+
+  // ─────────────────────────── Delivery ───────────────────────────
+
+  /**
+   * Pedidos online del periodo (tienda o restaurante, por fecha en que se hicieron): cuántos,
+   * cuánto, por zona y por repartidor, y los tiempos promedio de cada etapa.
+   */
+  async delivery(range: DateRange): Promise<DeliveryReportDto> {
+    const today = this.today();
+    const error = validateRange(range, today);
+    if (error) throw new BadRequestException(error);
+    const b = await this.bounds(range);
+    const r = await this.tp.db.restaurant.findFirstOrThrow({ select: { businessType: true } });
+    const inPeriod = { createdAt: { gte: b.start, lt: b.end } };
+
+    type Row = {
+      createdAt: Date;
+      status: string;
+      delivery: string;
+      zoneName: string | null;
+      totalCents: number;
+      shippingCents: number;
+      departedAt: Date | null;
+      deliveredAt: Date | null;
+      driverName: string | null;
+      acceptedAt: Date | null;
+      readyAt: Date | null;
+    };
+    let rows: Row[];
+    let onlineCents = 0;
+    let totalCents = 0;
+
+    if (r.businessType === 'TIENDA') {
+      const [orders, sold, online] = await Promise.all([
+        this.tp.db.storeOrder.findMany({
+          where: inPeriod,
+          include: { driver: { select: { name: true } } },
+        }),
+        this.tp.db.sale.aggregate({
+          where: { status: 'VENDIDA', createdAt: { gte: b.start, lt: b.end } },
+          _sum: { totalCents: true },
+        }),
+        this.tp.db.sale.aggregate({
+          where: {
+            status: 'VENDIDA',
+            storeOrderId: { not: null },
+            createdAt: { gte: b.start, lt: b.end },
+          },
+          _sum: { totalCents: true },
+        }),
+      ]);
+      rows = orders.map((o) => ({
+        ...o,
+        driverName: o.driver?.name ?? null,
+        acceptedAt: null,
+        readyAt: null,
+      }));
+      totalCents = sold._sum.totalCents ?? 0;
+      onlineCents = online._sum.totalCents ?? 0;
+    } else {
+      const paidInPeriod = { status: 'PAGADA' as const, paidAt: { gte: b.start, lt: b.end } };
+      const [orders, paid, online] = await Promise.all([
+        this.tp.db.webOrder.findMany({
+          where: inPeriod,
+          include: {
+            driver: { select: { name: true } },
+            order: {
+              select: {
+                openedAt: true,
+                items: {
+                  where: { status: { not: 'CANCELADO' }, dish: { systemKind: null } },
+                  select: { readyAt: true },
+                },
+              },
+            },
+          },
+        }),
+        this.tp.db.bill.aggregate({ where: paidInPeriod, _sum: { totalCents: true } }),
+        this.tp.db.bill.aggregate({
+          where: { ...paidInPeriod, order: { webOrder: { isNot: null } } },
+          _sum: { totalCents: true },
+        }),
+      ]);
+      rows = orders.map((o) => {
+        const ready = o.order?.items.map((i) => i.readyAt).filter((d): d is Date => !!d) ?? [];
+        return {
+          ...o,
+          driverName: o.driver?.name ?? null,
+          acceptedAt: o.order?.openedAt ?? null,
+          // La cocina terminó cuando estuvo listo el último plato.
+          readyAt:
+            ready.length > 0 && ready.length === (o.order?.items.length ?? 0)
+              ? new Date(Math.max(...ready.map((d) => d.getTime())))
+              : null,
+        };
+      });
+      totalCents = paid._sum.totalCents ?? 0;
+      onlineCents = online._sum.totalCents ?? 0;
+    }
+
+    const delivered = rows.filter((o) => o.status === 'ENTREGADO');
+    const avgMin = (pairs: [Date | null, Date | null][]): number | null => {
+      const ms = pairs
+        .filter((p): p is [Date, Date] => !!p[0] && !!p[1] && p[1] >= p[0])
+        .map(([a, z]) => z.getTime() - a.getTime());
+      return ms.length ? Math.round(ms.reduce((x, y) => x + y, 0) / ms.length / MINUTE) : null;
+    };
+    const revenue = delivered.reduce((s, o) => s + o.totalCents, 0);
+
+    const daily = new Map<string, { orders: number; revenueCents: number }>();
+    for (const o of rows) {
+      const k = localDateKey(o.createdAt, TZ);
+      const d = daily.get(k) ?? { orders: 0, revenueCents: 0 };
+      d.orders += 1;
+      if (o.status === 'ENTREGADO') d.revenueCents += o.totalCents;
+      daily.set(k, d);
+    }
+    const zones = new Map<
+      string,
+      { orders: number; revenueCents: number; shippingCents: number }
+    >();
+    for (const o of delivered.filter((x) => x.delivery === 'ENVIO')) {
+      const k = o.zoneName ?? 'Sin zona';
+      const z = zones.get(k) ?? { orders: 0, revenueCents: 0, shippingCents: 0 };
+      z.orders += 1;
+      z.revenueCents += o.totalCents;
+      z.shippingCents += o.shippingCents;
+      zones.set(k, z);
+    }
+    const drivers = new Map<string, Row[]>();
+    for (const o of delivered.filter((x) => x.delivery === 'ENVIO' && x.driverName)) {
+      drivers.set(o.driverName!, [...(drivers.get(o.driverName!) ?? []), o]);
+    }
+    const shipped = delivered.filter((o) => o.delivery === 'ENVIO');
+
+    return {
+      ...range,
+      days: daysInRange(range),
+      totals: {
+        orders: rows.length,
+        delivered: delivered.length,
+        cancelled: rows.filter((o) => o.status === 'CANCELADO').length,
+        domicilio: shipped.length,
+        retiro: delivered.length - shipped.length,
+        revenueCents: revenue,
+        shippingCents: delivered.reduce((s, o) => s + o.shippingCents, 0),
+        avgTicketCents: averageCents(revenue, delivered.length),
+      },
+      times: {
+        acceptMinutes: avgMin(rows.map((o) => [o.createdAt, o.acceptedAt])),
+        prepMinutes: avgMin(rows.map((o) => [o.acceptedAt, o.readyAt])),
+        roadMinutes: avgMin(shipped.map((o) => [o.departedAt, o.deliveredAt])),
+        totalMinutes: avgMin(delivered.map((o) => [o.createdAt, o.deliveredAt])),
+      },
+      share: { onlineCents, totalCents },
+      daily: eachDay(range).map((date) => ({
+        date,
+        ...(daily.get(date) ?? { orders: 0, revenueCents: 0 }),
+      })),
+      byZone: [...zones.entries()]
+        .map(([zone, z]) => ({ zone, ...z }))
+        .sort((a, z) => z.orders - a.orders),
+      byDriver: [...drivers.entries()]
+        .map(([name, list]) => ({
+          name,
+          deliveries: list.length,
+          avgRoadMinutes: avgMin(list.map((o) => [o.departedAt, o.deliveredAt])),
+        }))
+        .sort((a, z) => z.deliveries - a.deliveries),
     };
   }
 

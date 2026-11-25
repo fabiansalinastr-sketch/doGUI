@@ -3,6 +3,7 @@ import { type INestApplication } from '@nestjs/common';
 import {
   type CashSessionDto,
   type DeliveryOverviewDto,
+  type DeliveryReportDto,
   type ProductDto,
   type PublicStoreOrderDto,
   type SaleDto,
@@ -203,6 +204,33 @@ describe('Tienda: cobrar en caja los pedidos online y limpieza a los 60 días (e
     const pub = (await http().get(`/api/tienda-publica/pedido/${order.trackingToken}`).expect(200))
       .body as PublicStoreOrderDto;
     expect(pub.paid).toBe(true);
+
+    // Reporte de delivery (solo el dueño).
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' }).format(
+      new Date(),
+    );
+    await http()
+      .get(`/api/reports/delivery?from=${today}&to=${today}`)
+      .set(bearer(sa.cashier))
+      .expect(403);
+    const rep = (
+      await http()
+        .get(`/api/reports/delivery?from=${today}&to=${today}`)
+        .set(bearer(sa.owner))
+        .expect(200)
+    ).body as DeliveryReportDto;
+    expect(rep.totals).toMatchObject({
+      orders: 1,
+      delivered: 1,
+      domicilio: 1,
+      retiro: 0,
+      revenueCents: 2200,
+      shippingCents: 200,
+    });
+    expect(rep.share).toEqual({ onlineCents: 2200, totalCents: 2200 });
+    expect(rep.byDriver).toEqual([expect.objectContaining({ name: 'Rosa Mite', deliveries: 1 })]);
+    expect(rep.times.roadMinutes).not.toBeNull();
+    expect(rep.times.acceptMinutes).toBeNull();
   });
 
   it('anular la venta cancela el pedido y devuelve las prendas una sola vez', async () => {

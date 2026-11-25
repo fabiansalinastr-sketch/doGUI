@@ -286,3 +286,35 @@ export function maskIdentifier(value: string): string {
   if (value.length <= 6) return value;
   return `${value.slice(0, 3)}${'•'.repeat(Math.min(value.length - 7, 6))}${value.slice(-4)}`;
 }
+
+// ─────────────────────────── Reporte de delivery ───────────────────────────
+
+/** Pedidos online (tienda o restaurante) de un periodo, por fecha en que se hicieron. */
+export interface DeliveryReportDto extends DateRange {
+  days: number;
+  totals: {
+    /** Pedidos recibidos en el periodo (todos los estados). */
+    orders: number;
+    delivered: number;
+    cancelled: number;
+    /** Entregados por tipo. */
+    domicilio: number;
+    retiro: number;
+    /** Monto de los entregados (lo que pagó el cliente) y lo cobrado por envío. */
+    revenueCents: number;
+    shippingCents: number;
+    avgTicketCents: number;
+  };
+  /** Promedios en minutos (null = sin datos). Aceptar y preparar solo existen en restaurantes. */
+  times: {
+    acceptMinutes: number | null;
+    prepMinutes: number | null;
+    roadMinutes: number | null;
+    totalMinutes: number | null;
+  };
+  /** Ventas online frente al total del negocio en el periodo (cobrado en caja). */
+  share: { onlineCents: number; totalCents: number };
+  daily: { date: string; orders: number; revenueCents: number }[];
+  byZone: { zone: string; orders: number; revenueCents: number; shippingCents: number }[];
+  byDriver: { name: string; deliveries: number; avgRoadMinutes: number | null }[];
+}

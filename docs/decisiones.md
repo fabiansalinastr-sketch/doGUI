@@ -795,3 +795,14 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   no tiene ese panel, así que no podía vincular la caja ni el celular de un repartidor. Ahora
   está en Administración → «Dispositivos» para los dos tipos de negocio (y con acceso desde
   Usuarios). La página de vincular sugiere nombres según el negocio y vuelve a Dispositivos.
+
+## Reporte de delivery
+
+- **2026-11-24** · En la pestaña Delivery (solo el dueño, tienda y restaurante):
+  `GET /reports/delivery?from&to` con los pedidos online del periodo (por fecha en que se
+  hicieron): recibidos, entregados, cancelados, a domicilio y retiro; lo vendido (entregados) y
+  lo cobrado por envíos; la parte online de lo cobrado en caja (restaurante: cuentas de pedidos
+  online; tienda: ventas enlazadas a pedidos web); pedidos por día; zonas y repartidores.
+  Tiempos promedio: aceptar (pedido → apertura del pedido interno) y preparar (→ último plato
+  listo, sin la línea del envío) solo en restaurantes; en camino (salida → entrega) y total
+  (pedido → entrega) en ambos. Se calcula en la app (volumen chico) y no en SQL.

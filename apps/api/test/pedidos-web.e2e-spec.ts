@@ -4,6 +4,7 @@ import {
   type BillingOverviewDto,
   type DeliveryJobDto,
   type DeliveryOverviewDto,
+  type DeliveryReportDto,
   type DishDto,
   type MenuResponse,
   type PublicMenuDto,
@@ -288,6 +289,22 @@ describe('Restaurante: pedidos online a domicilio y retiro (e2e)', () => {
     const paid = (await http().get(`/api/pedir-publico/pedido/${envio.trackingToken}`).expect(200))
       .body as PublicWebOrderDto;
     expect(paid).toMatchObject({ stage: 'ENTREGADO', paid: true });
+
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' }).format(
+      new Date(),
+    );
+    const rep = (
+      await http()
+        .get(`/api/reports/delivery?from=${today}&to=${today}`)
+        .set(bearer(sa.owner))
+        .expect(200)
+    ).body as DeliveryReportDto;
+    expect(rep.totals).toMatchObject({ orders: 1, delivered: 1, domicilio: 1 });
+    expect(rep.byZone).toEqual([expect.objectContaining({ zone: 'Centro', orders: 1 })]);
+    expect(rep.byDriver).toEqual([expect.objectContaining({ name: 'Diego Paz', deliveries: 1 })]);
+    expect(rep.share.onlineCents).toBe(envio.totalCents);
+    expect(rep.times.acceptMinutes).not.toBeNull();
+    expect(rep.times.prepMinutes).not.toBeNull();
   });
 
   it('retiro en el local; cancelar antes y después de aceptar', async () => {

@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { DeliveryZonesEditor } from '@/components/DeliveryZonesEditor';
+import { DeliveryReport } from './DeliveryReport';
 import { ErrorText, Select } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
@@ -274,6 +275,8 @@ export function DeliveryPage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTAURAN
           ))}
         </ul>
       </section>
+
+      {owner && <DeliveryReport restaurant={kind === 'RESTAURANTE'} />}
 
       {owner && (
         <>
