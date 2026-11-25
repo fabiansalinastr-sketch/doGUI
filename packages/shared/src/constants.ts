@@ -28,4 +28,4 @@ export const Rooms = {
 } as const;
 
 /** Correo de privacidad que se muestra en el aviso público. Complétalo con el tuyo. */
-export const PRIVACY_CONTACT_EMAIL = '';
+export const PRIVACY_CONTACT_EMAIL = 'doguidev@gmail.com';

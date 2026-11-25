@@ -4,7 +4,7 @@
 
 ## 1. Quiénes somos
 
-doGui es un sistema de gestión para restaurantes (pedidos desde el celular del mesero, pantallas de cocina, caja y panel del dueño), operado por **`[Nombre o razón social]`**, RUC `[RUC]`, con domicilio en `[dirección]`, correo de contacto de privacidad: **`[correo-privacidad@dominio]`**.
+doGui es un sistema de gestión para restaurantes (pedidos desde el celular del mesero, pantallas de cocina, caja y panel del dueño), operado por **`[Nombre o razón social]`**, RUC `[RUC]`, con domicilio en `[dirección]`, correo de contacto de privacidad: **`doguidev@gmail.com`**.
 
 ## 2. Cuál es nuestro papel
 
@@ -83,7 +83,7 @@ Al abrir WhatsApp (Meta) o Google Maps, los datos indicados pasan a esas empresa
 
 Tienes derecho a: **ser informado**, **acceder** a tus datos, **rectificarlos**, **eliminarlos**, **oponerte** a su tratamiento, **suspenderlo**, **portarlos** y **no ser objeto de decisiones automatizadas**.
 
-**Cómo ejercerlos:** escribe a `[correo-privacidad@dominio]` indicando tu nombre y tu documento o teléfono, y qué derecho quieres ejercer. Respondemos en un máximo de `[15]` días. Si eres cliente de un restaurante, podemos trasladar tu solicitud al restaurante.
+**Cómo ejercerlos:** escribe a `doguidev@gmail.com` indicando tu nombre y tu documento o teléfono, y qué derecho quieres ejercer. Respondemos en un máximo de `[15]` días. Si eres cliente de un restaurante, podemos trasladar tu solicitud al restaurante.
 
 **Sobre la eliminación:** cuando lo pides, **borramos tu cédula/RUC, nombre, teléfono y correo** de la ficha de cliente y quitamos tu correo, teléfono y «a nombre de» de tus comprobantes. Por obligación tributaria, los comprobantes ya emitidos **conservan el nombre y el documento del comprador** durante el plazo legal. Te lo informaremos al responder. Dejamos un registro de que la eliminación se hizo, sin datos personales.
 

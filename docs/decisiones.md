@@ -887,3 +887,9 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   venta nueva lleva el crédito como descuento); el envío automático del XML por correo al cliente
   todavía no existe. Probado contra el SRI de pruebas: la conexión y la respuesta funcionan; la
   validación final será con la firma y el RUC reales del primer negocio.
+
+## Correo de contacto de privacidad
+
+- **2026-11-25 · `doguidev@gmail.com`** (`PRIVACY_CONTACT_EMAIL`): aparece en el aviso de privacidad
+  que aceptan los clientes (`/privacidad`) y en la política (`docs/legal`) para pedir, corregir o
+  borrar sus datos.
