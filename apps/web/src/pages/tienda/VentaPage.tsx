@@ -1,4 +1,4 @@
-import { Ban, Printer } from 'lucide-react';
+import { ArrowLeftRight, Ban, Printer } from 'lucide-react';
 import {
   formatCents,
   formatRate,
@@ -71,12 +71,38 @@ export function VentaPage() {
         <Link to="/tienda/ventas" className="btn-secondary">
           Ventas
         </Link>
+        {s.status === 'VENDIDA' &&
+          s.items.some((i) => i.variantId && i.quantity > i.returnedQty) && (
+            <Link to={`/tienda/vender?cambio=${s.id}`} className="btn-secondary">
+              <ArrowLeftRight className={ic} aria-hidden /> Cambio
+            </Link>
+          )}
         {s.status === 'VENDIDA' && me?.user.role === 'DUENO' && (
           <button type="button" className="btn-secondary" onClick={() => setVoiding(true)}>
             <Ban className={ic} aria-hidden /> Anular
           </button>
         )}
       </div>
+      {(s.exchangeOf || s.exchanges.length > 0) && (
+        <div className="no-print flex max-w-sm flex-col gap-1 text-center text-sm text-slate-800">
+          {s.exchangeOf && (
+            <p>
+              Cambio de la venta{' '}
+              <Link to={`/tienda/venta/${s.exchangeOf.id}`} className="font-semibold underline">
+                {s.exchangeOf.number}
+              </Link>
+            </p>
+          )}
+          {s.exchanges.map((x) => (
+            <p key={x.id}>
+              {x.voided ? 'Cambio anulado' : 'Tuvo un cambio'}:{' '}
+              <Link to={`/tienda/venta/${x.id}`} className="font-semibold underline">
+                {x.number}
+              </Link>
+            </p>
+          ))}
+        </div>
+      )}
       {s.status === 'VENDIDA' && me?.user.role !== 'DUENO' && (
         <p className="no-print max-w-sm text-center text-sm text-slate-700">
           Para anular esta venta, el dueño debe ingresar con su PIN.
@@ -116,16 +142,27 @@ export function VentaPage() {
           <span>Total</span>
         </div>
         {s.items.map((i) => (
-          <div key={i.barcode} className="flex justify-between gap-2">
+          <div key={i.id} className="flex justify-between gap-2">
             <span>
               {i.quantity} {i.productName}
               <span className="block pl-3 text-[10px]">
                 {i.variantLabel} · {formatCents(i.unitPriceCents)} c/u
+                {i.returnedQty > 0 && ` · cambiada(s): ${i.returnedQty}`}
               </span>
             </span>
             <span className="shrink-0">{formatCents(i.totalCents)}</span>
           </div>
         ))}
+        {s.exchangeOf && (
+          <div className="mt-1">
+            <p className="font-bold">Devuelve (venta {s.exchangeOf.number}):</p>
+            {s.exchangeOf.returns.map((r, k) => (
+              <p key={k} className="pl-3">
+                {r.quantity} {r.productName} {r.variantLabel}
+              </p>
+            ))}
+          </div>
+        )}
 
         <hr className="my-2 border-dashed border-black" />
         {line('Subtotal', s.grossCents)}

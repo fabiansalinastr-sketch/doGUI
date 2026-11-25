@@ -1,4 +1,13 @@
-import { Lock, Minus, Percent, Plus, ScanLine, ShoppingCart, Trash2 } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Lock,
+  Minus,
+  Percent,
+  Plus,
+  ScanLine,
+  ShoppingCart,
+  Trash2,
+} from 'lucide-react';
 import {
   calculateBill,
   type CashSessionDto,
@@ -10,7 +19,7 @@ import {
   variantLabel,
 } from '@dogui/shared';
 import { type FormEvent, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
 import { useApiGet } from '@/hooks/useApi';
@@ -51,6 +60,24 @@ export function VenderPage() {
   // Un id por venta: si se corta la conexión y se reintenta, no se cobra dos veces.
   const [clientId, setClientId] = useState(uuid);
   const owner = me?.user.role === 'DUENO';
+  // Cambio de talla o color: ?cambio=<venta> (lo devuelto vale como crédito).
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const cambioId = params.get('cambio');
+  const orig = useApiGet<SaleDto>(cambioId ? `/sales/${cambioId}` : null);
+  const [returns, setReturns] = useState<Record<string, number>>({});
+  const [exchanging, setExchanging] = useState(false);
+  const [exchangeError, setExchangeError] = useState<string | null>(null);
+  const exchangeSale = cambioId ? orig.data : null;
+  /** Crédito por lo devuelto: lo que se pagó (con el descuento de esa venta). */
+  const credit = useMemo(() => {
+    const o = orig.data;
+    if (!cambioId || !o) return 0;
+    const gross = o.items.reduce((sum, i) => sum + i.unitPriceCents * (returns[i.id] ?? 0), 0);
+    return o.grossCents > 0
+      ? Math.round((gross * (o.grossCents - o.discountCents)) / o.grossCents)
+      : gross;
+  }, [cambioId, orig.data, returns]);
 
   const term = normalize(q.trim());
   const matches = useMemo(
@@ -78,12 +105,18 @@ export function VenderPage() {
           serviceEnabled: false,
           serviceRateBp: 0,
         },
-        discount,
+        cambioId
+          ? credit > 0
+            ? { type: 'MONTO', value: credit, reason: 'Cambio' }
+            : null
+          : discount,
       );
     } catch {
       return null;
     }
-  }, [cart, discount, me]);
+  }, [cart, discount, me, cambioId, credit]);
+  const newGross = cart.reduce((sum, l) => sum + l.variant.priceCents * l.quantity, 0);
+  const shortBy = cambioId ? Math.max(0, credit - newGross) : 0;
 
   function add(p: ProductDto, v: ProductVariantDto) {
     setProblem(null);
@@ -139,6 +172,42 @@ export function VenderPage() {
     void products.reload();
   }
 
+  function exchangeBody(extra: { customer: unknown; payments: unknown[] }) {
+    return {
+      clientId,
+      returns: Object.entries(returns)
+        .filter(([, q]) => q > 0)
+        .map(([saleItemId, quantity]) => ({ saleItemId, quantity })),
+      items: cart.map((l) => ({ variantId: l.variant.id, quantity: l.quantity })),
+      ...extra,
+    };
+  }
+
+  /** Cambio sin diferencia: se registra sin cobro, con el mismo cliente de la venta. */
+  async function exchangeEven() {
+    if (!exchangeSale) return;
+    setExchanging(true);
+    setExchangeError(null);
+    const c = exchangeSale.customer;
+    try {
+      const r = await apiFetch<{ sale: SaleDto }>(`/sales/${exchangeSale.id}/exchange`, {
+        method: 'POST',
+        body: exchangeBody({
+          customer:
+            c.idType === 'CONSUMIDOR_FINAL'
+              ? { idType: 'CONSUMIDOR_FINAL', name: c.aNombreDe }
+              : { idType: c.idType, idNumber: c.idNumber, name: c.name, email: c.email },
+          payments: [],
+        }),
+      });
+      navigate(`/tienda/venta/${r.sale.id}`);
+    } catch (e) {
+      setExchangeError((e as Error).message);
+    } finally {
+      setExchanging(false);
+    }
+  }
+
   if (session.loading && !session.data) return <p className="text-slate-400">Cargando…</p>;
   if (!session.data) {
     return (
@@ -161,7 +230,14 @@ export function VenderPage() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-2xl font-bold">Vender</h2>
+        <h2 className="mr-auto text-2xl font-bold">
+          {exchangeSale ? `Cambio de la venta ${exchangeSale.number}` : 'Vender'}
+        </h2>
+        {exchangeSale && (
+          <Link to={`/tienda/venta/${exchangeSale.id}`} className="btn-secondary text-base">
+            Cancelar cambio
+          </Link>
+        )}
         <span className="text-sm text-slate-400">Caja abierta por {session.data.openedByName}</span>
         <Link to="/caja/cierre" className="btn-secondary text-base">
           Cerrar caja
@@ -170,6 +246,59 @@ export function VenderPage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-3">
+          {cambioId && (
+            <section className="flex flex-col gap-2 rounded-2xl bg-slate-900 p-4 ring-1 ring-sky-800">
+              <h3 className="flex items-center gap-2 text-xl font-bold">
+                <ArrowLeftRight className="h-5 w-5" aria-hidden /> ¿Qué devuelve el cliente?
+              </h3>
+              <ErrorText>{orig.error}</ErrorText>
+              {exchangeSale?.status === 'ANULADA' && (
+                <p className="text-red-300">Esta venta está anulada: no admite cambios.</p>
+              )}
+              <ul className="divide-y divide-slate-800">
+                {exchangeSale?.items
+                  .filter((i) => i.variantId && i.quantity > i.returnedQty)
+                  .map((i) => {
+                    const max = i.quantity - i.returnedQty;
+                    const n = returns[i.id] ?? 0;
+                    return (
+                      <li key={i.id} className="flex flex-wrap items-center gap-2 py-2">
+                        <span className="min-w-0 flex-1">
+                          <span className="font-semibold">{i.productName}</span>{' '}
+                          <span className="text-slate-400">{i.variantLabel}</span>
+                          <span className="block text-sm text-slate-400">
+                            {formatCents(i.unitPriceCents)} c/u · puede devolver {max}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-secondary min-h-0 px-2 py-1"
+                          aria-label={`Devolver uno menos de ${i.productName}`}
+                          disabled={n === 0}
+                          onClick={() => setReturns((r) => ({ ...r, [i.id]: n - 1 }))}
+                        >
+                          <Minus className="h-4 w-4" aria-hidden />
+                        </button>
+                        <span className="w-8 text-center font-bold tabular-nums">{n}</span>
+                        <button
+                          type="button"
+                          className="btn-secondary min-h-0 px-2 py-1"
+                          aria-label={`Devolver uno más de ${i.productName}`}
+                          disabled={n >= max}
+                          onClick={() => setReturns((r) => ({ ...r, [i.id]: n + 1 }))}
+                        >
+                          <Plus className="h-4 w-4" aria-hidden />
+                        </button>
+                      </li>
+                    );
+                  })}
+              </ul>
+              <p className="text-slate-300">
+                Crédito por lo devuelto: <strong>{formatCents(credit)}</strong>. Ahora escanea lo
+                que se lleva.
+              </p>
+            </section>
+          )}
           <form onSubmit={onScan} className="flex gap-2">
             <TextInput
               id="vender-scan"
@@ -247,7 +376,7 @@ export function VenderPage() {
 
         <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-4 lg:sticky lg:top-[130px] lg:self-start">
           <h3 className="flex items-center gap-2 text-xl font-bold">
-            <ShoppingCart className="h-5 w-5" aria-hidden /> Venta
+            <ShoppingCart className="h-5 w-5" aria-hidden /> {cambioId ? 'Se lleva' : 'Venta'}
             {units > 0 && (
               <span className="text-base font-normal text-slate-400">· {units} prendas</span>
             )}
@@ -306,7 +435,10 @@ export function VenderPage() {
           {totals && cart.length > 0 && (
             <div className="flex flex-col gap-1 border-t border-slate-800 pt-3 tabular-nums">
               {totals.discountCents > 0 && (
-                <Row label={`Descuento (${discount?.reason})`} cents={-totals.discountCents} />
+                <Row
+                  label={cambioId ? 'Crédito por lo devuelto' : `Descuento (${discount?.reason})`}
+                  cents={-totals.discountCents}
+                />
               )}
               <Row label="Subtotal sin IVA" cents={totals.baseCents} />
               <Row label="IVA" cents={totals.ivaCents} />
@@ -318,7 +450,7 @@ export function VenderPage() {
           )}
 
           <div className="flex flex-wrap gap-2">
-            {owner && cart.length > 0 && (
+            {owner && !cambioId && cart.length > 0 && (
               <button
                 type="button"
                 className="btn-secondary text-base"
@@ -334,14 +466,38 @@ export function VenderPage() {
               </button>
             )}
           </div>
-          <button
-            type="button"
-            className="btn-primary h-14 text-xl"
-            disabled={cart.length === 0 || !totals}
-            onClick={() => setPaying(true)}
-          >
-            {totals && cart.length > 0 ? `Cobrar ${formatCents(totals.totalCents)}` : 'Cobrar'}
-          </button>
+          {cambioId && shortBy > 0 && (
+            <p className="rounded-xl bg-amber-500/15 px-3 py-2 font-semibold text-amber-200">
+              Lo que se lleva vale menos que lo devuelto: faltan {formatCents(shortBy)}. Agrega otra
+              prenda (para devolver dinero, el dueño anula la venta).
+            </p>
+          )}
+          <ErrorText>{exchangeError}</ErrorText>
+          {cambioId ? (
+            <button
+              type="button"
+              className="btn-primary h-14 text-xl"
+              disabled={cart.length === 0 || !totals || credit === 0 || shortBy > 0 || exchanging}
+              onClick={() =>
+                totals && totals.totalCents === 0 ? void exchangeEven() : setPaying(true)
+              }
+            >
+              {!totals || cart.length === 0 || credit === 0
+                ? 'Registrar cambio'
+                : totals.totalCents === 0
+                  ? 'Registrar cambio (sin diferencia)'
+                  : `Cobrar diferencia ${formatCents(totals.totalCents)}`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-primary h-14 text-xl"
+              disabled={cart.length === 0 || !totals}
+              onClick={() => setPaying(true)}
+            >
+              {totals && cart.length > 0 ? `Cobrar ${formatCents(totals.totalCents)}` : 'Cobrar'}
+            </button>
+          )}
         </section>
       </div>
 
@@ -351,15 +507,20 @@ export function VenderPage() {
           title={`Cobrar ${formatCents(totals.totalCents)}`}
           limitCents={me.restaurant.consumidorFinalLimitCents}
           submit={async (body) => {
-            const r = await apiFetch<{ sale: SaleDto; changeCents: number }>('/sales', {
-              method: 'POST',
-              body: {
-                clientId,
-                items: cart.map((l) => ({ variantId: l.variant.id, quantity: l.quantity })),
-                discount,
-                ...body,
-              },
-            });
+            const r = exchangeSale
+              ? await apiFetch<{ sale: SaleDto; changeCents: number }>(
+                  `/sales/${exchangeSale.id}/exchange`,
+                  { method: 'POST', body: exchangeBody(body) },
+                )
+              : await apiFetch<{ sale: SaleDto; changeCents: number }>('/sales', {
+                  method: 'POST',
+                  body: {
+                    clientId,
+                    items: cart.map((l) => ({ variantId: l.variant.id, quantity: l.quantity })),
+                    discount,
+                    ...body,
+                  },
+                });
             return {
               changeCents: r.changeCents,
               number: r.sale.number,
@@ -367,7 +528,10 @@ export function VenderPage() {
             };
           }}
           onClose={() => setPaying(false)}
-          onPaid={reset}
+          onPaid={() => {
+            if (exchangeSale) navigate('/tienda/ventas');
+            reset();
+          }}
         />
       )}
       {discountOpen && totals && (

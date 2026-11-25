@@ -9,7 +9,9 @@ import {
   type AuthUser,
   BillingError,
   calculateBill,
+  formatCents,
   type CreateSaleRequest,
+  type ExchangeSaleRequest,
   type CustomerIdType,
   type PayMethod,
   type RateTotals,
@@ -32,6 +34,8 @@ const SALE_INCLUDE = {
   payments: { orderBy: { createdAt: 'asc' } },
   createdBy: { select: { name: true } },
   voidedBy: { select: { name: true } },
+  exchangeOf: { select: { id: true, number: true } },
+  exchanges: { select: { id: true, number: true, status: true }, orderBy: { createdAt: 'asc' } },
   restaurant: {
     select: { name: true, legalName: true, ruc: true, address: true, phone: true },
   },
@@ -104,10 +108,29 @@ export class SalesService {
     if (again)
       return { sale: await this.get(again.id), changeCents: changeOf(await this.get(again.id)) };
 
+    if (dto.discount && actor.role !== 'DUENO') {
+      throw new ForbiddenException('Solo el dueño puede dar descuentos.');
+    }
+    return this.persist(
+      {
+        clientId: dto.clientId,
+        lines: await this.variantLines(dto.items),
+        discount: dto.discount ?? null,
+        customer: dto.customer,
+        payments: dto.payments,
+        storeOrderId: null,
+        takeStock: true,
+      },
+      actor,
+    );
+  }
+
+  /** Líneas de prendas a vender: existen, se venden y hay stock (se suman las repetidas). */
+  private async variantLines(items: CreateSaleRequest['items']): Promise<SaleLine[]> {
     const r = await this.tp.db.restaurant.findFirstOrThrow();
     // Una línea por prenda (se suman las repetidas).
     const qty = new Map<string, number>();
-    for (const i of dto.items) qty.set(i.variantId, (qty.get(i.variantId) ?? 0) + i.quantity);
+    for (const i of items) qty.set(i.variantId, (qty.get(i.variantId) ?? 0) + i.quantity);
     const variants = await this.tp.db.productVariant.findMany({
       where: { id: { in: [...qty.keys()] } },
       include: { product: true },
@@ -127,10 +150,7 @@ export class SalesService {
         );
       }
     }
-    if (dto.discount && actor.role !== 'DUENO') {
-      throw new ForbiddenException('Solo el dueño puede dar descuentos.');
-    }
-    const lines: SaleLine[] = variants.map((v) => ({
+    return variants.map((v) => ({
       variantId: v.id,
       productName: v.product.name,
       variantLabel: variantLabel(v),
@@ -140,15 +160,70 @@ export class SalesService {
       ivaRateBp: v.product.ivaRateBp ?? r.ivaRateBp,
       unitCostCents: v.costCents,
     }));
+  }
+
+  /**
+   * Cambio de talla o color: lo devuelto vuelve al stock y vale como crédito (al precio que se
+   * pagó, con su descuento); lo nuevo se vende en una venta enlazada y se cobra solo la
+   * diferencia. Lo nuevo debe valer al menos lo devuelto (para devolver dinero se anula la venta).
+   */
+  async exchange(
+    saleId: string,
+    dto: ExchangeSaleRequest,
+    actor: AuthUser,
+  ): Promise<{ sale: SaleDto; changeCents: number }> {
+    const again = await this.tp.db.sale.findFirst({ where: { clientId: dto.clientId } });
+    if (again)
+      return { sale: await this.get(again.id), changeCents: changeOf(await this.get(again.id)) };
+    const orig = await this.tp.db.sale.findUnique({
+      where: { id: saleId },
+      include: { items: true },
+    });
+    if (!orig) throw new NotFoundException('No se encontró la venta.');
+    if (orig.status !== 'VENDIDA') throw new ConflictException('Esta venta está anulada.');
+
+    const returns: ExchangeReturn[] = [];
+    for (const r of dto.returns.filter((x) => x.quantity > 0)) {
+      const item = orig.items.find((i) => i.id === r.saleItemId);
+      if (!item || !item.variantId) {
+        throw new BadRequestException('Alguna prenda devuelta no es de esta venta.');
+      }
+      if (r.quantity > item.quantity - item.returnedQty) {
+        throw new BadRequestException(
+          `De ${item.productName} ${item.variantLabel} se pueden devolver ${item.quantity - item.returnedQty}.`,
+        );
+      }
+      returns.push({
+        saleItemId: item.id,
+        variantId: item.variantId,
+        quantity: r.quantity,
+        productName: item.productName,
+        variantLabel: item.variantLabel,
+        unitPriceCents: item.unitPriceCents,
+      });
+    }
+    if (returns.length === 0)
+      throw new BadRequestException('Marca qué prenda devuelve el cliente.');
+    if (dto.items.length === 0) throw new BadRequestException('Agrega la prenda que se lleva.');
+
+    const credit = exchangeCredit(orig, returns);
+    const lines = await this.variantLines(dto.items);
+    const newGross = lines.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
+    if (credit > newGross) {
+      throw new BadRequestException(
+        `Lo que se lleva (${formatCents(newGross)}) vale menos que lo devuelto (${formatCents(credit)}). Agrega otra prenda o, para devolver dinero, anula la venta.`,
+      );
+    }
     return this.persist(
       {
         clientId: dto.clientId,
         lines,
-        discount: dto.discount ?? null,
+        discount: { type: 'MONTO', value: credit, reason: `Cambio de la venta ${orig.number}` },
         customer: dto.customer,
         payments: dto.payments,
         storeOrderId: null,
         takeStock: true,
+        exchange: { ofId: orig.id, ofNumber: orig.number, returns },
       },
       actor,
     );
@@ -199,6 +274,8 @@ export class SalesService {
       payments: CreateSaleRequest['payments'];
       storeOrderId: string | null;
       takeStock: boolean;
+      /** Cambio: venta original y prendas devueltas (vuelven al stock en la misma operación). */
+      exchange?: { ofId: string; ofNumber: string; returns: ExchangeReturn[] };
     },
     actor: AuthUser,
   ): Promise<{ sale: SaleDto; changeCents: number }> {
@@ -266,6 +343,10 @@ export class SalesService {
             taxBreakdown: totals.byRate as unknown as Prisma.InputJsonValue,
             createdById: actor.id,
             storeOrderId: input.storeOrderId,
+            exchangeOfId: input.exchange?.ofId ?? null,
+            exchangeReturns: input.exchange
+              ? (input.exchange.returns as unknown as Prisma.InputJsonValue)
+              : undefined,
           },
         });
         saleId = sale.id;
@@ -297,6 +378,15 @@ export class SalesService {
             }
           }
         }
+        for (const r of input.exchange?.returns ?? []) {
+          // Solo si sigue habiendo unidades sin devolver (dos cambios a la vez no duplican).
+          const { count } = await tx.saleItem.updateMany({
+            where: { id: r.saleItemId, returnedQty: { lte: await maxReturned(tx, r) } },
+            data: { returnedQty: { increment: r.quantity } },
+          });
+          if (count !== 1) throw new ConflictException('Esa prenda ya se devolvió. Actualiza.');
+          await moveStock(tx, r.variantId, r.quantity, 'DEVOLUCION', `Cambio ${number}`, actor);
+        }
         if (input.storeOrderId) {
           await tx.storeOrder.update({
             where: { id: input.storeOrderId },
@@ -322,6 +412,15 @@ export class SalesService {
     const sale = await this.tp.db.sale.findUnique({ where: { id }, include: { items: true } });
     if (!sale) throw new NotFoundException('No se encontró la venta.');
     if (sale.status !== 'VENDIDA') throw new ConflictException('Esta venta ya está anulada.');
+    const change = await this.tp.db.sale.findFirst({
+      where: { exchangeOfId: id, status: 'VENDIDA' },
+      select: { number: true },
+    });
+    if (change) {
+      throw new ConflictException(
+        `Esta venta tiene un cambio (${change.number}): anúlalo primero.`,
+      );
+    }
     await this.tp.db.$transaction(async (tx) => {
       const { count } = await tx.sale.updateMany({
         where: { id, status: 'VENDIDA' },
@@ -347,16 +446,32 @@ export class SalesService {
           },
         });
       }
+      // Anular un cambio lo deshace: lo devuelto vuelve a la venta original (sale del stock).
+      for (const r of returnsOf(sale)) {
+        await tx.saleItem.update({
+          where: { id: r.saleItemId },
+          data: { returnedQty: { decrement: r.quantity } },
+        });
+        try {
+          await moveStock(
+            tx,
+            r.variantId,
+            -r.quantity,
+            'VENTA',
+            `Anulación del cambio ${sale.number}`,
+            actor,
+          );
+        } catch {
+          throw new ConflictException(
+            `${r.productName} ${r.variantLabel} ya no está en stock: no se puede deshacer el cambio.`,
+          );
+        }
+      }
       for (const i of sale.items) {
-        if (!i.variantId) continue;
-        await moveStock(
-          tx,
-          i.variantId,
-          i.quantity,
-          'DEVOLUCION',
-          `Anulación ${sale.number}`,
-          actor,
-        );
+        // Lo que ya se devolvió en un cambio volvió al stock en su momento.
+        const back = i.quantity - i.returnedQty;
+        if (!i.variantId || back <= 0) continue;
+        await moveStock(tx, i.variantId, back, 'DEVOLUCION', `Anulación ${sale.number}`, actor);
       }
     });
     return this.get(id);
@@ -459,6 +574,9 @@ function toSaleDto(s: SaleRow): SaleDto {
       aNombreDe: s.aNombreDe,
     },
     items: s.items.map((i) => ({
+      id: i.id,
+      variantId: i.variantId,
+      returnedQty: i.returnedQty,
       productName: i.productName,
       variantLabel: i.variantLabel,
       barcode: i.barcode,
@@ -484,6 +602,21 @@ function toSaleDto(s: SaleRow): SaleDto {
       payerName: p.payerName,
     })),
     changeCents: 0,
+    exchangeOf: s.exchangeOf
+      ? {
+          ...s.exchangeOf,
+          returns: returnsOf(s).map((r) => ({
+            productName: r.productName,
+            variantLabel: r.variantLabel,
+            quantity: r.quantity,
+          })),
+        }
+      : null,
+    exchanges: s.exchanges.map((x) => ({
+      id: x.id,
+      number: x.number,
+      voided: x.status !== 'VENDIDA',
+    })),
     voided:
       s.voidedAt && s.refundMethod
         ? {
@@ -496,4 +629,37 @@ function toSaleDto(s: SaleRow): SaleDto {
   };
   sale.changeCents = changeOf(sale);
   return sale;
+}
+
+/** Prenda devuelta en un cambio (copia para el comprobante y para deshacerlo). */
+interface ExchangeReturn {
+  saleItemId: string;
+  variantId: string;
+  quantity: number;
+  productName: string;
+  variantLabel: string;
+  unitPriceCents: number;
+}
+
+function returnsOf(s: { exchangeReturns: Prisma.JsonValue | null }): ExchangeReturn[] {
+  return Array.isArray(s.exchangeReturns) ? (s.exchangeReturns as unknown as ExchangeReturn[]) : [];
+}
+
+/** Crédito por lo devuelto: lo que se pagó por esas prendas (con el descuento de la venta). */
+function exchangeCredit(
+  orig: { grossCents: number; discountCents: number },
+  returns: ExchangeReturn[],
+): number {
+  const gross = returns.reduce((s, r) => s + r.unitPriceCents * r.quantity, 0);
+  if (orig.grossCents <= 0) return gross;
+  return Math.round((gross * (orig.grossCents - orig.discountCents)) / orig.grossCents);
+}
+
+/** Máximo de unidades ya devueltas para poder devolver `r.quantity` más. */
+async function maxReturned(tx: Tx, r: ExchangeReturn): Promise<number> {
+  const item = await tx.saleItem.findUniqueOrThrow({
+    where: { id: r.saleItemId },
+    select: { quantity: true },
+  });
+  return item.quantity - r.quantity;
 }

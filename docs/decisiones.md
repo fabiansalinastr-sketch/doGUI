@@ -806,3 +806,19 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   Tiempos promedio: aceptar (pedido → apertura del pedido interno) y preparar (→ último plato
   listo, sin la línea del envío) solo en restaurantes; en camino (salida → entrega) y total
   (pedido → entrega) en ambos. Se calcula en la app (volumen chico) y no en SQL.
+
+## Tienda: cambios de talla o color
+
+- **2026-11-24** · `POST /sales/:id/exchange` (caja y dueño). Lo devuelto vuelve al stock y vale
+  como **crédito** al precio que se pagó (con el descuento proporcional de esa venta); lo nuevo
+  se vende en una **venta enlazada** (`Sale.exchangeOfId`) con el crédito como descuento
+  («Cambio de la venta …») y se cobra solo la diferencia. Un cambio parejo queda en $0 con su
+  comprobante, sin pagos. Lo nuevo debe valer al menos lo devuelto: para devolver dinero se
+  anula la venta (regla común en tiendas y evita reembolsos parciales sin nota de crédito).
+- `SaleItem.returnedQty` impide devolver dos veces la misma prenda (también con dos cambios a la
+  vez); el cambio guarda qué se devolvió (`exchangeReturns`) para imprimirlo y para deshacerlo.
+- **Anular**: la venta original no se anula mientras tenga un cambio vigente; anular un cambio lo
+  deshace (lo devuelto vuelve a la original y sale del stock; lo nuevo vuelve al stock). Anular la
+  original devuelve solo lo que no se cambió.
+- En pantalla: «Cambio» en el comprobante abre Vender en modo cambio (qué devuelve, qué se lleva,
+  crédito y diferencia).

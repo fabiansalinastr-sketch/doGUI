@@ -23,6 +23,11 @@ export interface CreateSaleRequest {
 }
 
 export interface SaleItemDto {
+  id: string;
+  /** null = línea sin prenda (el envío de un pedido online). */
+  variantId: string | null;
+  /** Unidades ya devueltas en un cambio. */
+  returnedQty: number;
   productName: string;
   variantLabel: string;
   barcode: string;
@@ -73,6 +78,14 @@ export interface SaleDto {
   byRate: RateTotals[];
   payments: SalePaymentDto[];
   changeCents: number;
+  /** Cambio: venta original y lo que se devolvió de ella (va como crédito/descuento). */
+  exchangeOf: {
+    id: string;
+    number: string;
+    returns: { productName: string; variantLabel: string; quantity: number }[];
+  } | null;
+  /** Cambios hechos sobre esta venta. */
+  exchanges: { id: string; number: string; voided: boolean }[];
   voided: {
     at: string;
     byName: string;
@@ -95,4 +108,15 @@ export interface SaleListItemDto {
 export interface VoidSaleRequest {
   reason: string;
   refundMethod: PayMethod;
+}
+
+/** Cambio de talla o color sobre una venta. */
+export interface ExchangeSaleRequest {
+  clientId: string;
+  /** Prendas que devuelve el cliente (líneas de la venta original). */
+  returns: { saleItemId: string; quantity: number }[];
+  /** Prendas que se lleva. */
+  items: SaleItemInput[];
+  customer: CustomerInput;
+  payments: PaymentInput[];
 }

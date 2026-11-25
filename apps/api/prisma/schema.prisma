@@ -934,8 +934,15 @@ model Sale {
   /// Venta que cobra un pedido de la tienda online (el stock ya se descontó al confirmarlo).
   storeOrderId String? @unique @db.Uuid
 
+  /// Cambio: venta original de la que se devolvieron prendas (su valor va como descuento) y qué
+  /// se devolvió [{saleItemId, variantId, quantity, productName, variantLabel, unitPriceCents}].
+  exchangeOfId    String? @db.Uuid
+  exchangeReturns Json?
+
   restaurant      Restaurant    @relation(fields: [restaurantId], references: [id])
   storeOrder      StoreOrder?   @relation(fields: [storeOrderId], references: [id])
+  exchangeOf      Sale?         @relation("SaleExchange", fields: [exchangeOfId], references: [id])
+  exchanges       Sale[]        @relation("SaleExchange")
   cashSession     CashSession   @relation("SaleSession", fields: [cashSessionId], references: [id])
   voidCashSession CashSession?  @relation("SaleVoidSession", fields: [voidCashSessionId], references: [id])
   customer        Customer?     @relation(fields: [customerId], references: [id])
@@ -965,6 +972,8 @@ model SaleItem {
   ivaRateBp      Int
   /// Costo promedio al vender (para la ganancia).
   unitCostCents  Int
+  /// Unidades que el cliente devolvió en un cambio (no se pueden devolver dos veces).
+  returnedQty    Int     @default(0)
 
   restaurant Restaurant      @relation(fields: [restaurantId], references: [id])
   sale       Sale            @relation(fields: [saleId], references: [id])

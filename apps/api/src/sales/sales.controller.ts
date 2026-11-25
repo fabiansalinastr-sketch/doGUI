@@ -12,6 +12,7 @@ import {
 import {
   type AuthUser,
   type CreateSaleRequest,
+  type ExchangeSaleRequest,
   MAX_PRICE_CENTS,
   MAX_SALE_LINES,
   type SaleDto,
@@ -108,6 +109,45 @@ class ChargeStoreOrderDto {
   payments: PaymentDto[];
 }
 
+class ReturnLineDto {
+  @IsUUID('4', { message: 'Prenda devuelta no válida.' })
+  saleItemId: string;
+
+  @IsInt({ message: 'La cantidad debe ser un número entero.' })
+  @Min(0)
+  @Max(999)
+  quantity: number;
+}
+
+class ExchangeDto {
+  @IsUUID('4', { message: 'Falta el identificador del cambio.' })
+  clientId: string;
+
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Marca qué prenda devuelve el cliente.' })
+  @ArrayMaxSize(MAX_SALE_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => ReturnLineDto)
+  returns: ReturnLineDto[];
+
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Agrega la prenda que se lleva.' })
+  @ArrayMaxSize(MAX_SALE_LINES, { message: `Hasta ${MAX_SALE_LINES} prendas distintas por venta.` })
+  @ValidateNested({ each: true })
+  @Type(() => SaleItemDto)
+  items: SaleItemDto[];
+
+  @ValidateNested()
+  @Type(() => CustomerDtoIn)
+  customer: CustomerDtoIn;
+
+  @IsArray()
+  @ArrayMaxSize(10, { message: 'Hasta 10 pagos por venta.' })
+  @ValidateNested({ each: true })
+  @Type(() => PaymentDto)
+  payments: PaymentDto[];
+}
+
 class VoidSaleDto {
   @Transform(trim)
   @IsString({ message: 'Escribe el motivo de la anulación.' })
@@ -161,6 +201,18 @@ export class SalesController {
   @Get('sales/:id')
   get(@Param('id', UUID) id: string): Promise<SaleDto> {
     return this.sales.get(id);
+  }
+
+  /** Cambio de talla o color: se cobra la diferencia (caja y dueño). */
+  @Roles('CAJERO')
+  @Post('sales/:id/exchange')
+  @HttpCode(200)
+  exchange(
+    @Param('id', UUID) id: string,
+    @Body() dto: ExchangeDto,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<{ sale: SaleDto; changeCents: number }> {
+    return this.sales.exchange(id, dto as ExchangeSaleRequest, actor);
   }
 
   @Roles('DUENO')
