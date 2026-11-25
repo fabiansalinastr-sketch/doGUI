@@ -57,6 +57,12 @@ export class Env {
   @Transform(({ value }) => (typeof value === 'string' && value.trim() ? value.trim() : ''))
   @IsString()
   PUBLIC_URL = '';
+
+  /** Clave para cifrar las firmas electrónicas (.p12) de la facturación del SRI. Vacía = no se
+   *  pueden subir firmas. Si cambia, cada negocio debe volver a subir su firma. */
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : ''))
+  @IsString()
+  SRI_CERT_KEY = '';
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {

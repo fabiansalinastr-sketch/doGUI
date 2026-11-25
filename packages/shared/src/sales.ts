@@ -4,6 +4,7 @@
 import { type RateTotals } from './billing';
 import { type CustomerInput, type PaymentInput } from './cash';
 import { type CustomerIdType, type PayMethod } from './enums';
+import { type ElectronicInfoDto } from './sri';
 
 /** Máximo de prendas distintas en una venta. */
 export const MAX_SALE_LINES = 100;
@@ -90,6 +91,9 @@ export interface SaleDto {
   } | null;
   /** Vendedor que atendió (null = la caja). */
   sellerName: string | null;
+  /** Factura electrónica (SRI) y la nota de crédito de su anulación. */
+  electronic: ElectronicInfoDto | null;
+  voidElectronic: (ElectronicInfoDto & { number: string }) | null;
   /** Venta que liquidó un apartado: se pagó con sus abonos. */
   layaway: { number: number; paidCents: number } | null;
   /** Cambios hechos sobre esta venta. */

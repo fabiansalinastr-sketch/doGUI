@@ -37,6 +37,8 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-https://${LAN_IP:-127.0.0.1}}
       AUTH_PIN_PEPPER: ${AUTH_PIN_PEPPER:-dev-pepper-cambia-esto-en-produccion}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-jwt-secret-cambia-esto-en-produccion-0123456789}
+      # Cifra las firmas electrónicas (.p12) de la facturación del SRI. Vacía = no se pueden subir.
+      SRI_CERT_KEY: ${SRI_CERT_KEY:-}
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
       interval: 10s

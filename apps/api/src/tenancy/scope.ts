@@ -48,6 +48,8 @@ export const TENANT_MODELS = new Set([
   'LayawayItem',
   'LayawayPayment',
   'SaleTicket',
+  'SriSettings',
+  'ElectronicDoc',
 ]);
 
 const WHERE_OPERATIONS = new Set([

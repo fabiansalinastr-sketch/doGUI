@@ -136,6 +136,8 @@ describe('scopeArgs — aislamiento entre restaurantes', () => {
         'LayawayItem',
         'LayawayPayment',
         'SaleTicket',
+        'SriSettings',
+        'ElectronicDoc',
         'TableRequest',
         'Order',
         'OrderItem',

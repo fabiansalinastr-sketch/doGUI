@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type CustomerIdType } from '@dogui/shared';
+import { registrarComprobante } from '../sri/emision';
 import { type TenantClient } from '../tenancy/tenant-prisma.service';
 
 type Tx = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
@@ -56,6 +57,14 @@ export class FacturacionSimuladaService extends FacturacionService {
         customerPhone: datos.customerPhone,
         aNombreDe: datos.aNombreDe ?? null,
       },
+    });
+    // Con la facturación electrónica activa, queda en cola para firmarse y enviarse al SRI.
+    await registrarComprobante(tx, r, {
+      kind: 'FACTURA',
+      number,
+      sequential: r.invoiceSeq,
+      issuedAt: invoice.issuedAt,
+      invoiceId: invoice.id,
     });
     return { invoiceId: invoice.id, number };
   }

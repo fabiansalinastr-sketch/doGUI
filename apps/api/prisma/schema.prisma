@@ -192,6 +192,8 @@ model Restaurant {
   payments        Payment[]
   invoices        Invoice[]
   creditNotes     CreditNote[]
+  sriSettings     SriSettings?
+  electronicDocs  ElectronicDoc[]
   tableRequests   TableRequest[]
   customers       Customer[]
   cashSessions    CashSession[]
@@ -689,10 +691,11 @@ model Invoice {
   aNombreDe        String?
   issuedAt         DateTime       @default(now()) @db.Timestamptz(3)
 
-  restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
-  bill       Bill        @relation(fields: [billId], references: [id])
-  customer   Customer?   @relation(fields: [customerId], references: [id])
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id])
+  bill       Bill           @relation(fields: [billId], references: [id])
+  customer   Customer?      @relation(fields: [customerId], references: [id])
   creditNote CreditNote?
+  electronic ElectronicDoc?
 
   @@unique([restaurantId, number])
   @@index([restaurantId, issuedAt])
@@ -715,14 +718,76 @@ model CreditNote {
   createdById   String    @db.Uuid
   createdAt     DateTime  @default(now()) @db.Timestamptz(3)
 
-  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id])
-  invoice     Invoice     @relation(fields: [invoiceId], references: [id])
-  cashSession CashSession @relation(fields: [cashSessionId], references: [id])
-  createdBy   User        @relation(fields: [createdById], references: [id])
+  restaurant  Restaurant     @relation(fields: [restaurantId], references: [id])
+  invoice     Invoice        @relation(fields: [invoiceId], references: [id])
+  cashSession CashSession    @relation(fields: [cashSessionId], references: [id])
+  createdBy   User           @relation(fields: [createdById], references: [id])
+  electronic  ElectronicDoc?
 
   @@unique([restaurantId, number])
   @@index([restaurantId, createdAt])
   @@map("credit_notes")
+}
+
+/// Facturación electrónica directa con el SRI: ambiente y firma electrónica (.p12) del negocio.
+/// El archivo y su contraseña se guardan cifrados (AES-256-GCM con SRI_CERT_KEY).
+model SriSettings {
+  restaurantId  String    @id @db.Uuid
+  /// APAGADO | PRUEBAS | PRODUCCION
+  environment   String    @default("APAGADO")
+  certP12       Bytes?
+  certPassword  String?
+  certSubject   String?
+  certIssuer    String?
+  certSerial    String?
+  certValidFrom DateTime? @db.Timestamptz(3)
+  certExpiresAt DateTime? @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@map("sri_settings")
+}
+
+/// Comprobante electrónico enviado al SRI (factura o nota de crédito). Se crea al cobrar o anular,
+/// dentro de la misma transacción, y un proceso en segundo plano lo firma, envía y autoriza.
+model ElectronicDoc {
+  id                  String    @id @default(uuid()) @db.Uuid
+  restaurantId        String    @db.Uuid
+  /// FACTURA | NOTA_CREDITO
+  kind                String
+  invoiceId           String?   @unique @db.Uuid
+  creditNoteId        String?   @unique @db.Uuid
+  saleId              String?   @unique @db.Uuid
+  voidSaleId          String?   @unique @db.Uuid
+  /// 001-001-000000123
+  number              String
+  sequential          Int
+  accessKey           String    @unique
+  /// PRUEBAS | PRODUCCION
+  environment         String
+  /// PENDIENTE | RECIBIDA | AUTORIZADO | DEVUELTA | NO_AUTORIZADO
+  status              String    @default("PENDIENTE")
+  /// Mensajes del SRI [{identificador, mensaje, informacionAdicional, tipo}] o error de envío.
+  messages            Json?
+  signedXml           String?
+  authorizationNumber String?
+  authorizedAt        DateTime? @db.Timestamptz(3)
+  attempts            Int       @default(0)
+  nextAttemptAt       DateTime  @default(now()) @db.Timestamptz(3)
+  issuedAt            DateTime  @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
+  invoice    Invoice?    @relation(fields: [invoiceId], references: [id])
+  creditNote CreditNote? @relation(fields: [creditNoteId], references: [id])
+  sale       Sale?       @relation("SaleElectronic", fields: [saleId], references: [id])
+  voidSale   Sale?       @relation("SaleVoidElectronic", fields: [voidSaleId], references: [id])
+
+  @@index([status, nextAttemptAt])
+  @@index([restaurantId, createdAt])
+  @@map("electronic_docs")
 }
 
 // ─────────────────────────── Eventos de dominio ───────────────────────────
@@ -957,23 +1022,26 @@ model Sale {
   exchangeOfId    String? @db.Uuid
   exchangeReturns Json?
 
-  restaurant      Restaurant    @relation(fields: [restaurantId], references: [id])
-  storeOrder      StoreOrder?   @relation(fields: [storeOrderId], references: [id])
+  restaurant      Restaurant     @relation(fields: [restaurantId], references: [id])
+  storeOrder      StoreOrder?    @relation(fields: [storeOrderId], references: [id])
   /// Venta que liquida un apartado: ya se pagó con sus abonos (no lleva pagos propios).
   layaway         Layaway?
   /// Vendedor que hizo la venta (para sus ventas y comisiones); null = la caja.
-  sellerId        String?       @db.Uuid
-  seller          User?         @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  sellerId        String?        @db.Uuid
+  seller          User?          @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: Restrict)
   ticket          SaleTicket?
-  exchangeOf      Sale?         @relation("SaleExchange", fields: [exchangeOfId], references: [id])
-  exchanges       Sale[]        @relation("SaleExchange")
-  cashSession     CashSession   @relation("SaleSession", fields: [cashSessionId], references: [id])
-  voidCashSession CashSession?  @relation("SaleVoidSession", fields: [voidCashSessionId], references: [id])
-  customer        Customer?     @relation(fields: [customerId], references: [id])
-  createdBy       User          @relation("SaleCreatedBy", fields: [createdById], references: [id])
-  voidedBy        User?         @relation("SaleVoidedBy", fields: [voidedById], references: [id])
+  exchangeOf      Sale?          @relation("SaleExchange", fields: [exchangeOfId], references: [id])
+  exchanges       Sale[]         @relation("SaleExchange")
+  cashSession     CashSession    @relation("SaleSession", fields: [cashSessionId], references: [id])
+  voidCashSession CashSession?   @relation("SaleVoidSession", fields: [voidCashSessionId], references: [id])
+  customer        Customer?      @relation(fields: [customerId], references: [id])
+  createdBy       User           @relation("SaleCreatedBy", fields: [createdById], references: [id])
+  voidedBy        User?          @relation("SaleVoidedBy", fields: [voidedById], references: [id])
   items           SaleItem[]
   payments        SalePayment[]
+  /// Factura electrónica de la venta y nota de crédito de su anulación (si el SRI está activo).
+  electronic      ElectronicDoc? @relation("SaleElectronic")
+  voidElectronic  ElectronicDoc? @relation("SaleVoidElectronic")
 
   @@unique([restaurantId, clientId])
   @@unique([restaurantId, number])

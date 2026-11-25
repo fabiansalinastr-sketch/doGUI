@@ -12,6 +12,7 @@ import { useAuth } from '@/auth/useAuth';
 import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
+import { ElectronicHeader } from '@/components/ElectronicHeader';
 import { ic } from '@/lib/icon';
 
 const ID_LABEL: Record<string, string> = {
@@ -119,11 +120,7 @@ export function VentaPage() {
         </header>
 
         <hr className="my-2 border-dashed border-black" />
-        <p className="text-center font-bold">COMPROBANTE DE VENTA</p>
-        <p className="text-center">N.º {s.number}</p>
-        <p className="text-center text-[10px]">
-          Documento sin validez tributaria (facturación simulada)
-        </p>
+        <ElectronicHeader number={s.number} electronic={s.electronic} />
         {s.voided && <p className="mt-1 text-center text-[14px] font-bold">*** ANULADA ***</p>}
         <hr className="my-2 border-dashed border-black" />
 
@@ -211,6 +208,12 @@ export function VentaPage() {
           <>
             <hr className="my-2 border-dashed border-black" />
             <p>Anulada: {when(s.voided.at)}</p>
+            {s.voidElectronic && (
+              <p>
+                Nota de crédito {s.voidElectronic.number} ·{' '}
+                {s.voidElectronic.status === 'AUTORIZADO' ? 'autorizada por el SRI' : 'en trámite'}
+              </p>
+            )}
             <p>Por: {s.voided.byName}</p>
             <p>Motivo: {s.voided.reason}</p>
             <p>Devuelto en {PAY_METHOD_LABELS[s.voided.refundMethod].toLowerCase()}</p>

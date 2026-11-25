@@ -13,6 +13,7 @@ const TABS = [
   { to: '/admin/clientes', label: 'Clientes' },
   { to: '/admin/pedidos-online', label: 'Pedidos online', restaurantOnly: true },
   { to: '/admin/ajustes', label: 'Ajustes' },
+  { to: '/admin/sri', label: 'Facturación SRI' },
 ];
 
 export function AdminLayout() {

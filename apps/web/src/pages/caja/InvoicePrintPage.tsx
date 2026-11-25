@@ -7,6 +7,7 @@ import { ProofPhotoLink } from '@/components/ProofPhoto';
 import { errorMessage } from '@/hooks/useApi';
 import { CreditNoteModal } from './CreditNoteModal';
 import { apiFetch } from '@/lib/api';
+import { ElectronicHeader } from '@/components/ElectronicHeader';
 import { ic } from '@/lib/icon';
 
 function formatDateTime(iso: string): string {
@@ -122,11 +123,7 @@ export function InvoicePrintPage() {
         </header>
 
         <hr className="my-2 border-dashed border-black" />
-        <p className="text-center font-bold">COMPROBANTE DE VENTA</p>
-        <p className="text-center">N.º {inv.number}</p>
-        <p className="text-center text-[10px]">
-          Documento sin validez tributaria (facturación simulada)
-        </p>
+        <ElectronicHeader number={inv.number} electronic={inv.electronic} />
         <hr className="my-2 border-dashed border-black" />
 
         <p>Fecha: {formatDateTime(inv.issuedAt)}</p>

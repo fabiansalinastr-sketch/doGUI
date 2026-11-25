@@ -44,6 +44,8 @@ import { requireRestaurantId } from '../tenancy/tenant-context';
 import { type TenantClient, TenantPrismaService } from '../tenancy/tenant-prisma.service';
 import { CashSessionsService } from './cash-sessions.service';
 import { FacturacionService } from './facturacion.service';
+import { SriWorker } from '../sri/sri.worker';
+import { electronicInfo } from '../sri/sri.service';
 
 type Tx = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
 
@@ -116,6 +118,7 @@ export class BillingService {
     private readonly facturacion: FacturacionService,
     private readonly realtime: RealtimeService,
     private readonly events: DomainEventsService,
+    private readonly sri: SriWorker,
   ) {}
 
   // ─────────────────────────── Vista de la cuenta ───────────────────────────
@@ -473,6 +476,7 @@ export class BillingService {
     });
 
     this.notifyOrder(bill.orderId, bill.order.tableId);
+    this.sri.kick();
     this.realtime.toCashiers(SocketEvents.BILL_PAID, {
       billId,
       orderId: bill.orderId,
@@ -707,6 +711,7 @@ export class BillingService {
         creditNote: {
           include: { invoice: { select: { number: true } }, createdBy: { select: { name: true } } },
         },
+        electronic: true,
       },
     });
     if (!inv) throw new NotFoundException('No se encontró el comprobante.');
@@ -767,6 +772,7 @@ export class BillingService {
         proofMediaId: p.proofMediaId,
       })),
       cashierName: b.paidBy?.name ?? '',
+      electronic: electronicInfo(inv.electronic),
     };
   }
 

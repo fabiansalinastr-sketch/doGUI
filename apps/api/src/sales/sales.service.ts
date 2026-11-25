@@ -24,6 +24,9 @@ import { type Prisma } from '@prisma/client';
 import { BillingService } from '../cash/billing.service';
 import { CashSessionsService } from '../cash/cash-sessions.service';
 import { isUniqueViolation } from '../common/prisma-errors';
+import { registrarComprobante } from '../sri/emision';
+import { SriWorker } from '../sri/sri.worker';
+import { electronicInfo } from '../sri/sri.service';
 import { requireRestaurantId } from '../tenancy/tenant-context';
 import { type TenantClient, TenantPrismaService } from '../tenancy/tenant-prisma.service';
 
@@ -37,6 +40,8 @@ const SALE_INCLUDE = {
   exchangeOf: { select: { id: true, number: true } },
   layaway: { select: { number: true, paidCents: true } },
   seller: { select: { name: true } },
+  electronic: true,
+  voidElectronic: true,
   exchanges: { select: { id: true, number: true, status: true }, orderBy: { createdAt: 'asc' } },
   restaurant: {
     select: { name: true, legalName: true, ruc: true, address: true, phone: true },
@@ -99,6 +104,7 @@ export class SalesService {
     private readonly tp: TenantPrismaService,
     private readonly cash: CashSessionsService,
     private readonly billing: BillingService,
+    private readonly sri: SriWorker,
   ) {}
 
   async create(
@@ -465,6 +471,13 @@ export class SalesService {
           if (count !== 1) throw new ConflictException('Esa prenda ya se devolvió. Actualiza.');
           await moveStock(tx, r.variantId, r.quantity, 'DEVOLUCION', `Cambio ${number}`, actor);
         }
+        await registrarComprobante(tx, seq, {
+          kind: 'FACTURA',
+          number,
+          sequential: seq.invoiceSeq,
+          issuedAt: sale.createdAt,
+          saleId: sale.id,
+        });
         if (input.afterSave) await input.afterSave(tx, { id: sale.id, number });
         if (input.storeOrderId) {
           await tx.storeOrder.update({
@@ -482,6 +495,7 @@ export class SalesService {
       }
       throw e;
     }
+    this.sri.kick();
     return { sale: await this.get(saleId), changeCents };
   }
 
@@ -552,7 +566,22 @@ export class SalesService {
         if (!i.variantId || back <= 0) continue;
         await moveStock(tx, i.variantId, back, 'DEVOLUCION', `Anulación ${sale.number}`, actor);
       }
+      // Venta con factura electrónica: su anulación es una nota de crédito para el SRI.
+      if (await tx.electronicDoc.findUnique({ where: { saleId: id }, select: { id: true } })) {
+        const r = await tx.restaurant.update({
+          where: { id: requireRestaurantId() },
+          data: { creditNoteSeq: { increment: 1 } },
+        });
+        await registrarComprobante(tx, r, {
+          kind: 'NOTA_CREDITO',
+          number: `${r.invoiceEstablishment}-${r.invoiceEmissionPoint}-${String(r.creditNoteSeq).padStart(9, '0')}`,
+          sequential: r.creditNoteSeq,
+          issuedAt: new Date(),
+          voidSaleId: id,
+        });
+      }
     });
+    this.sri.kick();
     return this.get(id);
   }
 
@@ -693,6 +722,10 @@ function toSaleDto(s: SaleRow): SaleDto {
       : null,
     layaway: s.layaway,
     sellerName: s.seller?.name ?? null,
+    electronic: electronicInfo(s.electronic),
+    voidElectronic: s.voidElectronic
+      ? { ...electronicInfo(s.voidElectronic)!, number: s.voidElectronic.number }
+      : null,
     exchanges: s.exchanges.map((x) => ({
       id: x.id,
       number: x.number,

@@ -25,3 +25,4 @@ export * from './delivery';
 export * from './webOrders';
 export * from './onlineHours';
 export * from './layaways';
+export * from './sri';

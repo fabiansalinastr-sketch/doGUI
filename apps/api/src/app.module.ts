@@ -20,6 +20,7 @@ import { MediaModule } from './media/media.controller';
 import { PlatformModule } from './platform/platform.controller';
 import { ReportsModule } from './reports/reports.controller';
 import { RestaurantModule } from './restaurant/restaurant.module';
+import { SriModule } from './sri/sri.controller';
 import { TenancyModule } from './tenancy/tenancy.module';
 import { UsersModule } from './users/users.module';
 
@@ -33,6 +34,7 @@ import { UsersModule } from './users/users.module';
     }),
     PrismaModule,
     TenancyModule,
+    SriModule,
     DomainEventsModule,
     AuthModule,
     RealtimeModule,

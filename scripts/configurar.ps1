@@ -42,6 +42,7 @@ if ($isNew) {
   $content = Set-EnvValue $content 'DATABASE_URL' "postgresql://dogui:$dbPassword@127.0.0.1:5432/dogui?schema=public"
   $content = Set-EnvValue $content 'AUTH_PIN_PEPPER' (New-Secret 32)
   $content = Set-EnvValue $content 'JWT_ACCESS_SECRET' (New-Secret 48)
+  $content = Set-EnvValue $content 'SRI_CERT_KEY' (New-Secret 48)
   Write-Host "Creado .env con claves secretas únicas para esta instalación." -ForegroundColor Green
   Write-Host "Guarda una copia de .env en un lugar seguro: sin él no se pueden usar los respaldos." -ForegroundColor Yellow
 } else {

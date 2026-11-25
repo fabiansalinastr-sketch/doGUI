@@ -1,0 +1,272 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import {
+  type ElectronicDocDto,
+  type ElectronicDocStatus,
+  type ElectronicInfoDto,
+  type SriEnvironment,
+  type SriMessageDto,
+  type SriSettingsDto,
+} from '@dogui/shared';
+import { type ElectronicDoc, type Prisma } from '@prisma/client';
+import { requireRestaurantId } from '../tenancy/tenant-context';
+import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
+import { certKeyConfigured, CertKeyMissingError, encrypt, encryptText } from './cert-crypto';
+import { claveAcceso, type Ambiente } from './comprobantes';
+import { DatosError, emisorDe } from './datos';
+import { FirmaError, leerP12 } from './firma';
+import { SriWorker } from './sri.worker';
+
+const PROBLEMS: ElectronicDocStatus[] = ['DEVUELTA', 'NO_AUTORIZADO', 'ERROR'];
+
+export function electronicInfo(d: ElectronicDoc | null | undefined): ElectronicInfoDto | null {
+  if (!d) return null;
+  return {
+    accessKey: d.accessKey,
+    environment: d.environment as Ambiente,
+    status: d.status as ElectronicDocStatus,
+    authorizationNumber: d.authorizationNumber,
+    authorizedAt: d.authorizedAt?.toISOString() ?? null,
+  };
+}
+
+@Injectable()
+export class SriService {
+  constructor(
+    private readonly tp: TenantPrismaService,
+    private readonly worker: SriWorker,
+  ) {}
+
+  private async missing(): Promise<string[]> {
+    const r = await this.tp.db.restaurant.findUniqueOrThrow({
+      where: { id: requireRestaurantId() },
+    });
+    try {
+      emisorDe(r);
+      return [];
+    } catch (e) {
+      if (e instanceof DatosError) {
+        return e.message
+          .replace(/^Faltan datos del negocio: /, '')
+          .replace(/\.$/, '')
+          .split(', ');
+      }
+      throw e;
+    }
+  }
+
+  async settings(): Promise<SriSettingsDto> {
+    const s = await this.tp.db.sriSettings.findUnique({
+      where: { restaurantId: requireRestaurantId() },
+    });
+    const problems = await this.tp.db.electronicDoc.count({ where: { status: { in: PROBLEMS } } });
+    return {
+      environment: (s?.environment ?? 'APAGADO') as SriEnvironment,
+      cert:
+        s?.certP12 && s.certSubject
+          ? {
+              subject: s.certSubject,
+              issuer: s.certIssuer,
+              validFrom: s.certValidFrom?.toISOString() ?? null,
+              expiresAt: s.certExpiresAt?.toISOString() ?? null,
+            }
+          : null,
+      missing: await this.missing(),
+      keyConfigured: certKeyConfigured(),
+      problems,
+    };
+  }
+
+  async uploadCertificate(p12Base64: string, password: string): Promise<SriSettingsDto> {
+    const buf = Buffer.from(p12Base64, 'base64');
+    if (buf.length < 100 || buf.length > 100_000) {
+      throw new BadRequestException('El archivo no parece una firma electrónica (.p12).');
+    }
+    let info;
+    try {
+      info = leerP12(buf, password);
+    } catch (e) {
+      if (e instanceof FirmaError) throw new BadRequestException(e.message);
+      throw e;
+    }
+    if (info.notAfter < new Date()) {
+      throw new BadRequestException('Esta firma electrónica ya caducó.');
+    }
+    let data;
+    try {
+      data = {
+        certP12: encrypt(buf),
+        certPassword: encryptText(password),
+        certSubject: info.subject,
+        certIssuer: info.issuerName.slice(0, 300),
+        certSerial: info.serialDecimal,
+        certValidFrom: info.notBefore,
+        certExpiresAt: info.notAfter,
+      };
+    } catch (e) {
+      if (e instanceof CertKeyMissingError) throw new ServiceUnavailableException(e.message);
+      throw e;
+    }
+    const restaurantId = requireRestaurantId();
+    await this.tp.db.sriSettings.upsert({
+      where: { restaurantId },
+      create: { restaurantId, ...data },
+      update: data,
+    });
+    // Comprobantes que fallaron por falta de firma: se reintentan con la nueva.
+    await this.tp.db.electronicDoc.updateMany({
+      where: { status: 'ERROR', signedXml: null },
+      data: { status: 'PENDIENTE', nextAttemptAt: new Date() },
+    });
+    this.worker.kick();
+    return this.settings();
+  }
+
+  async removeCertificate(): Promise<SriSettingsDto> {
+    const restaurantId = requireRestaurantId();
+    await this.tp.db.sriSettings.updateMany({
+      where: { restaurantId },
+      data: {
+        environment: 'APAGADO',
+        certP12: null,
+        certPassword: null,
+        certSubject: null,
+        certIssuer: null,
+        certSerial: null,
+        certValidFrom: null,
+        certExpiresAt: null,
+      },
+    });
+    return this.settings();
+  }
+
+  async setEnvironment(environment: SriEnvironment): Promise<SriSettingsDto> {
+    const restaurantId = requireRestaurantId();
+    if (environment !== 'APAGADO') {
+      const s = await this.tp.db.sriSettings.findUnique({ where: { restaurantId } });
+      if (!s?.certP12) throw new ConflictException('Primero sube la firma electrónica (.p12).');
+      if (s.certExpiresAt && s.certExpiresAt < new Date()) {
+        throw new ConflictException('La firma electrónica caducó: sube la renovada.');
+      }
+      const faltan = await this.missing();
+      if (faltan.length) {
+        throw new ConflictException(`Completa en Ajustes: ${faltan.join(', ')}.`);
+      }
+    }
+    await this.tp.db.sriSettings.upsert({
+      where: { restaurantId },
+      create: { restaurantId, environment },
+      update: { environment },
+    });
+    return this.settings();
+  }
+
+  async list(filter?: string): Promise<ElectronicDocDto[]> {
+    const where: Prisma.ElectronicDocWhereInput =
+      filter === 'problemas'
+        ? { status: { in: PROBLEMS } }
+        : filter === 'pendientes'
+          ? { status: { in: ['PENDIENTE', 'RECIBIDA'] } }
+          : {};
+    const rows = await this.tp.db.electronicDoc.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        invoice: {
+          select: { customerName: true, aNombreDe: true, bill: { select: { totalCents: true } } },
+        },
+        creditNote: { select: { amountCents: true, invoice: { select: { customerName: true } } } },
+        sale: { select: { customerName: true, totalCents: true } },
+        voidSale: { select: { customerName: true, totalCents: true } },
+      },
+    });
+    return rows.map((d) => ({
+      id: d.id,
+      kind: d.kind as 'FACTURA' | 'NOTA_CREDITO',
+      number: d.number,
+      accessKey: d.accessKey,
+      environment: d.environment as Ambiente,
+      status: d.status as ElectronicDocStatus,
+      messages: Array.isArray(d.messages) ? (d.messages as unknown as SriMessageDto[]) : [],
+      authorizationNumber: d.authorizationNumber,
+      authorizedAt: d.authorizedAt?.toISOString() ?? null,
+      issuedAt: d.issuedAt.toISOString(),
+      attempts: d.attempts,
+      customerName:
+        d.invoice?.customerName ??
+        d.creditNote?.invoice.customerName ??
+        d.sale?.customerName ??
+        d.voidSale?.customerName ??
+        null,
+      totalCents:
+        d.invoice?.bill.totalCents ??
+        d.creditNote?.amountCents ??
+        d.sale?.totalCents ??
+        d.voidSale?.totalCents ??
+        null,
+    }));
+  }
+
+  /** Reenvía un comprobante rechazado (después de corregir los datos o la firma). */
+  async retry(id: string): Promise<{ ok: true }> {
+    const d = await this.tp.db.electronicDoc.findUnique({ where: { id } });
+    if (!d) throw new NotFoundException('No se encontró el comprobante.');
+    if (!PROBLEMS.includes(d.status as ElectronicDocStatus) && d.status !== 'PENDIENTE') {
+      throw new ConflictException('Este comprobante no necesita reenviarse.');
+    }
+    const data: Prisma.ElectronicDocUpdateInput = {
+      status: 'PENDIENTE',
+      signedXml: null,
+      nextAttemptAt: new Date(),
+    };
+    // Si el SRI nunca lo registró, la clave se rehace con los datos actuales (p. ej. el RUC).
+    if (d.status === 'DEVUELTA' || d.status === 'ERROR') {
+      const r = await this.tp.db.restaurant.findUniqueOrThrow({ where: { id: d.restaurantId } });
+      if (/^\d{13}$/.test(r.ruc ?? '')) {
+        data.accessKey = claveAcceso({
+          fecha: d.issuedAt,
+          timeZone: r.timezone,
+          codDoc: d.kind === 'FACTURA' ? '01' : '04',
+          ruc: r.ruc!,
+          ambiente: d.environment as Ambiente,
+          estab: d.number.slice(0, 3),
+          ptoEmi: d.number.slice(4, 7),
+          secuencial: d.sequential,
+        });
+      }
+    }
+    await this.tp.db.electronicDoc.update({ where: { id }, data });
+    this.worker.kick();
+    return { ok: true };
+  }
+
+  /** XML autorizado (lo que se entrega al cliente), o el firmado si aún no se autoriza. */
+  async xml(id: string): Promise<{ fileName: string; xml: string }> {
+    const d = await this.tp.db.electronicDoc.findUnique({ where: { id } });
+    if (!d?.signedXml) throw new NotFoundException('Este comprobante aún no se firma.');
+    const body = d.signedXml.replace(/^<\?xml[^>]*\?>/, '');
+    const xml =
+      d.status === 'AUTORIZADO'
+        ? '<?xml version="1.0" encoding="UTF-8"?><autorizacion>' +
+          `<estado>AUTORIZADO</estado><numeroAutorizacion>${d.authorizationNumber}</numeroAutorizacion>` +
+          `<fechaAutorizacion>${d.authorizedAt?.toISOString() ?? ''}</fechaAutorizacion>` +
+          `<ambiente>${d.environment}</ambiente><comprobante><![CDATA[${body}]]></comprobante>` +
+          '</autorizacion>'
+        : d.signedXml;
+    return {
+      fileName: `${d.kind === 'FACTURA' ? 'factura' : 'nota-credito'}-${d.number}.xml`,
+      xml,
+    };
+  }
+
+  /** Para el comprobante impreso. */
+  async infoForInvoice(invoiceId: string): Promise<ElectronicInfoDto | null> {
+    return electronicInfo(await this.tp.db.electronicDoc.findUnique({ where: { invoiceId } }));
+  }
+}

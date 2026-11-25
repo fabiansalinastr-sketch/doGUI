@@ -1,5 +1,6 @@
 import { type BillTotals, BillingError } from './billing';
 import { type CustomerIdType, type PayMethod, type SplitMode } from './enums';
+import { type ElectronicInfoDto } from './sri';
 
 /** Caja: división de cuentas, vuelto, cierre y contratos HTTP. */
 
@@ -290,6 +291,8 @@ export interface InvoiceDto {
   discountReason: string | null;
   payments: PaymentDto[];
   cashierName: string;
+  /** Factura electrónica (SRI), si el negocio la tiene activa. */
+  electronic: ElectronicInfoDto | null;
 }
 
 // ─────────────────────────── Notas de crédito ───────────────────────────

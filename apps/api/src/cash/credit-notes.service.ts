@@ -10,6 +10,8 @@ import {
 import { type Prisma } from '@prisma/client';
 import { DomainEventsService } from '../events/domain-events.service';
 import { RealtimeService } from '../realtime/realtime.service';
+import { registrarComprobante } from '../sri/emision';
+import { SriWorker } from '../sri/sri.worker';
 import { requireRestaurantId } from '../tenancy/tenant-context';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
 import { CashSessionsService } from './cash-sessions.service';
@@ -48,6 +50,7 @@ export class CreditNotesService {
     private readonly cash: CashSessionsService,
     private readonly realtime: RealtimeService,
     private readonly events: DomainEventsService,
+    private readonly sri: SriWorker,
   ) {}
 
   /** Últimos comprobantes; `q` busca por número (o parte final) o por cliente. */
@@ -137,6 +140,16 @@ export class CreditNotesService {
         },
       });
       noteId = note.id;
+      // Si la factura fue electrónica, la anulación también va al SRI (nota de crédito 04).
+      if (await tx.electronicDoc.findUnique({ where: { invoiceId }, select: { id: true } })) {
+        await registrarComprobante(tx, r, {
+          kind: 'NOTA_CREDITO',
+          number,
+          sequential: r.creditNoteSeq,
+          issuedAt: note.createdAt,
+          creditNoteId: note.id,
+        });
+      }
       await this.events.record(
         DomainEventType.COMPROBANTE_ANULADO,
         {
@@ -153,6 +166,7 @@ export class CreditNotesService {
       );
     });
     this.realtime.toCashiers(SocketEvents.CASH_UPDATED);
+    this.sri.kick();
     const n = await this.tp.db.creditNote.findUniqueOrThrow({
       where: { id: noteId },
       include: NOTE_INCLUDE,

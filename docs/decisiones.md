@@ -853,3 +853,37 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   (queda oculto con su historial).
 - Las pruebas de la plataforma ahora comparan solo los roles que les importan (cada rol nuevo ya no
   las rompe).
+
+## Facturación electrónica directa con el SRI
+
+- **2026-11-25 · Directo, sin intermediario** (decisión del dueño de la plataforma): doGui arma el
+  XML (factura 01 y nota de crédito 04, versión 1.1.0), lo firma con XAdES-BES (RSA-SHA1, como
+  pide la ficha técnica) y lo envía a los servicios «offline» del SRI. Sin pago por comprobante.
+  La firma se verifica en las pruebas con una librería independiente (xml-crypto).
+- **Firma del negocio** (`SriSettings`, Administración → Facturación SRI): el dueño sube su .p12 y
+  su contraseña. Ambos se guardan cifrados con AES-256-GCM usando `SRI_CERT_KEY` (variable del
+  servidor, aparte del .env de la base): un respaldo de la base no basta para firmar a nombre del
+  negocio. Si cambia la clave, cada negocio vuelve a subir su firma. Se muestra el titular y el
+  vencimiento (aviso 30 días antes).
+- **Ambientes**: Apagada (el comprobante simulado de siempre), Pruebas (sin validez tributaria) y
+  Producción. Para activar se exige firma vigente, RUC de 13 dígitos, razón social y dirección.
+- **Emisión offline**: el cobro (restaurante y tienda) crea el `ElectronicDoc` con su clave de
+  acceso de 49 dígitos **dentro de la misma transacción** (no queda una venta sin comprobante);
+  `SriWorker` lo firma, lo envía y consulta la autorización en segundo plano (al cobrar y cada
+  30 s). Si el SRI no responde reintenta con espera creciente (hasta 1 h); si lo devuelve o no lo
+  autoriza, queda con los mensajes del SRI en «Con problemas» y el dueño puede corregir y
+  reenviar. «Clave ya registrada» o «en procesamiento» pasan directo a consultar la autorización.
+- **Montos**: salen tal cual se cobraron. Base, descuento e IVA de cada tarifa se reparten entre
+  las líneas para que las sumas coincidan exactamente con lo cobrado; el servicio del restaurante
+  va como `propina`. Partes iguales: una línea «Consumo (parte i de n)» por tarifa. Formas de
+  pago: efectivo 01, tarjeta 19, transferencia 20. Consumidor final y clientes solo con teléfono
+  van como 07 / 9999999999999.
+- **Anulaciones**: la nota de crédito del restaurante y la anulación de una venta de tienda emiten
+  la nota de crédito electrónica, solo si la factura original fue electrónica. La nota de crédito
+  no incluye el servicio (el SRI no lo admite en notas de crédito).
+- **Comprobante impreso (RIDE)**: «FACTURA», ambiente, clave de acceso o número de autorización.
+  El dueño descarga el XML autorizado para entregarlo al cliente.
+- **Pendiente conocido**: los cambios de talla en la tienda no emiten nota de crédito parcial (la
+  venta nueva lleva el crédito como descuento); el envío automático del XML por correo al cliente
+  todavía no existe. Probado contra el SRI de pruebas: la conexión y la respuesta funcionan; la
+  validación final será con la firma y el RUC reales del primer negocio.
