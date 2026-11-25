@@ -84,6 +84,8 @@ export interface SaleDto {
     number: string;
     returns: { productName: string; variantLabel: string; quantity: number }[];
   } | null;
+  /** Venta que liquidó un apartado: se pagó con sus abonos. */
+  layaway: { number: number; paidCents: number } | null;
   /** Cambios hechos sobre esta venta. */
   exchanges: { id: string; number: string; voided: boolean }[];
   voided: {

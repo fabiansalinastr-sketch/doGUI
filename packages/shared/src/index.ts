@@ -24,3 +24,4 @@ export * from './tiendaOnline';
 export * from './delivery';
 export * from './webOrders';
 export * from './onlineHours';
+export * from './layaways';

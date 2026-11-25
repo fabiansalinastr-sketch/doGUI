@@ -27,7 +27,7 @@ import { isUniqueViolation } from '../common/prisma-errors';
 import { requireRestaurantId } from '../tenancy/tenant-context';
 import { type TenantClient, TenantPrismaService } from '../tenancy/tenant-prisma.service';
 
-type Tx = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
+export type Tx = Parameters<Parameters<TenantClient['$transaction']>[0]>[0];
 
 const SALE_INCLUDE = {
   items: true,
@@ -35,6 +35,7 @@ const SALE_INCLUDE = {
   createdBy: { select: { name: true } },
   voidedBy: { select: { name: true } },
   exchangeOf: { select: { id: true, number: true } },
+  layaway: { select: { number: true, paidCents: true } },
   exchanges: { select: { id: true, number: true, status: true }, orderBy: { createdAt: 'asc' } },
   restaurant: {
     select: { name: true, legalName: true, ruc: true, address: true, phone: true },
@@ -126,7 +127,7 @@ export class SalesService {
   }
 
   /** Líneas de prendas a vender: existen, se venden y hay stock (se suman las repetidas). */
-  private async variantLines(items: CreateSaleRequest['items']): Promise<SaleLine[]> {
+  async variantLines(items: CreateSaleRequest['items']): Promise<SaleLine[]> {
     const r = await this.tp.db.restaurant.findFirstOrThrow();
     // Una línea por prenda (se suman las repetidas).
     const qty = new Map<string, number>();
@@ -264,6 +265,48 @@ export class SalesService {
     );
   }
 
+  /**
+   * Venta que liquida un apartado: lleva sus prendas (ya descontadas del stock) y se da por
+   * pagada con los abonos; `afterSave` registra el último pago y cierra el apartado.
+   */
+  async saleFromLayaway(
+    layawayId: string,
+    input: {
+      clientId: string;
+      customer: CreateSaleRequest['customer'];
+      afterSave: (tx: Tx, sale: { id: string; number: string }) => Promise<void>;
+    },
+    actor: AuthUser,
+  ): Promise<{ sale: SaleDto; changeCents: number }> {
+    const l = await this.tp.db.layaway.findUniqueOrThrow({
+      where: { id: layawayId },
+      include: { items: true },
+    });
+    return this.persist(
+      {
+        clientId: input.clientId,
+        lines: l.items.map((i) => ({
+          variantId: i.variantId,
+          productName: i.productName,
+          variantLabel: i.variantLabel,
+          barcode: i.barcode,
+          quantity: i.quantity,
+          unitPriceCents: i.unitPriceCents,
+          ivaRateBp: i.ivaRateBp,
+          unitCostCents: i.unitCostCents,
+        })),
+        discount: null,
+        customer: input.customer,
+        payments: [],
+        storeOrderId: null,
+        takeStock: false,
+        prepaidCents: l.totalCents,
+        afterSave: input.afterSave,
+      },
+      actor,
+    );
+  }
+
   /** Calcula, valida el pago y guarda la venta (y descuenta el stock si corresponde). */
   private async persist(
     input: {
@@ -276,6 +319,10 @@ export class SalesService {
       takeStock: boolean;
       /** Cambio: venta original y prendas devueltas (vuelven al stock en la misma operación). */
       exchange?: { ofId: string; ofNumber: string; returns: ExchangeReturn[] };
+      /** Ya pagado antes (abonos de un apartado): no se vuelve a cobrar. */
+      prepaidCents?: number;
+      /** Más cambios en la misma transacción (ej.: cerrar el apartado que se liquida). */
+      afterSave?: (tx: Tx, sale: { id: string; number: string }) => Promise<void>;
     },
     actor: AuthUser,
   ): Promise<{ sale: SaleDto; changeCents: number }> {
@@ -300,10 +347,11 @@ export class SalesService {
       throw e;
     }
 
-    const changeCents =
-      totals.totalCents === 0 ? 0 : await this.billing.checkPayments(payments, totals.totalCents);
-    if (totals.totalCents === 0 && payments.length > 0) {
-      throw new BadRequestException('Una venta de $0 no lleva pagos.');
+    const due = totals.totalCents - (input.prepaidCents ?? 0);
+    if (due < 0) throw new ConflictException('Lo pagado supera el total de la venta.');
+    const changeCents = due === 0 ? 0 : await this.billing.checkPayments(payments, due);
+    if (due === 0 && payments.length > 0) {
+      throw new BadRequestException('No queda nada por cobrar en esta venta.');
     }
     const customer = await this.billing.resolveCustomer(
       customerIn,
@@ -387,6 +435,7 @@ export class SalesService {
           if (count !== 1) throw new ConflictException('Esa prenda ya se devolvió. Actualiza.');
           await moveStock(tx, r.variantId, r.quantity, 'DEVOLUCION', `Cambio ${number}`, actor);
         }
+        if (input.afterSave) await input.afterSave(tx, { id: sale.id, number });
         if (input.storeOrderId) {
           await tx.storeOrder.update({
             where: { id: input.storeOrderId },
@@ -612,6 +661,7 @@ function toSaleDto(s: SaleRow): SaleDto {
           })),
         }
       : null,
+    layaway: s.layaway,
     exchanges: s.exchanges.map((x) => ({
       id: x.id,
       number: x.number,

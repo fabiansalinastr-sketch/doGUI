@@ -28,6 +28,9 @@ const SESSION_INCLUDE = {
   salePayments: { select: { method: true, amountCents: true } },
   salesVoided: { select: { refundMethod: true, totalCents: true } },
   sales: { select: { status: true } },
+  // Apartados: abonos que entraron a esta caja y devoluciones al cancelar desde ella.
+  layawayPayments: { select: { method: true, amountCents: true } },
+  layawayRefunds: { select: { refundMethod: true, refundCents: true } },
 } satisfies Prisma.CashSessionInclude;
 
 type SessionWith = Prisma.CashSessionGetPayload<{ include: typeof SESSION_INCLUDE }>;
@@ -35,9 +38,12 @@ type SessionWith = Prisma.CashSessionGetPayload<{ include: typeof SESSION_INCLUD
 /** Cobros y devoluciones de la caja: cuentas del restaurante y ventas de la tienda juntas. */
 function movements(s: SessionWith) {
   return {
-    payments: [...s.payments, ...s.salePayments],
+    payments: [...s.payments, ...s.salePayments, ...s.layawayPayments],
     refunds: [
       ...s.creditNotes,
+      ...s.layawayRefunds
+        .filter((v) => v.refundMethod && v.refundCents > 0)
+        .map((v) => ({ refundMethod: v.refundMethod!, amountCents: v.refundCents })),
       ...s.salesVoided
         .filter((v) => v.refundMethod)
         .map((v) => ({ refundMethod: v.refundMethod!, amountCents: v.totalCents })),

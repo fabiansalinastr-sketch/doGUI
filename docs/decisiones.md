@@ -822,3 +822,19 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   original devuelve solo lo que no se cambió.
 - En pantalla: «Cambio» en el comprobante abre Vender en modo cambio (qué devuelve, qué se lleva,
   crédito y diferencia).
+
+## Tienda: apartados con abono
+
+- **2026-11-25** · `Layaway` (+ `LayawayItem`, `LayawayPayment`). Se crea desde Vender en modo
+  apartado (`?apartado=1`): cliente, celular, fecha límite opcional y abono inicial opcional. Las
+  prendas **salen del stock** al apartar (movimiento VENTA «Apartado #N»), así no se venden a
+  otro.
+- **Abonos**: cada uno es un `LayawayPayment` de la caja abierta y suma en el cierre como un
+  cobro más. Un abono no puede cubrir el saldo: el último pago es **«Liquidar»**, que pide los
+  datos del cliente y emite la **venta completa** (mismo correlativo e IVA) dada por pagada con
+  los abonos (`prepaidCents`, sin pagos propios en la venta: el dinero ya se contó en su caja) y
+  sin volver a descontar stock. El comprobante dice «Apartado #N: pagado con abonos».
+- **Cancelar** (dueño): las prendas vuelven al stock; se elige si se devuelve lo abonado (sale de
+  la caja abierta como devolución, `refundCashSessionId`) o no.
+- Los apartados vencidos (pasada la fecha límite) se marcan en ámbar para llamar al cliente
+  (botón de WhatsApp con el saldo).

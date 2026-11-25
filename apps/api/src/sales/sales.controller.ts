@@ -37,6 +37,8 @@ import {
 import { CurrentUser, Roles } from '../auth/decorators';
 import { CashModule, CustomerDtoIn, PaymentDto } from '../cash/cash.controller';
 import { trim } from '../common/dto';
+import { LayawaysController } from './layaways.controller';
+import { LayawaysService } from './layaways.service';
 import { SalesService } from './sales.service';
 
 const UUID = new ParseUUIDPipe({ version: '4' });
@@ -227,5 +229,9 @@ export class SalesController {
   }
 }
 
-@Module({ imports: [CashModule], controllers: [SalesController], providers: [SalesService] })
+@Module({
+  imports: [CashModule],
+  controllers: [SalesController, LayawaysController],
+  providers: [SalesService, LayawaysService],
+})
 export class SalesModule {}

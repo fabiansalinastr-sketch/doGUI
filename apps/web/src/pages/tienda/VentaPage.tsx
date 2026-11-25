@@ -153,6 +153,11 @@ export function VentaPage() {
             <span className="shrink-0">{formatCents(i.totalCents)}</span>
           </div>
         ))}
+        {s.layaway && (
+          <p className="mt-1 font-bold">
+            Apartado #{s.layaway.number}: pagado con abonos ({formatCents(s.layaway.paidCents)})
+          </p>
+        )}
         {s.exchangeOf && (
           <div className="mt-1">
             <p className="font-bold">Devuelve (venta {s.exchangeOf.number}):</p>

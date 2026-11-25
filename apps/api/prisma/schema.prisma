@@ -144,6 +144,8 @@ model Restaurant {
   businessType String @default("RESTAURANTE")
   /// Contador para los códigos de barras internos (EAN-13 que empiezan en 2) de la tienda.
   barcodeSeq   Int    @default(0)
+  /// Número de los apartados de la tienda (#1, #2…).
+  layawaySeq   Int    @default(0)
 
   /// Tienda online (catálogo por QR en /t/<slug>): si está abierta y cómo se entrega y se paga.
   tiendaOnline          Boolean   @default(false)
@@ -202,6 +204,9 @@ model Restaurant {
   deliveryZones   DeliveryZone[]
   webOrders       WebOrder[]
   driverLocations DriverLocation[]
+  layaways        Layaway[]
+  layawayItems    LayawayItem[]
+  layawayPayments LayawayPayment[]
 
   @@map("restaurants")
 }
@@ -229,32 +234,34 @@ model User {
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
 
-  devicesLinked      Device[]        @relation("DeviceLinkedBy")
+  devicesLinked      Device[]         @relation("DeviceLinkedBy")
   refreshTokens      RefreshToken[]
-  ordersAsWaiter     Order[]         @relation("OrderWaiter")
-  roundsSent         OrderRound[]    @relation("RoundSentBy")
-  itemsCreated       OrderItem[]     @relation("ItemCreatedBy")
-  itemsPreparing     OrderItem[]     @relation("ItemPreparingBy")
-  itemsReady         OrderItem[]     @relation("ItemReadyBy")
-  itemsDelivered     OrderItem[]     @relation("ItemDeliveredBy")
-  itemsCancelled     OrderItem[]     @relation("ItemCancelledBy")
-  discountsApplied   Bill[]          @relation("BillDiscountBy")
-  billsPaid          Bill[]          @relation("BillPaidBy")
+  ordersAsWaiter     Order[]          @relation("OrderWaiter")
+  roundsSent         OrderRound[]     @relation("RoundSentBy")
+  itemsCreated       OrderItem[]      @relation("ItemCreatedBy")
+  itemsPreparing     OrderItem[]      @relation("ItemPreparingBy")
+  itemsReady         OrderItem[]      @relation("ItemReadyBy")
+  itemsDelivered     OrderItem[]      @relation("ItemDeliveredBy")
+  itemsCancelled     OrderItem[]      @relation("ItemCancelledBy")
+  discountsApplied   Bill[]           @relation("BillDiscountBy")
+  billsPaid          Bill[]           @relation("BillPaidBy")
   payments           Payment[]
-  cashOpened         CashSession[]   @relation("CashOpenedBy")
-  cashClosed         CashSession[]   @relation("CashClosedBy")
+  cashOpened         CashSession[]    @relation("CashOpenedBy")
+  cashClosed         CashSession[]    @relation("CashClosedBy")
   creditNotes        CreditNote[]
   tableRequests      TableRequest[]
   events             DomainEvent[]
   stockMoves         StockMovement[]
-  salesCreated       Sale[]          @relation("SaleCreatedBy")
-  salesVoided        Sale[]          @relation("SaleVoidedBy")
+  salesCreated       Sale[]           @relation("SaleCreatedBy")
+  salesVoided        Sale[]           @relation("SaleVoidedBy")
   salePayments       SalePayment[]
-  storeOrdersHandled StoreOrder[]    @relation("StoreOrderHandledBy")
-  storeDeliveries    StoreOrder[]    @relation("StoreOrderDriver")
-  webOrdersHandled   WebOrder[]      @relation("WebOrderHandledBy")
+  storeOrdersHandled StoreOrder[]     @relation("StoreOrderHandledBy")
+  storeDeliveries    StoreOrder[]     @relation("StoreOrderDriver")
+  webOrdersHandled   WebOrder[]       @relation("WebOrderHandledBy")
   location           DriverLocation?
-  webDeliveries      WebOrder[]      @relation("WebOrderDriver")
+  webDeliveries      WebOrder[]       @relation("WebOrderDriver")
+  layawaysCreated    Layaway[]        @relation("LayawayCreatedBy")
+  layawayPayments    LayawayPayment[] @relation("LayawayPaymentBy")
 
   @@unique([restaurantId, pinLookup])
   @@index([restaurantId, role])
@@ -560,15 +567,17 @@ model CashSession {
   differenceCents   Int?
   notes             String?
 
-  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
-  openedBy     User          @relation("CashOpenedBy", fields: [openedById], references: [id])
-  closedBy     User?         @relation("CashClosedBy", fields: [closedById], references: [id])
-  bills        Bill[]
-  payments     Payment[]
-  creditNotes  CreditNote[]
-  sales        Sale[]        @relation("SaleSession")
-  salesVoided  Sale[]        @relation("SaleVoidSession")
-  salePayments SalePayment[]
+  restaurant      Restaurant       @relation(fields: [restaurantId], references: [id])
+  openedBy        User             @relation("CashOpenedBy", fields: [openedById], references: [id])
+  closedBy        User?            @relation("CashClosedBy", fields: [closedById], references: [id])
+  bills           Bill[]
+  payments        Payment[]
+  creditNotes     CreditNote[]
+  sales           Sale[]           @relation("SaleSession")
+  salesVoided     Sale[]           @relation("SaleVoidSession")
+  salePayments    SalePayment[]
+  layawayPayments LayawayPayment[]
+  layawayRefunds  Layaway[]        @relation("LayawayRefundSession")
 
   @@index([restaurantId, openedAt])
   @@map("cash_sessions")
@@ -855,6 +864,8 @@ model ProductVariant {
   saleItems       SaleItem[]
   storeOrderItems StoreOrderItem[]
 
+  layawayItems LayawayItem[]
+
   @@unique([productId, size, color])
   @@unique([restaurantId, barcode])
   @@map("product_variants")
@@ -941,6 +952,8 @@ model Sale {
 
   restaurant      Restaurant    @relation(fields: [restaurantId], references: [id])
   storeOrder      StoreOrder?   @relation(fields: [storeOrderId], references: [id])
+  /// Venta que liquida un apartado: ya se pagó con sus abonos (no lleva pagos propios).
+  layaway         Layaway?
   exchangeOf      Sale?         @relation("SaleExchange", fields: [exchangeOfId], references: [id])
   exchanges       Sale[]        @relation("SaleExchange")
   cashSession     CashSession   @relation("SaleSession", fields: [cashSessionId], references: [id])
@@ -1182,4 +1195,97 @@ model DriverLocation {
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("driver_locations")
+}
+
+// ─────────────────────────── Tienda: apartados ───────────────────────────
+
+/**
+ * Apartado: el cliente separa prendas con un abono y paga el saldo después. Las prendas salen del
+ * stock al apartar; cada abono entra a la caja del día; al liquidar se emite la venta completa.
+ */
+model Layaway {
+  id                  String     @id @default(uuid()) @db.Uuid
+  restaurantId        String     @db.Uuid
+  clientId            String     @db.Uuid
+  number              Int
+  /// ACTIVO | COMPLETADO | CANCELADO
+  status              String     @default("ACTIVO")
+  customerName        String
+  phone               String?
+  notes               String?
+  /// Fecha límite para retirar (opcional).
+  dueDate             DateTime?  @db.Date
+  totalCents          Int
+  paidCents           Int        @default(0)
+  saleId              String?    @unique @db.Uuid
+  createdById         String     @db.Uuid
+  createdAt           DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime   @updatedAt @db.Timestamptz(3)
+  cancelledAt         DateTime?  @db.Timestamptz(3)
+  cancelReason        String?
+  /// Devuelto al cancelar (sale de la caja donde se canceló).
+  refundCents         Int        @default(0)
+  refundMethod        PayMethod?
+  refundCashSessionId String?    @db.Uuid
+
+  restaurant    Restaurant       @relation(fields: [restaurantId], references: [id])
+  sale          Sale?            @relation(fields: [saleId], references: [id])
+  createdBy     User             @relation("LayawayCreatedBy", fields: [createdById], references: [id])
+  refundSession CashSession?     @relation("LayawayRefundSession", fields: [refundCashSessionId], references: [id])
+  items         LayawayItem[]
+  payments      LayawayPayment[]
+
+  @@unique([restaurantId, clientId])
+  @@unique([restaurantId, number])
+  @@index([restaurantId, status])
+  @@map("layaways")
+}
+
+model LayawayItem {
+  id             String @id @default(uuid()) @db.Uuid
+  restaurantId   String @db.Uuid
+  layawayId      String @db.Uuid
+  variantId      String @db.Uuid
+  productName    String
+  variantLabel   String
+  barcode        String
+  quantity       Int
+  unitPriceCents Int
+  ivaRateBp      Int
+  unitCostCents  Int
+
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id])
+  layaway    Layaway        @relation(fields: [layawayId], references: [id])
+  variant    ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@index([layawayId])
+  @@map("layaway_items")
+}
+
+/**
+ * Abono de un apartado: dinero que entra a la caja abierta.
+ */
+model LayawayPayment {
+  id            String    @id @default(uuid()) @db.Uuid
+  restaurantId  String    @db.Uuid
+  layawayId     String    @db.Uuid
+  cashSessionId String    @db.Uuid
+  method        PayMethod
+  amountCents   Int
+  receivedCents Int?
+  changeCents   Int?
+  reference     String?
+  payerName     String?
+  proofMediaId  String?   @db.Uuid
+  createdById   String    @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id])
+  layaway     Layaway     @relation(fields: [layawayId], references: [id])
+  cashSession CashSession @relation(fields: [cashSessionId], references: [id])
+  createdBy   User        @relation("LayawayPaymentBy", fields: [createdById], references: [id])
+
+  @@index([cashSessionId])
+  @@index([layawayId])
+  @@map("layaway_payments")
 }

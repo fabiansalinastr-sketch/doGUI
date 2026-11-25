@@ -28,6 +28,8 @@ import { ic } from '@/lib/icon';
 import { normalize } from '@/lib/text';
 import { uuid } from '@/lib/uuid';
 import { PaymentModal } from '../caja/PaymentModal';
+import { DepositFields } from '@/components/DepositFields';
+import { depositPayments, EMPTY_DEPOSIT } from '@/lib/deposit';
 
 interface CartLine {
   variant: ProductVariantDto;
@@ -64,6 +66,9 @@ export function VenderPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const cambioId = params.get('cambio');
+  // Apartado: ?apartado=1 (se separan las prendas con un abono).
+  const apartado = !cambioId && params.get('apartado') === '1';
+  const [reserving, setReserving] = useState(false);
   const orig = useApiGet<SaleDto>(cambioId ? `/sales/${cambioId}` : null);
   const [returns, setReturns] = useState<Record<string, number>>({});
   const [exchanging, setExchanging] = useState(false);
@@ -231,7 +236,11 @@ export function VenderPage() {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-2xl font-bold">
-          {exchangeSale ? `Cambio de la venta ${exchangeSale.number}` : 'Vender'}
+          {exchangeSale
+            ? `Cambio de la venta ${exchangeSale.number}`
+            : apartado
+              ? 'Nuevo apartado'
+              : 'Vender'}
         </h2>
         {exchangeSale && (
           <Link to={`/tienda/venta/${exchangeSale.id}`} className="btn-secondary text-base">
@@ -450,7 +459,7 @@ export function VenderPage() {
           )}
 
           <div className="flex flex-wrap gap-2">
-            {owner && !cambioId && cart.length > 0 && (
+            {owner && !cambioId && !apartado && cart.length > 0 && (
               <button
                 type="button"
                 className="btn-secondary text-base"
@@ -473,7 +482,18 @@ export function VenderPage() {
             </p>
           )}
           <ErrorText>{exchangeError}</ErrorText>
-          {cambioId ? (
+          {apartado ? (
+            <button
+              type="button"
+              className="btn-primary h-14 text-xl"
+              disabled={cart.length === 0 || !totals}
+              onClick={() => setReserving(true)}
+            >
+              {totals && cart.length > 0
+                ? `Apartar (total ${formatCents(totals.totalCents)})`
+                : 'Apartar'}
+            </button>
+          ) : cambioId ? (
             <button
               type="button"
               className="btn-primary h-14 text-xl"
@@ -532,6 +552,15 @@ export function VenderPage() {
             if (exchangeSale) navigate('/tienda/ventas');
             reset();
           }}
+        />
+      )}
+      {reserving && totals && (
+        <ReserveModal
+          clientId={clientId}
+          totalCents={totals.totalCents}
+          items={cart.map((l) => ({ variantId: l.variant.id, quantity: l.quantity }))}
+          onClose={() => setReserving(false)}
+          onDone={() => navigate('/tienda/apartados')}
         />
       )}
       {discountOpen && totals && (
@@ -646,6 +675,102 @@ function DiscountModal({
             </button>
           )}
         </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Datos del apartado: cliente, fecha límite y abono inicial. */
+function ReserveModal({
+  clientId,
+  totalCents,
+  items,
+  onClose,
+  onDone,
+}: {
+  clientId: string;
+  totalCents: number;
+  items: { variantId: string; quantity: number }[];
+  onClose(): void;
+  onDone(): void;
+}) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [due, setDue] = useState('');
+  const [deposit, setDeposit] = useState(EMPTY_DEPOSIT);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const d = depositPayments(deposit);
+    if ('error' in d) return setProblem(d.error);
+    if (d.amount >= totalCents) {
+      return setProblem('El abono cubre todo: mejor haz una venta normal.');
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      await apiFetch('/layaways', {
+        method: 'POST',
+        body: {
+          clientId,
+          customerName: name,
+          phone: phone.trim() || null,
+          dueDate: due || null,
+          items,
+          payments: d.payments,
+        },
+      });
+      onDone();
+    } catch (err) {
+      setProblem((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open title={`Apartar · total ${formatCents(totalCents)}`} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <p className="text-slate-300">
+          Las prendas quedan separadas (salen del stock disponible) hasta que el cliente pague el
+          saldo o se cancele el apartado.
+        </p>
+        <Field label="Nombre del cliente">
+          {(id) => (
+            <TextInput
+              id={id}
+              required
+              minLength={2}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
+        </Field>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Celular (opcional)">
+            {(id) => (
+              <TextInput
+                id={id}
+                inputMode="tel"
+                placeholder="0991234567"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="Retira hasta (opcional)">
+            {(id) => (
+              <TextInput id={id} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+            )}
+          </Field>
+        </div>
+        <DepositFields value={deposit} onChange={setDeposit} optional />
+        <ErrorText>{problem}</ErrorText>
+        <button type="submit" className="btn-primary" disabled={busy}>
+          {busy ? 'Guardando…' : 'Guardar apartado'}
+        </button>
       </form>
     </Modal>
   );

@@ -40,6 +40,7 @@ import { TiendaLayout } from './pages/tienda/TiendaLayout';
 import { TiendaResumenPage } from './pages/tienda/TiendaResumenPage';
 import { PedidosWebPage } from './pages/tienda/PedidosWebPage';
 import { DeliveryPage } from './pages/tienda/DeliveryPage';
+import { ApartadosPage } from './pages/tienda/ApartadosPage';
 import { RepartoPage } from './pages/reparto/RepartoPage';
 import { DevicesSection } from './components/DevicesSection';
 import { PedidosOnlinePage } from './pages/pedidos-web/PedidosOnlinePage';
@@ -133,6 +134,7 @@ export function App() {
             <Route path="ventas" element={<VentasPage />} />
             <Route path="pedidos" element={<PedidosWebPage />} />
             <Route path="delivery" element={<DeliveryPage />} />
+            <Route path="apartados" element={<ApartadosPage />} />
             <Route
               path="online"
               element={
