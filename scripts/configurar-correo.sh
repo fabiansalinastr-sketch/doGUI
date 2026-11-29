@@ -11,10 +11,10 @@ case "$FROM" in
 esac
 IFS= read -r KEY || true
 KEY=$(printf %s "$KEY" | tr -d '\r\n ')
-if [ "${#KEY}" -lt 20 ]; then
-  echo "No llegó la clave de Brevo (pégala cuando la pida)." >&2
-  exit 1
-fi
+case "$KEY" in
+  xkeysib-*) ;;
+  *) echo "Eso no es una clave de Brevo (debe empezar con xkeysib-)." >&2; exit 1 ;;
+esac
 sed -i '/^BREVO_API_KEY=/d;/^MAIL_FROM=/d' .env
 printf 'BREVO_API_KEY=%s\nMAIL_FROM=%s\n' "$KEY" "$FROM" >> .env
 docker compose up -d api >/dev/null 2>&1
