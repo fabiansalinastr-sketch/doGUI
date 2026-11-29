@@ -20,6 +20,8 @@ import {
   maskIdentifier,
   type PayMethod,
   type PeriodReportDto,
+  type KitchenReportDishDto,
+  type KitchenReportDto,
   type RecurringCustomerDto,
   type StationLiveDto,
   type StationPrepDto,
@@ -268,6 +270,133 @@ export class ReportsService {
    * Pedidos online del periodo (tienda o restaurante, por fecha en que se hicieron): cuántos,
    * cuánto, por zona y por repartidor, y los tiempos promedio de cada etapa.
    */
+  /**
+   * Cocina del periodo: costo de comida estimado (receta × costo actual de cada ingrediente) de
+   * los platos vendidos en pedidos cerrados, compras, mermas y diferencias de conteo.
+   */
+  async kitchen(range: DateRange): Promise<KitchenReportDto> {
+    const error = validateRange(range, this.today());
+    if (error) throw new BadRequestException(error);
+    const b = await this.bounds(range);
+    const r = await this.tp.db.restaurant.findFirstOrThrow({
+      select: { ivaRateBp: true, pricesIncludeIva: true },
+    });
+    const [items, recipe, optionRecipe, purchases, waste, counts] = await Promise.all([
+      this.tp.db.orderItem.findMany({
+        where: {
+          parentItemId: null,
+          status: { not: 'CANCELADO' },
+          order: { status: 'CERRADO', closedAt: { gte: b.start, lt: b.end } },
+          dish: { systemKind: null },
+        },
+        select: {
+          dishId: true,
+          dishName: true,
+          quantity: true,
+          unitPriceCents: true,
+          ivaRateBp: true,
+          options: true,
+        },
+      }),
+      this.tp.db.recipeItem.findMany({
+        select: { dishId: true, quantity: true, ingredient: { select: { unitCost: true } } },
+      }),
+      this.tp.db.optionRecipeItem.findMany({
+        select: {
+          dishId: true,
+          optionId: true,
+          quantity: true,
+          ingredient: { select: { unitCost: true } },
+        },
+      }),
+      this.tp.db.ingredientPurchase.aggregate({
+        where: { createdAt: { gte: b.start, lt: b.end } },
+        _sum: { totalCents: true },
+      }),
+      this.tp.db.ingredientMovement.aggregate({
+        where: { type: 'MERMA', createdAt: { gte: b.start, lt: b.end } },
+        _sum: { valueCents: true },
+      }),
+      this.tp.db.kitchenCount.aggregate({
+        where: { createdAt: { gte: b.start, lt: b.end } },
+        _sum: { totalDiffCents: true },
+      }),
+    ]);
+
+    const baseCost = new Map<string, number>();
+    for (const x of recipe) {
+      baseCost.set(x.dishId, (baseCost.get(x.dishId) ?? 0) + x.quantity * x.ingredient.unitCost);
+    }
+    const optionCost = new Map<string, number>();
+    for (const x of optionRecipe) {
+      const k = `${x.dishId}:${x.optionId}`;
+      optionCost.set(k, (optionCost.get(k) ?? 0) + x.quantity * x.ingredient.unitCost);
+    }
+
+    type Acc = { name: string; quantity: number; net: number; cost: number; hasRecipe: boolean };
+    const byDish = new Map<string, Acc>();
+    for (const i of items) {
+      const rate = i.ivaRateBp ?? r.ivaRateBp;
+      const gross = i.unitPriceCents * i.quantity;
+      const net = r.pricesIncludeIva ? (gross * 10_000) / (10_000 + rate) : gross;
+      const hasRecipe = baseCost.has(i.dishId);
+      const opts = Array.isArray(i.options) ? (i.options as unknown as { id: string }[]) : [];
+      const unitCost =
+        (baseCost.get(i.dishId) ?? 0) +
+        opts.reduce((a, o) => a + (optionCost.get(`${i.dishId}:${o.id}`) ?? 0), 0);
+      const acc = byDish.get(i.dishId) ?? {
+        name: i.dishName,
+        quantity: 0,
+        net: 0,
+        cost: 0,
+        hasRecipe,
+      };
+      acc.quantity += i.quantity;
+      acc.net += net;
+      acc.cost += unitCost * i.quantity;
+      byDish.set(i.dishId, acc);
+    }
+
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const dishes: KitchenReportDishDto[] = [...byDish.entries()].map(([dishId, a]) => ({
+      dishId,
+      name: a.name,
+      quantity: a.quantity,
+      netSalesCents: r2(a.net),
+      costCents: a.hasRecipe ? r2(a.cost) : null,
+      profitCents: a.hasRecipe ? r2(a.net - a.cost) : null,
+      foodCostPct: a.hasRecipe && a.net > 0 ? Math.round((a.cost / a.net) * 1000) / 10 : null,
+    }));
+    const withRecipe = dishes.filter((d) => d.costCents !== null);
+    const netSales = dishes.reduce((a, d) => a + d.netSalesCents, 0);
+    const netWith = withRecipe.reduce((a, d) => a + d.netSalesCents, 0);
+    const cost = withRecipe.reduce((a, d) => a + (d.costCents ?? 0), 0);
+
+    return {
+      ...range,
+      netSalesCents: r2(netSales),
+      netSalesWithRecipeCents: r2(netWith),
+      costCents: r2(cost),
+      foodCostPct: netWith > 0 ? Math.round((cost / netWith) * 1000) / 10 : null,
+      grossProfitCents: r2(netWith - cost),
+      coveragePct: netSales > 0 ? Math.round((netWith / netSales) * 1000) / 10 : null,
+      purchasesCents: purchases._sum.totalCents ?? 0,
+      wasteCents: r2(-(waste._sum.valueCents ?? 0)),
+      countDiffCents: r2(counts._sum.totalDiffCents ?? 0),
+      topProfit: [...withRecipe]
+        .sort((a, b) => (b.profitCents ?? 0) - (a.profitCents ?? 0))
+        .slice(0, 8),
+      highCost: withRecipe
+        .filter((d) => d.foodCostPct !== null)
+        .sort((a, b) => (b.foodCostPct ?? 0) - (a.foodCostPct ?? 0))
+        .slice(0, 5),
+      withoutRecipe: dishes
+        .filter((d) => d.costCents === null)
+        .sort((a, b) => b.netSalesCents - a.netSalesCents)
+        .map((d) => ({ dishId: d.dishId, name: d.name, quantity: d.quantity })),
+    };
+  }
+
   async delivery(range: DateRange): Promise<DeliveryReportDto> {
     const today = this.today();
     const error = validateRange(range, today);

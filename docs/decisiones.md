@@ -967,3 +967,15 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   por ingrediente y plato del pedido (así cancelar devuelve todo junto).
 - **Costo por plato** muestra cada opción con su costo y, si suma al precio, cuánto deja (sobre su
   precio sin IVA). El costo base del plato no incluye opciones: dependen de lo que elija el cliente.
+
+## Panel del dueño: reporte de cocina
+
+- **2026-11-29 · Pestaña «Cocina» en el Panel** (`GET /reports/kitchen`, mismo periodo que Ventas):
+  costo de comida (%), ganancia sobre ingredientes, compras y pérdidas (mermas y faltantes de los
+  conteos), los platos que más ganancia dejaron y los de costo más alto.
+- **Cálculo**: platos de pedidos **cerrados** del periodo (mismo criterio que «platos más
+  vendidos»), precio sin IVA con sus extras y antes de descuentos de la cuenta; costo = receta del
+  plato + receta de las opciones elegidas, al **precio actual** de cada ingrediente (es una
+  estimación: no guarda el costo del día de la venta).
+- **Cobertura**: qué % de las ventas tiene receta, y qué platos se vendieron sin receta, con un
+  enlace para completarlas (sin receta no entran al % de costo).

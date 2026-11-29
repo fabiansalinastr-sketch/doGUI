@@ -1,6 +1,7 @@
 import { Bike, ChefHat, NotebookPen, Settings2, Wallet } from 'lucide-react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { CashHistory } from './panel/CashHistory';
+import { KitchenSection } from './panel/KitchenSection';
 import { LiveSection } from './panel/LiveSection';
 import { PeriodSection } from './panel/PeriodSection';
 import { useAuth } from '@/auth/useAuth';
@@ -18,6 +19,7 @@ const VIEWS = [
 
 const TABS = [
   { id: 'ventas', label: 'Ventas' },
+  { id: 'cocina', label: 'Cocina' },
   { id: 'caja', label: 'Cierres de caja' },
   { id: 'dispositivos', label: 'Dispositivos' },
 ] as const;
@@ -73,6 +75,7 @@ export function PanelPage() {
             <PeriodSection />
           </>
         )}
+        {tab === 'cocina' && <KitchenSection />}
         {tab === 'caja' && <CashHistory />}
         {tab === 'dispositivos' && <DevicesSection />}
       </div>

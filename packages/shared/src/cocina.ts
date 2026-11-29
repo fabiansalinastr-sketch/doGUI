@@ -238,3 +238,43 @@ export interface KitchenLossesDto {
 export function suggestedPurchase(stock: number, minStock: number): number {
   return Math.max(0, minStock * 2 - stock);
 }
+
+export interface KitchenReportDishDto {
+  dishId: string;
+  name: string;
+  quantity: number;
+  /** Ventas sin IVA (precio del plato con sus extras, antes de descuentos de la cuenta). */
+  netSalesCents: number;
+  /** null si el plato no tiene receta. */
+  costCents: number | null;
+  profitCents: number | null;
+  foodCostPct: number | null;
+}
+
+/** Reporte de cocina del periodo (panel del dueño). */
+export interface KitchenReportDto {
+  from: string;
+  to: string;
+  /** Ventas sin IVA de todos los platos (pedidos cerrados del periodo). */
+  netSalesCents: number;
+  /** Ventas sin IVA de los platos que tienen receta. */
+  netSalesWithRecipeCents: number;
+  /** Costo de ingredientes de esos platos (al costo actual de cada ingrediente). */
+  costCents: number;
+  /** costo / ventas con receta, en %. null si no hay ventas con receta. */
+  foodCostPct: number | null;
+  /** Ganancia bruta de los platos con receta (ventas − costo). */
+  grossProfitCents: number;
+  /** % de las ventas que tienen receta (qué tan completo es el cálculo). */
+  coveragePct: number | null;
+  purchasesCents: number;
+  wasteCents: number;
+  /** Diferencias de los conteos (negativo = faltó mercadería). */
+  countDiffCents: number;
+  /** Los que más ganancia dejaron. */
+  topProfit: KitchenReportDishDto[];
+  /** Con receta y el % de costo más alto. */
+  highCost: KitchenReportDishDto[];
+  /** Vendidos sin receta (para completarlas). */
+  withoutRecipe: { dishId: string; name: string; quantity: number }[];
+}
