@@ -461,6 +461,8 @@ model Order {
   @@unique([restaurantId, number])
   @@index([restaurantId, status])
   @@index([restaurantId, openedAt])
+  /// Reportes por fecha de cierre (platos más vendidos, cocina).
+  @@index([restaurantId, closedAt])
   @@map("orders")
 }
 

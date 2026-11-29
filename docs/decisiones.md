@@ -979,3 +979,27 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   estimación: no guarda el costo del día de la venta).
 - **Cobertura**: qué % de las ventas tiene receta, y qué platos se vendieron sin receta, con un
   enlace para completarlas (sin receta no entran al % de costo).
+
+## Revisión general (2026-11-29)
+
+- **Servidor**: SSH solo con llave, cortafuegos (solo SSH; la web entra por el túnel), fail2ban y
+  actualizaciones automáticas activos. El disco estaba al 82 % por 24 GB de caché de compilación
+  de Docker: se limpió (32 %) y `publicar-servidor.sh` ahora deja solo 5 GB después de cada build.
+- **Registros**: se perdían al recrear el contenedor en cada publicación; ahora el script los
+  guarda antes en `/var/log/dogui/api-*.log` (últimos 30).
+- **Respaldos**: el diario se restauró en una base temporal y coincide con la real.
+- **HTTPS**: `http://app.doguirest.com.co` respondía sin cifrar; ahora redirige a https (308,
+  según `X-Forwarded-Proto` de Cloudflare) y se envía HSTS (un año).
+- **Dependencias**: de 50 avisos a 4. Se actualizaron node-forge (firmas .p12) y xmldom (PDF), y
+  multer (subidas) por `pnpm.overrides`. Quedan internos de la CLI de Prisma (deepmerge-ts, effect,
+  sin entrada de usuarios) y react-router 6 (avisos de redirección con URLs del usuario, que doGui
+  no usa; el arreglo exige la versión 7).
+- **Aislamiento**: todas las consultas SQL manuales filtran por negocio en cada tabla.
+- **Velocidad**: el paquete inicial de la web bajó de 833 KB a 263 KB (85 KB comprimido): cada
+  pantalla se descarga al abrirla (`React.lazy`); el service worker igual las guarda para usar sin
+  conexión. Índice nuevo `orders(restaurantId, closedAt)` para los reportes por fecha de cierre.
+- **Error corregido**: `/privacidad` (el aviso que el cliente acepta al pedir online) daba «Página
+  no encontrada» fuera de la carta QR.
+- **Pendiente de decisión**: `AUTH_PIN_PEPPER` sigue con el valor de ejemplo (público en el
+  repositorio). Cambiarlo obliga a registrar de nuevo todos los PIN.
+- **Pendiente**: reinicio del servidor por una actualización del sistema (≈1 minuto sin servicio).

@@ -18,8 +18,14 @@ echo "Enviando $(git log --oneline -1) a $SERVIDOR…"
 # Se reemplaza el código, pero no .env (está fuera del archivo que envía git).
 git archive --format=tar HEAD | "${SSH[@]}" 'cd /opt/dogui && find . -mindepth 1 -maxdepth 1 ! -name .env -exec rm -rf {} + && tar -x'
 
+# Los registros de la API se pierden al recrear el contenedor: se guardan antes (últimos 30).
+"${SSH[@]}" 'mkdir -p /var/log/dogui && cd /opt/dogui && docker compose logs --no-color --timestamps api > "/var/log/dogui/api-$(date +%Y%m%d-%H%M%S).log" 2>/dev/null; ls -1t /var/log/dogui/api-*.log 2>/dev/null | tail -n +31 | xargs -r rm -f'
+
 echo "Reconstruyendo (unos minutos)…"
 "${SSH[@]}" 'cd /opt/dogui && docker compose up -d --build </dev/null > /root/build.log 2>&1 || { tail -30 /root/build.log; exit 1; }'
+# Cada publicación deja caché de compilación: se conservan 5 GB (builds rápidos) y se borra el resto
+# para que el disco no se llene (llegó a 24 GB).
+"${SSH[@]}" 'docker builder prune -f --keep-storage 5GB >/dev/null 2>&1 || true'
 
 for _ in $(seq 1 24); do
   code=$(curl -s -o /dev/null -w '%{http_code}' https://app.doguirest.com.co/api/health || true)

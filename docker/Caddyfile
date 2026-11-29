@@ -84,5 +84,10 @@ localhost, {$LAN_IP:127.0.0.1} {
 # certificado reconocido y entrega la petición aquí por HTTP dentro de Docker; la IP real del
 # cliente viene en CF-Connecting-IP. Sin dominio configurado este bloque no se usa.
 http://{$PUBLIC_DOMAIN:dominio-sin-configurar.invalid} {
+	# Quien entra por http:// (sin cifrar) pasa a https://: Cloudflare indica el esquema original.
+	@inseguro header X-Forwarded-Proto http
+	redir @inseguro https://{host}{uri} 308
+	# El navegador recuerda usar siempre https en este dominio (un año).
+	header Strict-Transport-Security "max-age=31536000"
 	import app {http.request.header.CF-Connecting-IP}
 }
