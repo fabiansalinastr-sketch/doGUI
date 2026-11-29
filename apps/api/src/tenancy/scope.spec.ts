@@ -141,6 +141,7 @@ describe('scopeArgs — aislamiento entre restaurantes', () => {
         'Ingredient',
         'RecipeItem',
         'IngredientPurchase',
+        'IngredientMovement',
         'TableRequest',
         'Order',
         'OrderItem',

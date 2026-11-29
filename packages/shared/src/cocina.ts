@@ -55,6 +55,12 @@ export interface IngredientDto {
   /** Platos cuya receta lo usa. */
   usedIn: number;
   lastPurchaseAt: string | null;
+  /** Existencia en la unidad base (puede ser negativa). */
+  stock: number;
+  /** Mínimo para el aviso de faltante (null = sin aviso). */
+  minStock: number | null;
+  /** Está en o bajo el mínimo. */
+  low: boolean;
 }
 
 export interface IngredientRequest {
@@ -116,4 +122,38 @@ export interface IngredientPurchasesDto {
   purchases: IngredientPurchaseDto[];
   /** Total comprado en el mes en curso. */
   monthTotalCents: number;
+}
+
+export interface KitchenSettingsDto {
+  /** Descontar los ingredientes de la receta al enviar platos a cocina. */
+  stockEnabled: boolean;
+  /** Ingredientes en o bajo su mínimo. */
+  lowCount: number;
+}
+
+export type IngredientMovementType = 'COMPRA' | 'VENTA' | 'DEVOLUCION' | 'AJUSTE';
+
+export const MOVEMENT_LABEL: Record<IngredientMovementType, string> = {
+  COMPRA: 'Compra',
+  VENTA: 'Venta',
+  DEVOLUCION: 'Plato cancelado',
+  AJUSTE: 'Ajuste',
+};
+
+export interface IngredientMovementDto {
+  id: string;
+  type: IngredientMovementType;
+  /** Con signo: + entra, − sale. */
+  quantity: number;
+  note: string | null;
+  /** Plato que lo consumió (ventas y devoluciones). */
+  dishName: string | null;
+  byName: string | null;
+  createdAt: string;
+}
+
+export interface StockAdjustRequest {
+  /** Existencia real contada, en la unidad base. */
+  stock: number;
+  note?: string;
 }

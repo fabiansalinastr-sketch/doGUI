@@ -24,6 +24,7 @@ import {
   type SelectedOption,
 } from '@dogui/shared';
 import { type ItemStatus, Prisma } from '@prisma/client';
+import { descontarIngredientes, devolverIngredientes } from '../cocina/consumo';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { DomainEventsService } from '../events/domain-events.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -191,7 +192,7 @@ export class OrdersService {
             sentById: actor.id,
           },
         });
-        await tx.orderItem.createMany({ data: this.itemRows(lines, order.id, round.id, actor.id) });
+        await this.createItems(tx, this.itemRows(lines, order.id, round.id, actor.id), actor.id);
         await this.events.record(
           DomainEventType.PEDIDO_CREADO,
           {
@@ -257,7 +258,7 @@ export class OrdersService {
         const round = await tx.orderRound.create({
           data: { restaurantId, orderId, clientId: dto.clientId, number, sentById: actor.id },
         });
-        await tx.orderItem.createMany({ data: this.itemRows(lines, orderId, round.id, actor.id) });
+        await this.createItems(tx, this.itemRows(lines, orderId, round.id, actor.id), actor.id);
         // Si ya habían pedido la cuenta y piden algo más, la mesa vuelve a "ocupada".
         if (order.status === 'POR_COBRAR') {
           await tx.order.update({
@@ -335,6 +336,8 @@ export class OrdersService {
         if (count === 0)
           throw new ConflictException('El plato cambió de estado. Actualiza la pantalla.');
       }
+      // Si no se empezó a preparar, sus ingredientes vuelven al inventario de cocina.
+      if (!started) await devolverIngredientes(tx, requireRestaurantId(), mainId, actor.id);
     });
 
     await this.events.record(DomainEventType.ITEM_CANCELADO, {
@@ -513,6 +516,23 @@ export class OrdersService {
         extraStationIds: d.extraStationIds,
       };
     });
+  }
+
+  /** Guarda los platos y, si el negocio lleva inventario de cocina, descuenta su receta. */
+  private async createItems(
+    tx: Parameters<Parameters<TenantClient['$transaction']>[0]>[0],
+    rows: Prisma.OrderItemCreateManyInput[],
+    actorId: string,
+  ): Promise<void> {
+    await tx.orderItem.createMany({ data: rows });
+    await descontarIngredientes(
+      tx,
+      requireRestaurantId(),
+      rows
+        .filter((r) => !r.parentItemId)
+        .map((r) => ({ id: r.id!, dishId: r.dishId, quantity: r.quantity })),
+      actorId,
+    );
   }
 
   private itemRows(

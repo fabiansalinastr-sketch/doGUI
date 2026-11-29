@@ -928,3 +928,19 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **Aún no** (fases 2 y 3): descontar ingredientes al vender, existencias y aviso de faltantes,
   mermas, conteo físico y lista de compras. Las opciones con precio de un plato (extras) todavía
   no suman ingredientes.
+
+## Inventario de cocina (fase 2): existencias y descuento al pedir
+
+- **2026-11-29 · Interruptor por restaurante** (`Restaurant.kitchenStock`, apagado por defecto):
+  así nadie ve existencias negativas antes de cargar recetas y contar. Se activa en Cocina.
+- **Cuándo se descuenta**: al **enviar el plato a cocina** (pedido nuevo o nueva ronda, también
+  los pedidos online aceptados), en la misma transacción. No al cobrar: la comida se gasta al
+  prepararla. Cada descuento queda en el kárdex (`IngredientMovement`, tipo VENTA) enlazado al plato.
+- **Cancelar**: si el plato no se empezó a preparar, vuelve exactamente lo que se descontó por él
+  (DEVOLUCION), aunque la receta haya cambiado. Si ya se estaba preparando, no vuelve (se gastó).
+- **Compras** suman existencia (COMPRA). **Contar** deja la existencia en lo contado y registra la
+  diferencia (AJUSTE). La existencia puede quedar negativa si se vende sin registrar compras.
+- **Faltantes**: mínimo por ingrediente; los que están en o bajo el mínimo salen primero y en rojo
+  en Cocina, y como aviso en el Panel del dueño.
+- **Aún no** (fase 3): mermas con motivo, conteo físico de todo a la vez con su diferencia en
+  dinero, lista de compras por proveedor; los extras de un plato no descuentan ingredientes.

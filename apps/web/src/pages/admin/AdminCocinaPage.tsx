@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react';
-import { ChefHat, Pencil, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import {
+  BellRing,
+  ChefHat,
+  ClipboardCheck,
+  History,
+  Pencil,
+  Plus,
+  ShoppingCart,
+  Trash2,
+} from 'lucide-react';
 import {
   INGREDIENT_UNITS,
   UNIT_INFO,
@@ -8,11 +17,14 @@ import {
   formatQty,
   parseToCents,
   type DishCostDto,
+  MOVEMENT_LABEL,
   type IngredientDto,
+  type IngredientMovementDto,
+  type KitchenSettingsDto,
   type IngredientPurchasesDto,
   type IngredientUnit,
 } from '@dogui/shared';
-import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
+import { ErrorText, Field, Modal, Select, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
 import { ic } from '@/lib/icon';
@@ -35,7 +47,7 @@ const LEVEL_STYLE = {
 const bigPrice = (i: { unit: IngredientUnit; unitCost: number }) =>
   `${money(i.unitCost * UNIT_INFO[i.unit].factor)} / ${UNIT_INFO[i.unit].big}`;
 
-/** Inventario de cocina (fase 1): ingredientes, recetas, costo por plato y compras. */
+/** Inventario de cocina: ingredientes con existencias, recetas, costo por plato y compras. */
 export function AdminCocinaPage() {
   const [tab, setTab] = useState<Tab>('platos');
   const ingredients = useApiGet<IngredientDto[]>('/kitchen/ingredients');
@@ -52,6 +64,10 @@ export function AdminCocinaPage() {
           ganas.
         </p>
       </div>
+      <StockSection
+        lowCount={ingredients.data?.filter((i) => i.low).length ?? 0}
+        onGoIngredients={() => setTab('ingredientes')}
+      />
       <div className="flex flex-wrap gap-2" role="tablist">
         {(
           [
@@ -438,6 +454,66 @@ function IngredientsTab({
     }
   }
 
+  const [history, setHistory] = useState<IngredientDto | null>(null);
+  // Primero lo que se está acabando.
+  const sorted = [...(ingredients.data ?? [])].sort(
+    (a, b) => Number(b.low) - Number(a.low) || a.name.localeCompare(b.name),
+  );
+
+  /** Pide una cantidad en la unidad grande (kg, l) o en unidades; devuelve la base. */
+  function askQty(
+    question: string,
+    i: IngredientDto,
+    current: number | null,
+  ): number | null | undefined {
+    const u = UNIT_INFO[i.unit];
+    const v = window.prompt(
+      `${question} (en ${u.big === 'unidad' ? 'unidades' : u.big})`,
+      current === null
+        ? ''
+        : String(Math.round((current / u.factor) * 1000) / 1000).replace('.', ','),
+    );
+    if (v === null) return undefined;
+    if (!v.trim()) return null;
+    const n = Number(v.replace(',', '.').trim());
+    if (!Number.isFinite(n) || n < 0) {
+      act.setError('Escribe un número, por ejemplo 2,5.');
+      return undefined;
+    }
+    return n * u.factor;
+  }
+
+  async function count(i: IngredientDto) {
+    const q = askQty(`¿Cuánto ${i.name} hay ahora?`, i, i.stock);
+    if (q === undefined || q === null) return;
+    const r = await act.run(() =>
+      apiFetch(`/kitchen/ingredients/${i.id}/adjust`, {
+        method: 'POST',
+        body: { stock: q, note: 'Conteo' },
+      }),
+    );
+    if (r) {
+      void ingredients.reload();
+      onChange();
+    }
+  }
+
+  async function editMin(i: IngredientDto) {
+    const q = askQty(
+      `Avisar cuando quede poco ${i.name}. Mínimo (vacío = sin aviso)`,
+      i,
+      i.minStock,
+    );
+    if (q === undefined) return;
+    const r = await act.run(() =>
+      apiFetch(`/kitchen/ingredients/${i.id}`, { method: 'PATCH', body: { minStock: q } }),
+    );
+    if (r) {
+      void ingredients.reload();
+      onChange();
+    }
+  }
+
   async function remove(i: IngredientDto) {
     if (!window.confirm(`¿Quitar «${i.name}»?`)) return;
     const r = await act.run(() => apiFetch(`/kitchen/ingredients/${i.id}`, { method: 'DELETE' }));
@@ -499,10 +575,21 @@ function IngredientsTab({
 
       {ingredients.error && <ErrorText>{ingredients.error}</ErrorText>}
       <ul className="divide-y divide-slate-800 rounded-2xl bg-slate-900 px-4">
-        {ingredients.data?.map((i) => (
-          <li key={i.id} className="flex flex-wrap items-center gap-3 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="font-bold">{i.name}</p>
+        {sorted.map((i) => (
+          <li key={i.id} className="flex flex-wrap items-center gap-2 py-3">
+            <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+              <p className="flex flex-wrap items-center gap-2 font-bold">
+                {i.name}
+                {i.low && (
+                  <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+                    Por acabarse
+                  </span>
+                )}
+              </p>
+              <p className={`text-sm ${i.stock < 0 || i.low ? 'text-red-300' : 'text-slate-300'}`}>
+                Hay {formatQty(i.stock, i.unit)}
+                {i.minStock !== null ? ` · mínimo ${formatQty(i.minStock, i.unit)}` : ''}
+              </p>
               <p className="text-sm text-slate-400">
                 {bigPrice(i)}
                 {i.usedIn > 0
@@ -510,8 +597,17 @@ function IngredientsTab({
                   : ' · sin usar'}
               </p>
             </div>
+            <button type="button" className="btn-secondary" onClick={() => void count(i)}>
+              <ClipboardCheck className={ic} aria-hidden /> Contar
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => void editMin(i)}>
+              <BellRing className={ic} aria-hidden /> Mínimo
+            </button>
             <button type="button" className="btn-secondary" onClick={() => void editPrice(i)}>
               <Pencil className={ic} aria-hidden /> Precio
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => setHistory(i)}>
+              <History className={ic} aria-hidden /> Historial
             </button>
             <button
               type="button"
@@ -527,6 +623,7 @@ function IngredientsTab({
           <li className="py-4 text-slate-400">Aún no hay ingredientes.</li>
         )}
       </ul>
+      {history && <HistoryModal ingredient={history} onClose={() => setHistory(null)} />}
     </>
   );
 }
@@ -678,5 +775,91 @@ function PurchasesTab({
         </section>
       )}
     </>
+  );
+}
+
+function HistoryModal({ ingredient, onClose }: { ingredient: IngredientDto; onClose(): void }) {
+  const m = useApiGet<IngredientMovementDto[]>(`/kitchen/ingredients/${ingredient.id}/movements`);
+  return (
+    <Modal open title={`Historial: ${ingredient.name}`} onClose={onClose}>
+      <p className="text-slate-300">Hay {formatQty(ingredient.stock, ingredient.unit)}.</p>
+      {m.error && <ErrorText>{m.error}</ErrorText>}
+      <ul className="divide-y divide-slate-800">
+        {m.data?.map((x) => (
+          <li key={x.id} className="flex justify-between gap-3 py-2">
+            <span>
+              <b>{MOVEMENT_LABEL[x.type]}</b>
+              {x.dishName ? ` · ${x.dishName}` : ''}
+              {x.note ? ` · ${x.note}` : ''}
+              <span className="block text-sm text-slate-400">
+                {new Date(x.createdAt).toLocaleString('es-EC')}
+                {x.byName ? ` · ${x.byName}` : ''}
+              </span>
+            </span>
+            <span
+              className={`shrink-0 font-bold tabular-nums ${x.quantity < 0 ? 'text-red-300' : 'text-emerald-300'}`}
+            >
+              {x.quantity > 0 ? '+' : '−'}
+              {formatQty(Math.abs(x.quantity), ingredient.unit)}
+            </span>
+          </li>
+        ))}
+        {m.data?.length === 0 && <li className="py-3 text-slate-400">Sin movimientos todavía.</li>}
+      </ul>
+    </Modal>
+  );
+}
+
+/** Interruptor del descuento automático y aviso de lo que se está acabando. */
+function StockSection({
+  lowCount,
+  onGoIngredients,
+}: {
+  lowCount: number;
+  onGoIngredients(): void;
+}) {
+  const st = useApiGet<KitchenSettingsDto>('/kitchen/settings');
+  const act = useAction();
+  if (!st.data) return null;
+  const d = st.data;
+  async function toggle() {
+    const r = await act.run(() =>
+      apiFetch<KitchenSettingsDto>('/kitchen/settings', {
+        method: 'PUT',
+        body: { stockEnabled: !d.stockEnabled },
+      }),
+    );
+    if (r) st.setData(r);
+  }
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-lg font-bold">Descontar ingredientes al vender</span>
+        <Toggle
+          label="Descontar ingredientes al vender"
+          checked={d.stockEnabled}
+          disabled={act.busy}
+          onChange={() => void toggle()}
+          onLabel="Activado"
+          offLabel="Apagado"
+        />
+      </div>
+      <p className="text-sm text-slate-400">
+        {d.stockEnabled
+          ? 'Cada plato que se envía a cocina resta los ingredientes de su receta. Si se cancela antes de prepararse, vuelven.'
+          : 'Actívalo cuando tengas las recetas y hayas contado lo que hay (botón «Contar» en Ingredientes).'}
+      </p>
+      {lowCount > 0 && (
+        <p className="rounded-xl bg-red-500/15 p-3 font-semibold text-red-200">
+          {lowCount === 1
+            ? '1 ingrediente se está acabando.'
+            : `${lowCount} ingredientes se están acabando.`}{' '}
+          <button type="button" className="underline" onClick={onGoIngredients}>
+            Ver
+          </button>
+        </p>
+      )}
+      {act.error && <ErrorText>{act.error}</ErrorText>}
+    </section>
   );
 }

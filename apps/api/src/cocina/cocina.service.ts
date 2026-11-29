@@ -10,7 +10,10 @@ import {
   type IngredientDto,
   type IngredientPurchaseDto,
   type IngredientPurchasesDto,
+  type IngredientMovementDto,
+  type IngredientMovementType,
   type IngredientUnit,
+  type KitchenSettingsDto,
   UNIT_INFO,
   costOf,
   netPriceCents,
@@ -43,6 +46,9 @@ export class CocinaService {
       unitCost: i.unitCost,
       usedIn: i._count.recipeItems,
       lastPurchaseAt: i.purchases[0]?.createdAt.toISOString() ?? null,
+      stock: Math.round(i.stock * 1000) / 1000,
+      minStock: i.minStock,
+      low: i.minStock !== null && i.stock <= i.minStock,
     }));
   }
 
@@ -78,7 +84,7 @@ export class CocinaService {
 
   async updateIngredient(
     id: string,
-    dto: { name?: string; costPerBigUnitCents?: number },
+    dto: { name?: string; costPerBigUnitCents?: number; minStock?: number | null },
   ): Promise<IngredientDto> {
     const i = await this.tp.db.ingredient.findFirst({ where: { id, archivedAt: null } });
     if (!i) throw new NotFoundException('No se encontró el ingrediente.');
@@ -88,6 +94,7 @@ export class CocinaService {
       where: { id },
       data: {
         ...(name ? { name } : {}),
+        ...(dto.minStock !== undefined ? { minStock: dto.minStock } : {}),
         ...(dto.costPerBigUnitCents !== undefined
           ? { unitCost: dto.costPerBigUnitCents / UNIT_INFO[i.unit as IngredientUnit].factor }
           : {}),
@@ -276,9 +283,99 @@ export class CocinaService {
       });
       await tx.ingredient.update({
         where: { id: i.id },
-        data: { unitCost: dto.totalCents / dto.quantity },
+        data: { unitCost: dto.totalCents / dto.quantity, stock: { increment: dto.quantity } },
+      });
+      await tx.ingredientMovement.create({
+        data: {
+          restaurantId: requireRestaurantId(),
+          ingredientId: i.id,
+          type: 'COMPRA',
+          quantity: dto.quantity,
+          note: dto.supplier?.trim() || null,
+          createdById: actor.id,
+        },
       });
     });
     return this.purchases();
+  }
+
+  // ─────────────────────────── Existencias ───────────────────────────
+
+  async settings(): Promise<KitchenSettingsDto> {
+    const r = await this.tp.db.restaurant.findUniqueOrThrow({
+      where: { id: requireRestaurantId() },
+      select: { kitchenStock: true },
+    });
+    const low = (await this.ingredients()).filter((i) => i.low).length;
+    return { stockEnabled: r.kitchenStock, lowCount: low };
+  }
+
+  async setStockEnabled(enabled: boolean): Promise<KitchenSettingsDto> {
+    await this.tp.db.restaurant.update({
+      where: { id: requireRestaurantId() },
+      data: { kitchenStock: enabled },
+    });
+    return this.settings();
+  }
+
+  /** Conteo: deja la existencia en lo contado y registra la diferencia como ajuste. */
+  async adjust(
+    id: string,
+    dto: { stock: number; note?: string },
+    actor: AuthUser,
+  ): Promise<IngredientDto> {
+    const i = await this.tp.db.ingredient.findFirst({ where: { id, archivedAt: null } });
+    if (!i) throw new NotFoundException('No se encontró el ingrediente.');
+    const delta = dto.stock - i.stock;
+    if (Math.abs(delta) > 1e-9) {
+      await this.tp.db.$transaction(async (tx) => {
+        await tx.ingredient.update({ where: { id }, data: { stock: { increment: delta } } });
+        await tx.ingredientMovement.create({
+          data: {
+            restaurantId: requireRestaurantId(),
+            ingredientId: id,
+            type: 'AJUSTE',
+            quantity: delta,
+            note: dto.note?.trim() || null,
+            createdById: actor.id,
+          },
+        });
+      });
+    }
+    return (await this.ingredients()).find((x) => x.id === id)!;
+  }
+
+  /** Kárdex: últimos movimientos del ingrediente. */
+  async movements(id: string): Promise<IngredientMovementDto[]> {
+    const i = await this.tp.db.ingredient.findFirst({ where: { id }, select: { id: true } });
+    if (!i) throw new NotFoundException('No se encontró el ingrediente.');
+    const rows = await this.tp.db.ingredientMovement.findMany({
+      where: { ingredientId: id },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    const itemIds = [...new Set(rows.map((r) => r.orderItemId).filter((x): x is string => !!x))];
+    const userIds = [...new Set(rows.map((r) => r.createdById).filter((x): x is string => !!x))];
+    const [items, users] = await Promise.all([
+      this.tp.db.orderItem.findMany({
+        where: { id: { in: itemIds } },
+        select: { id: true, dishName: true },
+      }),
+      this.tp.db.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, name: true },
+      }),
+    ]);
+    const dish = new Map(items.map((x) => [x.id, x.dishName]));
+    const user = new Map(users.map((x) => [x.id, x.name]));
+    return rows.map((m) => ({
+      id: m.id,
+      type: m.type as IngredientMovementType,
+      quantity: Math.round(m.quantity * 1000) / 1000,
+      note: m.note,
+      dishName: m.orderItemId ? (dish.get(m.orderItemId) ?? null) : null,
+      byName: m.createdById ? (user.get(m.createdById) ?? null) : null,
+      createdAt: m.createdAt.toISOString(),
+    }));
   }
 }

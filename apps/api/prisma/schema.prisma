@@ -143,13 +143,15 @@ model Restaurant {
   cartaNotes Boolean @default(false)
 
   /// Tipo de negocio: RESTAURANTE (mesas, cocina, carta) | TIENDA (inventario, productos).
-  businessType String @default("RESTAURANTE")
+  businessType String  @default("RESTAURANTE")
   /// Contador para los códigos de barras internos (EAN-13 que empiezan en 2) de la tienda.
-  barcodeSeq   Int    @default(0)
+  barcodeSeq   Int     @default(0)
   /// Número de los apartados de la tienda (#1, #2…).
-  layawaySeq   Int    @default(0)
+  layawaySeq   Int     @default(0)
   /// Número de los tickets que los vendedores mandan a caja.
-  ticketSeq    Int    @default(0)
+  ticketSeq    Int     @default(0)
+  /// Inventario de cocina: descontar los ingredientes de la receta al enviar platos a cocina.
+  kitchenStock Boolean @default(false)
 
   /// Tienda online (catálogo por QR en /t/<slug>): si está abierta y cómo se entrega y se paga.
   tiendaOnline          Boolean   @default(false)
@@ -810,6 +812,10 @@ model Ingredient {
   /// G | ML | UNIDAD
   unit         String
   unitCost     Float     @default(0)
+  /// Existencia en la unidad base (puede quedar negativa si se vende sin registrar la compra).
+  stock        Float     @default(0)
+  /// Aviso de faltante cuando la existencia llega a este mínimo (null = sin aviso).
+  minStock     Float?
   archivedAt   DateTime? @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
@@ -817,6 +823,7 @@ model Ingredient {
   restaurant  Restaurant           @relation(fields: [restaurantId], references: [id])
   recipeItems RecipeItem[]
   purchases   IngredientPurchase[]
+  movements   IngredientMovement[]
 
   @@index([restaurantId, name])
   @@map("ingredients")
@@ -856,6 +863,28 @@ model IngredientPurchase {
 
   @@index([restaurantId, createdAt])
   @@map("ingredient_purchases")
+}
+
+/// Movimiento de existencia de un ingrediente (kárdex). quantity con signo: + entra, − sale.
+/// VENTA y DEVOLUCION se enlazan al plato del pedido para poder deshacerlas al cancelarlo.
+model IngredientMovement {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  ingredientId String   @db.Uuid
+  /// COMPRA | VENTA | DEVOLUCION | AJUSTE
+  type         String
+  quantity     Float
+  orderItemId  String?  @db.Uuid
+  note         String?
+  createdById  String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@index([ingredientId, createdAt])
+  @@index([orderItemId])
+  @@index([restaurantId, createdAt])
+  @@map("ingredient_movements")
 }
 
 // ─────────────────────────── Eventos de dominio ───────────────────────────

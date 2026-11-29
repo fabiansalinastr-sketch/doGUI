@@ -16,6 +16,8 @@ import {
   type AuthUser,
   type DishCostDto,
   type IngredientDto,
+  type IngredientMovementDto,
+  type KitchenSettingsDto,
   type IngredientPurchasesDto,
   type IngredientUnit,
 } from '@dogui/shared';
@@ -24,6 +26,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsIn,
+  IsBoolean,
   IsInt,
   IsNumber,
   IsOptional,
@@ -33,6 +36,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { CurrentUser, Roles } from '../auth/decorators';
@@ -71,6 +75,32 @@ class UpdateIngredientDto {
   @Min(0)
   @Max(MAX_CENTS, { message: 'El precio es demasiado alto.' })
   costPerBigUnitCents?: number;
+
+  /** null quita el aviso. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber({}, { message: 'El mínimo no es válido.' })
+  @Min(0)
+  @Max(100_000_000)
+  minStock?: number | null;
+}
+
+class SettingsDto {
+  @IsBoolean()
+  stockEnabled!: boolean;
+}
+
+class AdjustDto {
+  @IsNumber({}, { message: 'La cantidad no es válida.' })
+  @Min(-100_000_000)
+  @Max(100_000_000)
+  stock!: number;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(120)
+  note?: string;
 }
 
 class RecipeLineDto {
@@ -138,6 +168,31 @@ export class CocinaController {
   @Delete('ingredients/:id')
   remove(@Param('id', UUID) id: string): Promise<{ result: 'BORRADO' | 'ARCHIVADO' }> {
     return this.cocina.removeIngredient(id);
+  }
+
+  @Get('settings')
+  settings(): Promise<KitchenSettingsDto> {
+    return this.cocina.settings();
+  }
+
+  @Put('settings')
+  setSettings(@Body() dto: SettingsDto): Promise<KitchenSettingsDto> {
+    return this.cocina.setStockEnabled(dto.stockEnabled);
+  }
+
+  @Post('ingredients/:id/adjust')
+  @HttpCode(200)
+  adjust(
+    @Param('id', UUID) id: string,
+    @Body() dto: AdjustDto,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<IngredientDto> {
+    return this.cocina.adjust(id, dto, actor);
+  }
+
+  @Get('ingredients/:id/movements')
+  movements(@Param('id', UUID) id: string): Promise<IngredientMovementDto[]> {
+    return this.cocina.movements(id);
   }
 
   @Get('dishes')

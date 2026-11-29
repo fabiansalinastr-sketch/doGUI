@@ -6,6 +6,7 @@ import { PeriodSection } from './panel/PeriodSection';
 import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { DevicesSection } from '@/components/DevicesSection';
+import { KitchenLowAlert } from '@/components/KitchenLowAlert';
 
 const VIEWS = [
   { to: '/admin/menu', label: 'Administrar', Icon: Settings2 },
@@ -43,6 +44,7 @@ export function PanelPage() {
             </Link>
           ))}
         </nav>
+        <KitchenLowAlert />
         <div
           role="tablist"
           aria-label="Secciones del panel"
