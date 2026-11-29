@@ -8,6 +8,7 @@ const TABS = [
   { to: '/admin/menu', label: 'Menú', restaurantOnly: true },
   { to: '/admin/estaciones', label: 'Estaciones', restaurantOnly: true },
   { to: '/admin/mesas', label: 'Mesas', restaurantOnly: true },
+  { to: '/admin/cocina', label: 'Cocina', restaurantOnly: true },
   { to: '/admin/usuarios', label: 'Usuarios' },
   { to: '/admin/dispositivos', label: 'Dispositivos' },
   { to: '/admin/clientes', label: 'Clientes' },

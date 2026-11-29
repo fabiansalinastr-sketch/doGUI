@@ -196,6 +196,9 @@ export async function createRestaurant(
 
 /** Tablas con restaurantId, de hijas a padres (para borrar sin violar llaves foráneas). */
 export const TENANT_TABLES = [
+  'ingredient_purchases',
+  'recipe_items',
+  'ingredients',
   'electronic_docs',
   'sri_settings',
   'sale_tickets',

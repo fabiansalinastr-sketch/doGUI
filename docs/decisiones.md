@@ -913,3 +913,18 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   comprador, detalle, subtotales por tarifa, IVA, servicio (propina), total, forma de pago e
   información adicional. En pruebas lo dice en el documento.
 - Se adjunta al correo junto al XML y se descarga desde Facturación SRI («PDF»).
+
+## Inventario de cocina (fase 1): recetas y costo por plato
+
+- **2026-11-29 · Administración → Cocina** (solo restaurantes, solo el dueño): ingredientes
+  (`Ingredient`) medidos en gramos, mililitros o unidades, con su precio por kilo, litro o unidad;
+  receta por porción de cada plato (`RecipeItem`) y compras (`IngredientPurchase`).
+- **Costo**: el del ingrediente es el de la **última compra** (o el que puso el dueño); se guarda
+  por unidad base con fracciones (Float: son cifras de análisis, nunca de cobro). El costo del plato
+  es la suma de su receta; el **% de costo de comida** se calcula sobre el precio **sin IVA**.
+  Semáforo: hasta 35 % bien, 35–45 % revisar, más de 45 % alto. Se muestra la ganancia por plato y
+  en los últimos 30 días (porciones no canceladas).
+- Un ingrediente en una receta no se quita; con compras se archiva (queda el historial).
+- **Aún no** (fases 2 y 3): descontar ingredientes al vender, existencias y aviso de faltantes,
+  mermas, conteo físico y lista de compras. Las opciones con precio de un plato (extras) todavía
+  no suman ingredientes.

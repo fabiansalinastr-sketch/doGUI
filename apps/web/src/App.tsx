@@ -6,6 +6,7 @@ import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminMenuPage } from './pages/admin/AdminMenuPage';
 import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { AdminSriPage } from './pages/admin/AdminSriPage';
+import { AdminCocinaPage } from './pages/admin/AdminCocinaPage';
 import { AdminStationsPage } from './pages/admin/AdminStationsPage';
 import { AdminTablesPage } from './pages/admin/AdminTablesPage';
 import { QrPostersPage } from './pages/admin/QrPostersPage';
@@ -247,6 +248,7 @@ export function App() {
             <Route path="clientes" element={<AdminCustomersPage />} />
             <Route path="ajustes" element={<AdminSettingsPage />} />
             <Route path="sri" element={<AdminSriPage />} />
+            <Route path="cocina" element={<AdminCocinaPage />} />
             <Route path="pedidos-online" element={<TiendaOnlinePage kind="RESTAURANTE" />} />
           </Route>
           <Route

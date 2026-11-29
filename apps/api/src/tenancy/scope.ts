@@ -50,6 +50,9 @@ export const TENANT_MODELS = new Set([
   'SaleTicket',
   'SriSettings',
   'ElectronicDoc',
+  'Ingredient',
+  'RecipeItem',
+  'IngredientPurchase',
 ]);
 
 const WHERE_OPERATIONS = new Set([

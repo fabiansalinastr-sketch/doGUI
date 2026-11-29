@@ -193,6 +193,7 @@ model Restaurant {
   invoices        Invoice[]
   creditNotes     CreditNote[]
   sriSettings     SriSettings?
+  ingredients     Ingredient[]
   electronicDocs  ElectronicDoc[]
   tableRequests   TableRequest[]
   customers       Customer[]
@@ -241,36 +242,37 @@ model User {
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
 
-  devicesLinked      Device[]         @relation("DeviceLinkedBy")
-  refreshTokens      RefreshToken[]
-  ordersAsWaiter     Order[]          @relation("OrderWaiter")
-  roundsSent         OrderRound[]     @relation("RoundSentBy")
-  itemsCreated       OrderItem[]      @relation("ItemCreatedBy")
-  itemsPreparing     OrderItem[]      @relation("ItemPreparingBy")
-  itemsReady         OrderItem[]      @relation("ItemReadyBy")
-  itemsDelivered     OrderItem[]      @relation("ItemDeliveredBy")
-  itemsCancelled     OrderItem[]      @relation("ItemCancelledBy")
-  discountsApplied   Bill[]           @relation("BillDiscountBy")
-  billsPaid          Bill[]           @relation("BillPaidBy")
-  payments           Payment[]
-  cashOpened         CashSession[]    @relation("CashOpenedBy")
-  cashClosed         CashSession[]    @relation("CashClosedBy")
-  creditNotes        CreditNote[]
-  tableRequests      TableRequest[]
-  events             DomainEvent[]
-  stockMoves         StockMovement[]
-  salesCreated       Sale[]           @relation("SaleCreatedBy")
-  salesVoided        Sale[]           @relation("SaleVoidedBy")
-  salePayments       SalePayment[]
-  storeOrdersHandled StoreOrder[]     @relation("StoreOrderHandledBy")
-  storeDeliveries    StoreOrder[]     @relation("StoreOrderDriver")
-  webOrdersHandled   WebOrder[]       @relation("WebOrderHandledBy")
-  location           DriverLocation?
-  webDeliveries      WebOrder[]       @relation("WebOrderDriver")
-  layawaysCreated    Layaway[]        @relation("LayawayCreatedBy")
-  salesAsSeller      Sale[]           @relation("SaleSeller")
-  saleTickets        SaleTicket[]     @relation("SaleTicketSeller")
-  layawayPayments    LayawayPayment[] @relation("LayawayPaymentBy")
+  devicesLinked       Device[]             @relation("DeviceLinkedBy")
+  refreshTokens       RefreshToken[]
+  ordersAsWaiter      Order[]              @relation("OrderWaiter")
+  roundsSent          OrderRound[]         @relation("RoundSentBy")
+  itemsCreated        OrderItem[]          @relation("ItemCreatedBy")
+  itemsPreparing      OrderItem[]          @relation("ItemPreparingBy")
+  itemsReady          OrderItem[]          @relation("ItemReadyBy")
+  itemsDelivered      OrderItem[]          @relation("ItemDeliveredBy")
+  itemsCancelled      OrderItem[]          @relation("ItemCancelledBy")
+  discountsApplied    Bill[]               @relation("BillDiscountBy")
+  billsPaid           Bill[]               @relation("BillPaidBy")
+  payments            Payment[]
+  cashOpened          CashSession[]        @relation("CashOpenedBy")
+  cashClosed          CashSession[]        @relation("CashClosedBy")
+  creditNotes         CreditNote[]
+  tableRequests       TableRequest[]
+  events              DomainEvent[]
+  stockMoves          StockMovement[]
+  salesCreated        Sale[]               @relation("SaleCreatedBy")
+  salesVoided         Sale[]               @relation("SaleVoidedBy")
+  salePayments        SalePayment[]
+  storeOrdersHandled  StoreOrder[]         @relation("StoreOrderHandledBy")
+  storeDeliveries     StoreOrder[]         @relation("StoreOrderDriver")
+  webOrdersHandled    WebOrder[]           @relation("WebOrderHandledBy")
+  location            DriverLocation?
+  webDeliveries       WebOrder[]           @relation("WebOrderDriver")
+  layawaysCreated     Layaway[]            @relation("LayawayCreatedBy")
+  salesAsSeller       Sale[]               @relation("SaleSeller")
+  saleTickets         SaleTicket[]         @relation("SaleTicketSeller")
+  layawayPayments     LayawayPayment[]     @relation("LayawayPaymentBy")
+  ingredientPurchases IngredientPurchase[] @relation("IngredientPurchaseBy")
 
   @@unique([restaurantId, pinLookup])
   @@index([restaurantId, role])
@@ -387,10 +389,12 @@ model Dish {
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 
-  restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
-  category   Category    @relation(fields: [categoryId], references: [id])
-  station    Station     @relation(fields: [stationId], references: [id])
+  restaurant Restaurant   @relation(fields: [restaurantId], references: [id])
+  category   Category     @relation(fields: [categoryId], references: [id])
+  station    Station      @relation(fields: [stationId], references: [id])
   items      OrderItem[]
+  /// Receta: ingredientes y cantidades por porción (inventario de cocina).
+  recipe     RecipeItem[]
 
   @@index([restaurantId, categoryId])
   @@map("dishes")
@@ -792,6 +796,66 @@ model ElectronicDoc {
   @@index([status, nextAttemptAt])
   @@index([restaurantId, createdAt])
   @@map("electronic_docs")
+}
+
+// ─────────────────────────── Inventario de cocina ───────────────────────────
+
+/// Ingrediente de la cocina. Las cantidades van en la unidad base (gramos, mililitros o
+/// unidades) y el costo en centavos por unidad base (admite fracciones: 0,45 ¢ por gramo).
+/// El costo es el de la última compra registrada, o el que puso el dueño.
+model Ingredient {
+  id           String    @id @default(uuid()) @db.Uuid
+  restaurantId String    @db.Uuid
+  name         String
+  /// G | ML | UNIDAD
+  unit         String
+  unitCost     Float     @default(0)
+  archivedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant  Restaurant           @relation(fields: [restaurantId], references: [id])
+  recipeItems RecipeItem[]
+  purchases   IngredientPurchase[]
+
+  @@index([restaurantId, name])
+  @@map("ingredients")
+}
+
+/// Línea de receta: cuánto de un ingrediente lleva una porción del plato.
+model RecipeItem {
+  id           String @id @default(uuid()) @db.Uuid
+  restaurantId String @db.Uuid
+  dishId       String @db.Uuid
+  ingredientId String @db.Uuid
+  /// En la unidad base del ingrediente.
+  quantity     Float
+
+  dish       Dish       @relation(fields: [dishId], references: [id])
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@unique([dishId, ingredientId])
+  @@index([restaurantId])
+  @@map("recipe_items")
+}
+
+/// Compra de un ingrediente: actualiza su costo (precio de la última compra).
+model IngredientPurchase {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  ingredientId String   @db.Uuid
+  /// En la unidad base del ingrediente.
+  quantity     Float
+  totalCents   Int
+  supplier     String?
+  createdById  String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+  createdBy  User       @relation("IngredientPurchaseBy", fields: [createdById], references: [id])
+
+  @@index([restaurantId, createdAt])
+  @@map("ingredient_purchases")
 }
 
 // ─────────────────────────── Eventos de dominio ───────────────────────────
