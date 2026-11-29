@@ -199,6 +199,7 @@ export const TENANT_TABLES = [
   'ingredient_movements',
   'kitchen_counts',
   'ingredient_purchases',
+  'option_recipe_items',
   'recipe_items',
   'ingredients',
   'electronic_docs',

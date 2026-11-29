@@ -530,7 +530,14 @@ export class OrdersService {
       requireRestaurantId(),
       rows
         .filter((r) => !r.parentItemId)
-        .map((r) => ({ id: r.id!, dishId: r.dishId, quantity: r.quantity })),
+        .map((r) => ({
+          id: r.id!,
+          dishId: r.dishId,
+          quantity: r.quantity,
+          optionIds: Array.isArray(r.options)
+            ? (r.options as unknown as SelectedOption[]).map((x) => x.id)
+            : [],
+        })),
       actorId,
     );
   }

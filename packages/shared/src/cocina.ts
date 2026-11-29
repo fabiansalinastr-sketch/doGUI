@@ -92,6 +92,20 @@ export interface DishCostDto {
   /** Porciones vendidas en los últimos 30 días. */
   soldLast30: number;
   recipe: RecipeItemDto[];
+  /** Opciones del plato (extras, guarniciones) con lo que agregan. */
+  options: DishOptionCostDto[];
+}
+
+export interface DishOptionCostDto {
+  optionId: string;
+  groupName: string;
+  name: string;
+  /** Lo que suma al precio (0 = sin costo). */
+  priceCents: number;
+  netPriceCents: number;
+  /** null si la opción aún no tiene receta. */
+  costCents: number | null;
+  recipe: RecipeItemDto[];
 }
 
 export interface RecipeRequest {

@@ -957,4 +957,13 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **Por comprar**: lo que está en o bajo su mínimo, sugerido hasta el **doble del mínimo**,
   agrupado por el proveedor de la última compra y valorado al último precio. Se copia o se envía
   por WhatsApp (el dueño elige el contacto; doGui no guarda números de proveedores).
-- **Pendiente**: los extras con precio de un plato todavía no descuentan ingredientes.
+
+## Inventario de cocina: receta de las opciones (extras y guarniciones)
+
+- **2026-11-29 · Receta por opción** (`OptionRecipeItem`): cada opción de un plato («+ huevo»,
+  «guarnición: papas») puede tener sus ingredientes, por el id de la opción en `Dish.optionGroups`
+  (estable: el editor lo crea una vez y se copia al pedido).
+- **Al pedir** se descuenta la receta del plato más la de cada opción elegida, en un solo movimiento
+  por ingrediente y plato del pedido (así cancelar devuelve todo junto).
+- **Costo por plato** muestra cada opción con su costo y, si suma al precio, cuánto deja (sobre su
+  precio sin IVA). El costo base del plato no incluye opciones: dependen de lo que elija el cliente.

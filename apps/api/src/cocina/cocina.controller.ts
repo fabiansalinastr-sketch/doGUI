@@ -276,6 +276,15 @@ export class CocinaController {
     return this.cocina.setRecipe(id, dto.items);
   }
 
+  @Put('dishes/:id/options/:optionId/recipe')
+  optionRecipe(
+    @Param('id', UUID) id: string,
+    @Param('optionId') optionId: string,
+    @Body() dto: RecipeDto,
+  ): Promise<DishCostDto> {
+    return this.cocina.setOptionRecipe(id, optionId.slice(0, 80), dto.items);
+  }
+
   @Get('purchases')
   purchases(): Promise<IngredientPurchasesDto> {
     return this.cocina.purchases();

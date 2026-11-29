@@ -7,6 +7,8 @@ import {
 import {
   type AuthUser,
   type DishCostDto,
+  type DishOptionCostDto,
+  type DishOptionGroup,
   type IngredientDto,
   type IngredientPurchaseDto,
   type IngredientPurchasesDto,
@@ -41,7 +43,7 @@ export class CocinaService {
       where: { archivedAt: null },
       orderBy: { name: 'asc' },
       include: {
-        _count: { select: { recipeItems: true } },
+        _count: { select: { recipeItems: true, optionItems: true } },
         purchases: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } },
       },
     });
@@ -50,7 +52,7 @@ export class CocinaService {
       name: i.name,
       unit: i.unit as IngredientUnit,
       unitCost: i.unitCost,
-      usedIn: i._count.recipeItems,
+      usedIn: i._count.recipeItems + i._count.optionItems,
       lastPurchaseAt: i.purchases[0]?.createdAt.toISOString() ?? null,
       stock: Math.round(i.stock * 1000) / 1000,
       minStock: i.minStock,
@@ -115,14 +117,18 @@ export class CocinaService {
       where: { id, archivedAt: null },
       include: {
         recipeItems: { include: { dish: { select: { name: true } } }, take: 3 },
-        _count: { select: { purchases: true, recipeItems: true } },
+        optionItems: { include: { dish: { select: { name: true } } }, take: 3 },
+        _count: { select: { purchases: true, recipeItems: true, optionItems: true } },
       },
     });
     if (!i) throw new NotFoundException('No se encontró el ingrediente.');
-    if (i._count.recipeItems > 0) {
-      const names = i.recipeItems.map((r) => r.dish.name).join(', ');
+    const uses = i._count.recipeItems + i._count.optionItems;
+    if (uses > 0) {
+      const names = [...new Set([...i.recipeItems, ...i.optionItems].map((r) => r.dish.name))].join(
+        ', ',
+      );
       throw new ConflictException(
-        `Está en la receta de ${names}${i._count.recipeItems > 3 ? ' y otros' : ''}: quítalo de ahí primero.`,
+        `Está en la receta de ${names}${uses > 3 ? ' y otros' : ''}: quítalo de ahí primero.`,
       );
     }
     if (i._count.purchases > 0) {
@@ -148,6 +154,7 @@ export class CocinaService {
         include: {
           category: { select: { name: true } },
           recipe: { include: { ingredient: true } },
+          optionRecipe: { include: { ingredient: true } },
         },
       }),
       this.tp.db.orderItem.groupBy({
@@ -157,7 +164,37 @@ export class CocinaService {
       }),
     ]);
     const soldBy = new Map(sold.map((s) => [s.dishId, s._sum.quantity ?? 0]));
+    const toLine = (x: {
+      ingredientId: string;
+      quantity: number;
+      ingredient: { name: string; unit: string; unitCost: number };
+    }) => ({
+      ingredientId: x.ingredientId,
+      name: x.ingredient.name,
+      unit: x.ingredient.unit as IngredientUnit,
+      quantity: x.quantity,
+      costCents: round2(costOf(x.quantity, x.ingredient.unitCost)),
+    });
     return dishes.map((d) => {
+      const rate = d.ivaRateBp ?? r.ivaRateBp;
+      const groups = (d.optionGroups as unknown as DishOptionGroup[] | null) ?? [];
+      const options: DishOptionCostDto[] = groups.flatMap((g) =>
+        g.options.map((o) => {
+          const rec = d.optionRecipe
+            .filter((x) => x.optionId === o.id)
+            .map(toLine)
+            .sort((a, b) => b.costCents - a.costCents);
+          return {
+            optionId: o.id,
+            groupName: g.name,
+            name: o.name,
+            priceCents: o.priceCents,
+            netPriceCents: round2(netPriceCents(o.priceCents, rate, r.pricesIncludeIva)),
+            costCents: rec.length ? round2(rec.reduce((a, x) => a + x.costCents, 0)) : null,
+            recipe: rec,
+          };
+        }),
+      );
       const recipe = d.recipe
         .map((x) => ({
           ingredientId: x.ingredientId,
@@ -182,6 +219,7 @@ export class CocinaService {
         foodCostPct: cost === null || net <= 0 ? null : Math.round((cost / net) * 1000) / 10,
         soldLast30: soldBy.get(d.id) ?? 0,
         recipe,
+        options,
       };
     });
   }
@@ -195,6 +233,25 @@ export class CocinaService {
       select: { id: true },
     });
     if (!dish) throw new NotFoundException('No se encontró el plato.');
+    await this.checkLines(items);
+    const restaurantId = requireRestaurantId();
+    await this.tp.db.$transaction(async (tx) => {
+      await tx.recipeItem.deleteMany({ where: { dishId } });
+      if (items.length) {
+        await tx.recipeItem.createMany({
+          data: items.map((i) => ({
+            restaurantId,
+            dishId,
+            ingredientId: i.ingredientId,
+            quantity: i.quantity,
+          })),
+        });
+      }
+    });
+    return (await this.dishCosts()).find((d) => d.dishId === dishId)!;
+  }
+
+  private async checkLines(items: { ingredientId: string; quantity: number }[]): Promise<void> {
     const ids = items.map((i) => i.ingredientId);
     if (new Set(ids).size !== ids.length) {
       throw new BadRequestException('Un ingrediente aparece dos veces en la receta.');
@@ -206,14 +263,33 @@ export class CocinaService {
       where: { id: { in: ids }, archivedAt: null },
     });
     if (found !== ids.length) throw new BadRequestException('Hay un ingrediente que ya no existe.');
+  }
+
+  /** Receta de una opción del plato (lo que agrega «+ huevo» o la guarnición elegida). */
+  async setOptionRecipe(
+    dishId: string,
+    optionId: string,
+    items: { ingredientId: string; quantity: number }[],
+  ): Promise<DishCostDto> {
+    const dish = await this.tp.db.dish.findFirst({
+      where: { id: dishId, deletedAt: null, systemKind: null },
+      select: { id: true, optionGroups: true },
+    });
+    if (!dish) throw new NotFoundException('No se encontró el plato.');
+    const groups = (dish.optionGroups as unknown as DishOptionGroup[] | null) ?? [];
+    if (!groups.some((g) => g.options.some((o) => o.id === optionId))) {
+      throw new NotFoundException('Esa opción ya no existe en el plato.');
+    }
+    await this.checkLines(items);
     const restaurantId = requireRestaurantId();
     await this.tp.db.$transaction(async (tx) => {
-      await tx.recipeItem.deleteMany({ where: { dishId } });
+      await tx.optionRecipeItem.deleteMany({ where: { dishId, optionId } });
       if (items.length) {
-        await tx.recipeItem.createMany({
+        await tx.optionRecipeItem.createMany({
           data: items.map((i) => ({
             restaurantId,
             dishId,
+            optionId,
             ingredientId: i.ingredientId,
             quantity: i.quantity,
           })),

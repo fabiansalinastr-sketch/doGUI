@@ -19,6 +19,7 @@ import {
   formatQty,
   parseToCents,
   type DishCostDto,
+  type DishOptionCostDto,
   MOVEMENT_LABEL,
   WASTE_REASONS,
   type KitchenCountDto,
@@ -142,7 +143,10 @@ function DishesTab({
   onGoIngredients(): void;
   onRecipeSaved(): void;
 }) {
-  const [editing, setEditing] = useState<DishCostDto | null>(null);
+  const [editing, setEditing] = useState<{
+    dish: DishCostDto;
+    option?: DishOptionCostDto;
+  } | null>(null);
   if (!dishes.data) {
     return dishes.error ? (
       <ErrorText>{dishes.error}</ErrorText>
@@ -221,11 +225,43 @@ function DishesTab({
                 type="button"
                 className={d.costCents === null ? 'btn-primary' : 'btn-secondary'}
                 disabled={ingredients.length === 0}
-                onClick={() => setEditing(d)}
+                onClick={() => setEditing({ dish: d })}
               >
                 <Pencil className={ic} aria-hidden />{' '}
                 {d.costCents === null ? 'Poner receta' : 'Receta'}
               </button>
+              {d.options.length > 0 && (
+                <ul className="flex basis-full flex-col gap-1 border-t border-slate-800 pt-2">
+                  {d.options.map((o) => (
+                    <li key={o.optionId} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="min-w-0 flex-1">
+                        <span className="text-slate-400">{o.groupName}: </span>
+                        <b>{o.priceCents > 0 ? `+ ${o.name}` : o.name}</b>
+                        {o.priceCents > 0 && (
+                          <span className="text-slate-400"> ({formatCents(o.priceCents)})</span>
+                        )}
+                        <span className="text-slate-300">
+                          {o.costCents === null
+                            ? ' · sin receta'
+                            : ` · cuesta ${money(o.costCents)}${
+                                o.priceCents > 0
+                                  ? ` · ganas ${money(o.netPriceCents - o.costCents)}`
+                                  : ''
+                              }`}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-secondary min-h-0 px-3 py-1.5 text-sm"
+                        disabled={ingredients.length === 0}
+                        onClick={() => setEditing({ dish: d, option: o })}
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden /> Receta
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           );
         })}
@@ -234,7 +270,9 @@ function DishesTab({
 
       {editing && (
         <RecipeModal
-          dish={editing}
+          key={editing.option?.optionId ?? editing.dish.dishId}
+          dish={editing.dish}
+          option={editing.option}
           ingredients={ingredients}
           onClose={() => setEditing(null)}
           onSaved={(d) => {
@@ -257,19 +295,24 @@ interface Line {
 
 function RecipeModal({
   dish,
+  option,
   ingredients,
   onClose,
   onSaved,
 }: {
   dish: DishCostDto;
+  /** Si viene, se edita la receta de esa opción (extra o guarnición). */
+  option?: DishOptionCostDto;
   ingredients: IngredientDto[];
   onClose(): void;
   onSaved(d: DishCostDto): void;
 }) {
+  const recipe = option ? option.recipe : dish.recipe;
+  const netPrice = option ? option.netPriceCents : dish.netPriceCents;
   const byId = useMemo(() => new Map(ingredients.map((i) => [i.id, i])), [ingredients]);
   const [lines, setLines] = useState<Line[]>(() =>
-    dish.recipe.length
-      ? dish.recipe.map((r) => ({
+    recipe.length
+      ? recipe.map((r) => ({
           ingredientId: r.ingredientId,
           qty: String(r.quantity),
           big: false,
@@ -300,19 +343,24 @@ function RecipeModal({
       return;
     }
     const r = await act.run(() =>
-      apiFetch<DishCostDto>(`/kitchen/dishes/${dish.dishId}/recipe`, {
-        method: 'PUT',
-        body: { items },
-      }),
+      apiFetch<DishCostDto>(
+        option
+          ? `/kitchen/dishes/${dish.dishId}/options/${encodeURIComponent(option.optionId)}/recipe`
+          : `/kitchen/dishes/${dish.dishId}/recipe`,
+        {
+          method: 'PUT',
+          body: { items },
+        },
+      ),
     );
     if (r) onSaved(r);
   }
 
-  const pct = dish.netPriceCents > 0 ? (total / dish.netPriceCents) * 100 : 0;
+  const pct = netPrice > 0 ? (total / netPrice) * 100 : 0;
   return (
     <Modal
       open
-      title={`Receta: ${dish.name}`}
+      title={option ? `${dish.name}: ${option.name}` : `Receta: ${dish.name}`}
       onClose={onClose}
       footer={
         <>
@@ -331,7 +379,15 @@ function RecipeModal({
       }
     >
       <p className="text-slate-400">
-        Cantidades para <b>una porción</b>.
+        {option ? (
+          <>
+            Lo que <b>agrega</b> «{option.name}» a una porción (además de la receta del plato).
+          </>
+        ) : (
+          <>
+            Cantidades para <b>una porción</b>.
+          </>
+        )}
       </p>
       {lines.map((l, i) => {
         const ing = byId.get(l.ingredientId);
@@ -398,17 +454,25 @@ function RecipeModal({
       </button>
       <div className="rounded-xl bg-slate-800 p-3">
         <p className="flex justify-between text-lg font-bold">
-          <span>Costo por porción</span>
+          <span>{option ? 'Costo de la opción' : 'Costo por porción'}</span>
           <span className="tabular-nums">{money(total)}</span>
         </p>
-        <p className="flex justify-between text-slate-400">
-          <span>Precio sin IVA</span>
-          <span className="tabular-nums">{money(dish.netPriceCents)}</span>
-        </p>
-        <p className="flex justify-between text-slate-400">
-          <span>Costo de comida</span>
-          <span className="tabular-nums">{pct.toFixed(1).replace('.', ',')} %</span>
-        </p>
+        {netPrice > 0 ? (
+          <>
+            <p className="flex justify-between text-slate-400">
+              <span>Precio sin IVA</span>
+              <span className="tabular-nums">{money(netPrice)}</span>
+            </p>
+            <p className="flex justify-between text-slate-400">
+              <span>Costo de comida</span>
+              <span className="tabular-nums">{pct.toFixed(1).replace('.', ',')} %</span>
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-slate-400">
+            No suma al precio: su costo sale del precio del plato.
+          </p>
+        )}
       </div>
       {act.error && <ErrorText>{act.error}</ErrorText>}
     </Modal>

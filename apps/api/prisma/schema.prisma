@@ -392,12 +392,14 @@ model Dish {
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 
-  restaurant Restaurant   @relation(fields: [restaurantId], references: [id])
-  category   Category     @relation(fields: [categoryId], references: [id])
-  station    Station      @relation(fields: [stationId], references: [id])
-  items      OrderItem[]
+  restaurant   Restaurant         @relation(fields: [restaurantId], references: [id])
+  category     Category           @relation(fields: [categoryId], references: [id])
+  station      Station            @relation(fields: [stationId], references: [id])
+  items        OrderItem[]
   /// Receta: ingredientes y cantidades por porción (inventario de cocina).
-  recipe     RecipeItem[]
+  recipe       RecipeItem[]
+  /// Receta de cada opción (extra o guarnición), por el id de la opción.
+  optionRecipe OptionRecipeItem[]
 
   @@index([restaurantId, categoryId])
   @@map("dishes")
@@ -823,6 +825,7 @@ model Ingredient {
 
   restaurant  Restaurant           @relation(fields: [restaurantId], references: [id])
   recipeItems RecipeItem[]
+  optionItems OptionRecipeItem[]
   purchases   IngredientPurchase[]
   movements   IngredientMovement[]
 
@@ -845,6 +848,25 @@ model RecipeItem {
   @@unique([dishId, ingredientId])
   @@index([restaurantId])
   @@map("recipe_items")
+}
+
+/// Lo que agrega una opción del plato («+ huevo», «guarnición: papas»). optionId es el id de la
+/// opción dentro de Dish.optionGroups (estable: se copia al pedido en OrderItem.options).
+model OptionRecipeItem {
+  id           String @id @default(uuid()) @db.Uuid
+  restaurantId String @db.Uuid
+  dishId       String @db.Uuid
+  optionId     String
+  ingredientId String @db.Uuid
+  /// En la unidad base del ingrediente.
+  quantity     Float
+
+  dish       Dish       @relation(fields: [dishId], references: [id])
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@unique([dishId, optionId, ingredientId])
+  @@index([restaurantId])
+  @@map("option_recipe_items")
 }
 
 /// Compra de un ingrediente: actualiza su costo (precio de la última compra).

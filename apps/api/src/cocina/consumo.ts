@@ -13,9 +13,14 @@ export interface ItemConsumo {
   id: string;
   dishId: string;
   quantity: number;
+  /** Ids de las opciones elegidas (extras, guarniciones). */
+  optionIds?: string[];
 }
 
-/** Al enviar platos a cocina: resta lo que lleva cada porción (si el negocio lo activó). */
+/**
+ * Al enviar platos a cocina: resta lo que lleva cada porción más lo de cada opción elegida (si el
+ * negocio lo activó). Un movimiento por ingrediente y plato del pedido.
+ */
 export async function descontarIngredientes(
   tx: Tx,
   restaurantId: string,
@@ -28,23 +33,43 @@ export async function descontarIngredientes(
     select: { kitchenStock: true },
   });
   if (!r?.kitchenStock) return;
-  const recipe = await tx.recipeItem.findMany({
-    where: { dishId: { in: [...new Set(items.map((i) => i.dishId))] } },
-    select: { dishId: true, ingredientId: true, quantity: true },
-  });
-  if (recipe.length === 0) return;
-  const byDish = new Map<string, typeof recipe>();
+  const dishIds = [...new Set(items.map((i) => i.dishId))];
+  const [recipe, optionRecipe] = await Promise.all([
+    tx.recipeItem.findMany({
+      where: { dishId: { in: dishIds } },
+      select: { dishId: true, ingredientId: true, quantity: true },
+    }),
+    tx.optionRecipeItem.findMany({
+      where: { dishId: { in: dishIds } },
+      select: { dishId: true, optionId: true, ingredientId: true, quantity: true },
+    }),
+  ]);
+  if (recipe.length === 0 && optionRecipe.length === 0) return;
+  type Line = { ingredientId: string; quantity: number };
+  const byDish = new Map<string, Line[]>();
   for (const x of recipe) byDish.set(x.dishId, [...(byDish.get(x.dishId) ?? []), x]);
+  const byOption = new Map<string, Line[]>();
+  for (const x of optionRecipe) {
+    const k = `${x.dishId}:${x.optionId}`;
+    byOption.set(k, [...(byOption.get(k) ?? []), x]);
+  }
 
   const totals = new Map<string, number>();
   const movements: Prisma.IngredientMovementCreateManyInput[] = [];
   for (const item of items) {
-    for (const x of byDish.get(item.dishId) ?? []) {
-      const q = x.quantity * item.quantity;
-      totals.set(x.ingredientId, (totals.get(x.ingredientId) ?? 0) + q);
+    const perItem = new Map<string, number>();
+    const lines = [
+      ...(byDish.get(item.dishId) ?? []),
+      ...(item.optionIds ?? []).flatMap((o) => byOption.get(`${item.dishId}:${o}`) ?? []),
+    ];
+    for (const x of lines) {
+      perItem.set(x.ingredientId, (perItem.get(x.ingredientId) ?? 0) + x.quantity * item.quantity);
+    }
+    for (const [ingredientId, q] of perItem) {
+      totals.set(ingredientId, (totals.get(ingredientId) ?? 0) + q);
       movements.push({
         restaurantId,
-        ingredientId: x.ingredientId,
+        ingredientId,
         type: 'VENTA',
         quantity: -q,
         orderItemId: item.id,
@@ -55,7 +80,7 @@ export async function descontarIngredientes(
   for (const [ingredientId, q] of totals) {
     await tx.ingredient.update({ where: { id: ingredientId }, data: { stock: { decrement: q } } });
   }
-  await tx.ingredientMovement.createMany({ data: movements });
+  if (movements.length) await tx.ingredientMovement.createMany({ data: movements });
 }
 
 /**
