@@ -13,11 +13,17 @@ import {
   type IngredientMovementDto,
   type IngredientMovementType,
   type IngredientUnit,
+  type KitchenCountDto,
+  type KitchenCountLineDto,
+  type KitchenLossesDto,
   type KitchenSettingsDto,
+  type ShoppingListDto,
+  suggestedPurchase,
   UNIT_INFO,
   costOf,
   netPriceCents,
 } from '@dogui/shared';
+import { type Prisma } from '@prisma/client';
 import { requireRestaurantId } from '../tenancy/tenant-context';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
 
@@ -336,6 +342,7 @@ export class CocinaService {
             ingredientId: id,
             type: 'AJUSTE',
             quantity: delta,
+            valueCents: delta * i.unitCost,
             note: dto.note?.trim() || null,
             createdById: actor.id,
           },
@@ -377,5 +384,194 @@ export class CocinaService {
       byName: m.createdById ? (user.get(m.createdById) ?? null) : null,
       createdAt: m.createdAt.toISOString(),
     }));
+  }
+
+  // ─────────────────────────── Mermas, conteos y compras sugeridas ───────────────────────────
+
+  /** Inicio del mes en curso en la zona del negocio. */
+  private async monthStart(): Promise<Date> {
+    const r = await this.tp.db.restaurant.findUniqueOrThrow({
+      where: { id: requireRestaurantId() },
+      select: { timezone: true },
+    });
+    const ym = new Intl.DateTimeFormat('en-CA', {
+      timeZone: r.timezone,
+      year: 'numeric',
+      month: '2-digit',
+    }).format(new Date());
+    return new Date(`${ym}-01T05:00:00Z`);
+  }
+
+  /** Merma: sale del inventario con su motivo y su valor al costo actual. */
+  async waste(
+    id: string,
+    dto: { quantity: number; reason: string },
+    actor: AuthUser,
+  ): Promise<IngredientDto> {
+    const i = await this.tp.db.ingredient.findFirst({ where: { id, archivedAt: null } });
+    if (!i) throw new NotFoundException('No se encontró el ingrediente.');
+    await this.tp.db.$transaction(async (tx) => {
+      await tx.ingredient.update({ where: { id }, data: { stock: { decrement: dto.quantity } } });
+      await tx.ingredientMovement.create({
+        data: {
+          restaurantId: requireRestaurantId(),
+          ingredientId: id,
+          type: 'MERMA',
+          quantity: -dto.quantity,
+          valueCents: -dto.quantity * i.unitCost,
+          note: dto.reason.trim(),
+          createdById: actor.id,
+        },
+      });
+    });
+    return (await this.ingredients()).find((x) => x.id === id)!;
+  }
+
+  /** Conteo de varios ingredientes a la vez: deja lo contado y valora la diferencia. */
+  async count(
+    dto: { lines: { ingredientId: string; counted: number }[]; note?: string },
+    actor: AuthUser,
+  ): Promise<KitchenCountDto> {
+    const ids = dto.lines.map((l) => l.ingredientId);
+    if (ids.length === 0) throw new BadRequestException('Cuenta al menos un ingrediente.');
+    if (new Set(ids).size !== ids.length) {
+      throw new BadRequestException('Un ingrediente aparece dos veces en el conteo.');
+    }
+    const restaurantId = requireRestaurantId();
+    const countId = await this.tp.db.$transaction(async (tx) => {
+      const ings = await tx.ingredient.findMany({ where: { id: { in: ids }, archivedAt: null } });
+      if (ings.length !== ids.length) {
+        throw new BadRequestException('Hay un ingrediente que ya no existe.');
+      }
+      const byId = new Map(ings.map((x) => [x.id, x]));
+      const lines: KitchenCountLineDto[] = dto.lines.map((l) => {
+        const ing = byId.get(l.ingredientId)!;
+        const diff = l.counted - ing.stock;
+        return {
+          ingredientId: ing.id,
+          name: ing.name,
+          unit: ing.unit as IngredientUnit,
+          expected: round2(ing.stock),
+          counted: l.counted,
+          diff: round2(diff),
+          diffCents: round2(diff * ing.unitCost),
+        };
+      });
+      const total = round2(lines.reduce((a, l) => a + l.diffCents, 0));
+      const c = await tx.kitchenCount.create({
+        data: {
+          restaurantId,
+          note: dto.note?.trim() || null,
+          lines: lines as unknown as Prisma.InputJsonValue,
+          totalDiffCents: total,
+          createdById: actor.id,
+        },
+      });
+      for (const l of dto.lines) {
+        const ing = byId.get(l.ingredientId)!;
+        const diff = l.counted - ing.stock;
+        if (Math.abs(diff) < 1e-9) continue;
+        await tx.ingredient.update({ where: { id: ing.id }, data: { stock: l.counted } });
+        await tx.ingredientMovement.create({
+          data: {
+            restaurantId,
+            ingredientId: ing.id,
+            type: 'AJUSTE',
+            quantity: diff,
+            valueCents: diff * ing.unitCost,
+            note: dto.note?.trim() ? `Conteo: ${dto.note.trim()}` : 'Conteo',
+            countId: c.id,
+            createdById: actor.id,
+          },
+        });
+      }
+      return c.id;
+    });
+    return (await this.counts()).find((c) => c.id === countId)!;
+  }
+
+  async counts(): Promise<KitchenCountDto[]> {
+    const rows = await this.tp.db.kitchenCount.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    });
+    const users = await this.tp.db.user.findMany({
+      where: { id: { in: [...new Set(rows.map((r) => r.createdById))] } },
+      select: { id: true, name: true },
+    });
+    const name = new Map(users.map((u) => [u.id, u.name]));
+    return rows.map((c) => ({
+      id: c.id,
+      createdAt: c.createdAt.toISOString(),
+      byName: name.get(c.createdById) ?? '',
+      note: c.note,
+      totalDiffCents: c.totalDiffCents,
+      lines: c.lines as unknown as KitchenCountLineDto[],
+    }));
+  }
+
+  /** Lo que está en o bajo el mínimo, agrupado por el proveedor de la última compra. */
+  async shoppingList(): Promise<ShoppingListDto> {
+    const ings = await this.tp.db.ingredient.findMany({
+      where: { archivedAt: null, minStock: { not: null } },
+      orderBy: { name: 'asc' },
+      include: {
+        purchases: { orderBy: { createdAt: 'desc' }, take: 1, select: { supplier: true } },
+      },
+    });
+    const groups = new Map<string, ShoppingListDto['groups'][number]>();
+    for (const i of ings) {
+      if (i.minStock === null || i.stock > i.minStock) continue;
+      const suggested = round2(suggestedPurchase(i.stock, i.minStock));
+      const supplier = i.purchases[0]?.supplier?.trim() || null;
+      const key = supplier?.toLowerCase() ?? '';
+      const g = groups.get(key) ?? { supplier, items: [], totalCents: 0 };
+      const est = round2(suggested * i.unitCost);
+      g.items.push({
+        ingredientId: i.id,
+        name: i.name,
+        unit: i.unit as IngredientUnit,
+        stock: round2(i.stock),
+        minStock: i.minStock,
+        suggested,
+        estCents: est,
+      });
+      g.totalCents = round2(g.totalCents + est);
+      groups.set(key, g);
+    }
+    // Primero los que tienen proveedor; «sin proveedor» al final.
+    const list = [...groups.values()].sort(
+      (a, b) =>
+        Number(a.supplier === null) - Number(b.supplier === null) ||
+        (a.supplier ?? '').localeCompare(b.supplier ?? ''),
+    );
+    return { groups: list, totalCents: round2(list.reduce((a, g) => a + g.totalCents, 0)) };
+  }
+
+  /** Pérdidas del mes: mermas y diferencias de conteo, en dinero. */
+  async losses(): Promise<KitchenLossesDto> {
+    const since = await this.monthStart();
+    const [waste, counts] = await Promise.all([
+      this.tp.db.ingredientMovement.findMany({
+        where: { type: 'MERMA', createdAt: { gte: since } },
+        select: { valueCents: true, ingredient: { select: { name: true } } },
+      }),
+      this.tp.db.kitchenCount.aggregate({
+        where: { createdAt: { gte: since } },
+        _sum: { totalDiffCents: true },
+      }),
+    ]);
+    const byName = new Map<string, number>();
+    for (const w of waste) {
+      byName.set(w.ingredient.name, (byName.get(w.ingredient.name) ?? 0) - (w.valueCents ?? 0));
+    }
+    return {
+      wasteCents: round2([...byName.values()].reduce((a, b) => a + b, 0)),
+      countDiffCents: round2(counts._sum.totalDiffCents ?? 0),
+      topWaste: [...byName.entries()]
+        .map(([name, valueCents]) => ({ name, valueCents: round2(valueCents) }))
+        .sort((a, b) => b.valueCents - a.valueCents)
+        .slice(0, 5),
+    };
   }
 }

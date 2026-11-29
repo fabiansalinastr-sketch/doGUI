@@ -3,6 +3,8 @@ import {
   BellRing,
   ChefHat,
   ClipboardCheck,
+  Copy,
+  Flame,
   History,
   Pencil,
   Plus,
@@ -18,6 +20,10 @@ import {
   parseToCents,
   type DishCostDto,
   MOVEMENT_LABEL,
+  WASTE_REASONS,
+  type KitchenCountDto,
+  type KitchenLossesDto,
+  type ShoppingListDto,
   type IngredientDto,
   type IngredientMovementDto,
   type KitchenSettingsDto,
@@ -29,7 +35,7 @@ import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
 import { ic } from '@/lib/icon';
 
-type Tab = 'platos' | 'ingredientes' | 'compras';
+type Tab = 'platos' | 'ingredientes' | 'compras' | 'faltantes' | 'conteo';
 
 /** Centavos con fracción → «$1,56». */
 const money = (c: number) => formatCents(Math.round(c));
@@ -74,6 +80,8 @@ export function AdminCocinaPage() {
             ['platos', 'Costo por plato'],
             ['ingredientes', 'Ingredientes'],
             ['compras', 'Compras'],
+            ['faltantes', 'Por comprar'],
+            ['conteo', 'Conteo y pérdidas'],
           ] as const
         ).map(([v, label]) => (
           <button
@@ -98,6 +106,15 @@ export function AdminCocinaPage() {
       )}
       {tab === 'ingredientes' && (
         <IngredientsTab ingredients={ingredients} onChange={() => void dishes.reload()} />
+      )}
+      {tab === 'faltantes' && <ShoppingTab />}
+      {tab === 'conteo' && (
+        <CountTab
+          ingredients={ingredients.data ?? []}
+          onSaved={() => {
+            void ingredients.reload();
+          }}
+        />
       )}
       {tab === 'compras' && (
         <PurchasesTab
@@ -455,6 +472,7 @@ function IngredientsTab({
   }
 
   const [history, setHistory] = useState<IngredientDto | null>(null);
+  const [waste, setWaste] = useState<IngredientDto | null>(null);
   // Primero lo que se está acabando.
   const sorted = [...(ingredients.data ?? [])].sort(
     (a, b) => Number(b.low) - Number(a.low) || a.name.localeCompare(b.name),
@@ -606,6 +624,9 @@ function IngredientsTab({
             <button type="button" className="btn-secondary" onClick={() => void editPrice(i)}>
               <Pencil className={ic} aria-hidden /> Precio
             </button>
+            <button type="button" className="btn-secondary" onClick={() => setWaste(i)}>
+              <Flame className={ic} aria-hidden /> Merma
+            </button>
             <button type="button" className="btn-secondary" onClick={() => setHistory(i)}>
               <History className={ic} aria-hidden /> Historial
             </button>
@@ -624,6 +645,16 @@ function IngredientsTab({
         )}
       </ul>
       {history && <HistoryModal ingredient={history} onClose={() => setHistory(null)} />}
+      {waste && (
+        <WasteModal
+          ingredient={waste}
+          onClose={() => setWaste(null)}
+          onSaved={() => {
+            setWaste(null);
+            void ingredients.reload();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -860,6 +891,393 @@ function StockSection({
         </p>
       )}
       {act.error && <ErrorText>{act.error}</ErrorText>}
+    </section>
+  );
+}
+
+/** Pide una cantidad en kg / l / unidades con selector y la devuelve en la unidad base. */
+function useQtyInput(unit: IngredientUnit) {
+  const [qty, setQty] = useState('');
+  const [big, setBig] = useState(unit !== 'UNIDAD');
+  const q = parseQty(qty);
+  const base = q === null ? null : big && unit !== 'UNIDAD' ? q * UNIT_INFO[unit].factor : q;
+  const input = (id?: string) => (
+    <div className="flex gap-2">
+      <TextInput
+        id={id}
+        inputMode="decimal"
+        placeholder="0"
+        value={qty}
+        onChange={(e) => setQty(e.target.value)}
+      />
+      {unit !== 'UNIDAD' ? (
+        <div className="w-24 shrink-0">
+          <Select
+            aria-label="Unidad"
+            value={big ? 'big' : 'base'}
+            onChange={(e) => setBig(e.target.value === 'big')}
+          >
+            <option value="big">{UNIT_INFO[unit].big}</option>
+            <option value="base">{UNIT_INFO[unit].base}</option>
+          </Select>
+        </div>
+      ) : (
+        <span className="self-center text-slate-400">unidades</span>
+      )}
+    </div>
+  );
+  return { base, input };
+}
+
+function WasteModal({
+  ingredient,
+  onClose,
+  onSaved,
+}: {
+  ingredient: IngredientDto;
+  onClose(): void;
+  onSaved(): void;
+}) {
+  const q = useQtyInput(ingredient.unit);
+  const [reason, setReason] = useState<string>(WASTE_REASONS[0]);
+  const [other, setOther] = useState('');
+  const act = useAction();
+  const finalReason = reason === 'Otro' ? other.trim() : reason;
+  async function save() {
+    if (q.base === null || q.base <= 0) {
+      act.setError('Escribe cuánto se perdió.');
+      return;
+    }
+    const r = await act.run(() =>
+      apiFetch(`/kitchen/ingredients/${ingredient.id}/waste`, {
+        method: 'POST',
+        body: { quantity: q.base, reason: finalReason },
+      }),
+    );
+    if (r) onSaved();
+  }
+  return (
+    <Modal
+      open
+      title={`Merma: ${ingredient.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn-secondary flex-1" onClick={onClose}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn-primary flex-1"
+            disabled={act.busy || finalReason.length < 3}
+            onClick={() => void save()}
+          >
+            Registrar merma
+          </button>
+        </>
+      }
+    >
+      <p className="text-slate-400">
+        Lo que se dañó, venció o botó. Sale del inventario y cuenta como pérdida del mes.
+      </p>
+      <Field label="Cantidad perdida">{(id) => q.input(id)}</Field>
+      <Field label="Motivo">
+        {(id) => (
+          <Select id={id} value={reason} onChange={(e) => setReason(e.target.value)}>
+            {[...WASTE_REASONS, 'Otro'].map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {reason === 'Otro' && (
+        <Field label="¿Qué pasó?">
+          {(id) => <TextInput id={id} value={other} onChange={(e) => setOther(e.target.value)} />}
+        </Field>
+      )}
+      {q.base !== null && (
+        <p className="text-slate-300">
+          Pérdida: <b>{money(q.base * ingredient.unitCost)}</b>
+        </p>
+      )}
+      {act.error && <ErrorText>{act.error}</ErrorText>}
+    </Modal>
+  );
+}
+
+// ─────────────────────────── Por comprar ───────────────────────────
+
+function ShoppingTab() {
+  const sl = useApiGet<ShoppingListDto>('/kitchen/shopping-list');
+  const [copied, setCopied] = useState(false);
+  if (!sl.data) {
+    return sl.error ? (
+      <ErrorText>{sl.error}</ErrorText>
+    ) : (
+      <p className="text-slate-400">Cargando…</p>
+    );
+  }
+  const d = sl.data;
+  const text = d.groups
+    .map(
+      (g) =>
+        `*${g.supplier ?? 'Sin proveedor'}*\n` +
+        g.items.map((i) => `- ${i.name}: ${formatQty(i.suggested, i.unit)}`).join('\n'),
+    )
+    .join('\n\n');
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(`Lista de compras\n\n${text}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* el navegador no dejó copiar */
+    }
+  }
+  if (d.groups.length === 0) {
+    return (
+      <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">
+        Nada por comprar. Aquí aparecen los ingredientes que llegan a su mínimo (ponlo con el botón
+        «Mínimo» en Ingredientes).
+      </p>
+    );
+  }
+  return (
+    <>
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-900 p-5">
+        <div>
+          <p className="text-sm font-semibold text-slate-400">Costo estimado</p>
+          <p className="text-2xl font-extrabold tabular-nums">{money(d.totalCents)}</p>
+          <p className="text-sm text-slate-400">
+            Para llegar al doble del mínimo, al último precio.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary" onClick={() => void copy()}>
+            <Copy className={ic} aria-hidden /> {copied ? 'Copiada' : 'Copiar lista'}
+          </button>
+          <a
+            className="btn-primary"
+            href={`https://wa.me/?text=${encodeURIComponent(`Lista de compras\n\n${text}`)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Enviar por WhatsApp
+          </a>
+        </div>
+      </section>
+      {d.groups.map((g) => (
+        <section
+          key={g.supplier ?? '-'}
+          className="flex flex-col gap-2 rounded-2xl bg-slate-900 p-5"
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-xl font-bold">{g.supplier ?? 'Sin proveedor'}</h2>
+            <span className="font-bold tabular-nums">{money(g.totalCents)}</span>
+          </div>
+          <ul className="divide-y divide-slate-800">
+            {g.items.map((i) => (
+              <li key={i.ingredientId} className="flex flex-wrap justify-between gap-2 py-2">
+                <span>
+                  <b>{i.name}</b>: comprar {formatQty(i.suggested, i.unit)}
+                  <span className="block text-sm text-slate-400">
+                    Hay {formatQty(i.stock, i.unit)} · mínimo {formatQty(i.minStock, i.unit)}
+                  </span>
+                </span>
+                <span className="tabular-nums text-slate-300">{money(i.estCents)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
+// ─────────────────────────── Conteo y pérdidas ───────────────────────────
+
+function CountTab({ ingredients, onSaved }: { ingredients: IngredientDto[]; onSaved(): void }) {
+  const counts = useApiGet<KitchenCountDto[]>('/kitchen/counts');
+  const losses = useApiGet<KitchenLossesDto>('/kitchen/losses');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [note, setNote] = useState('');
+  const [result, setResult] = useState<KitchenCountDto | null>(null);
+  const act = useAction();
+
+  async function save() {
+    const lines: { ingredientId: string; counted: number }[] = [];
+    for (const i of ingredients) {
+      const v = values[i.id]?.trim();
+      if (!v) continue;
+      const n = Number(v.replace(',', '.'));
+      if (!Number.isFinite(n) || n < 0) {
+        act.setError(`Revisa lo contado de ${i.name}.`);
+        return;
+      }
+      lines.push({ ingredientId: i.id, counted: n * UNIT_INFO[i.unit].factor });
+    }
+    if (lines.length === 0) {
+      act.setError('Escribe lo contado de al menos un ingrediente.');
+      return;
+    }
+    const r = await act.run(() =>
+      apiFetch<KitchenCountDto>('/kitchen/counts', { method: 'POST', body: { lines, note } }),
+    );
+    if (r) {
+      setResult(r);
+      setValues({});
+      setNote('');
+      void counts.reload();
+      void losses.reload();
+      onSaved();
+    }
+  }
+
+  const l = losses.data;
+  return (
+    <>
+      {l && (
+        <section className="grid grid-cols-2 gap-3">
+          <div className="rounded-2xl bg-slate-900 p-4">
+            <p className="text-sm font-semibold text-slate-400">Mermas del mes</p>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums">{money(l.wasteCents)}</p>
+            {l.topWaste.length > 0 && (
+              <p className="mt-1 text-sm text-slate-400">
+                {l.topWaste.map((w) => `${w.name} ${money(w.valueCents)}`).join(' · ')}
+              </p>
+            )}
+          </div>
+          <div className="rounded-2xl bg-slate-900 p-4">
+            <p className="text-sm font-semibold text-slate-400">Diferencias de conteo del mes</p>
+            <p
+              className={`mt-1 text-2xl font-extrabold tabular-nums ${l.countDiffCents < 0 ? 'text-red-300' : ''}`}
+            >
+              {l.countDiffCents < 0 ? '−' : ''}
+              {money(Math.abs(l.countDiffCents))}
+            </p>
+            <p className="mt-1 text-sm text-slate-400">
+              Negativo: faltó mercadería que no se registró.
+            </p>
+          </div>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-5">
+        <h2 className="text-xl font-bold">Nuevo conteo</h2>
+        <p className="text-slate-400">
+          Cuenta lo que hay en bodega y escríbelo. Deja vacío lo que no contaste. Al guardar, el
+          sistema queda con lo contado y te muestra la diferencia en dinero.
+        </p>
+        {ingredients.length === 0 && <p className="text-slate-400">Aún no hay ingredientes.</p>}
+        <ul className="divide-y divide-slate-800">
+          {ingredients.map((i) => (
+            <li key={i.id} className="flex flex-wrap items-center gap-3 py-2">
+              <span className="min-w-0 flex-1">
+                <b>{i.name}</b>
+                <span className="block text-sm text-slate-400">
+                  El sistema dice {formatQty(i.stock, i.unit)}
+                </span>
+              </span>
+              <div className="flex w-44 items-center gap-2">
+                <TextInput
+                  aria-label={`Contado de ${i.name}`}
+                  inputMode="decimal"
+                  placeholder="—"
+                  value={values[i.id] ?? ''}
+                  onChange={(e) => setValues((v) => ({ ...v, [i.id]: e.target.value }))}
+                />
+                <span className="w-14 shrink-0 text-slate-400">
+                  {i.unit === 'UNIDAD' ? 'unid.' : UNIT_INFO[i.unit].big}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <Field label="Nota (opcional)">
+          {(id) => (
+            <TextInput
+              id={id}
+              placeholder="Cierre del sábado"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          )}
+        </Field>
+        <button
+          type="button"
+          className="btn-primary self-start"
+          disabled={act.busy || ingredients.length === 0}
+          onClick={() => void save()}
+        >
+          <ClipboardCheck className={ic} aria-hidden /> Guardar conteo
+        </button>
+        {act.error && <ErrorText>{act.error}</ErrorText>}
+      </section>
+
+      {result && <CountResult c={result} />}
+
+      {counts.data && counts.data.length > 0 && (
+        <section className="flex flex-col gap-2 rounded-2xl bg-slate-900 p-5">
+          <h2 className="text-xl font-bold">Conteos anteriores</h2>
+          <ul className="divide-y divide-slate-800">
+            {counts.data.map((c) => (
+              <li key={c.id} className="flex flex-wrap justify-between gap-2 py-2">
+                <span>
+                  {new Date(c.createdAt).toLocaleString('es-EC')}
+                  {c.note ? ` · ${c.note}` : ''}
+                  <span className="block text-sm text-slate-400">
+                    {c.lines.length} ingredientes · {c.byName}
+                  </span>
+                </span>
+                <span
+                  className={`font-bold tabular-nums ${c.totalDiffCents < 0 ? 'text-red-300' : 'text-emerald-300'}`}
+                >
+                  {c.totalDiffCents < 0 ? '−' : '+'}
+                  {money(Math.abs(c.totalDiffCents))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function CountResult({ c }: { c: KitchenCountDto }) {
+  const changed = c.lines.filter((l) => Math.abs(l.diff) > 0.0001);
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl bg-slate-900 p-5 ring-1 ring-brand-500">
+      <h2 className="text-xl font-bold">Resultado del conteo</h2>
+      {changed.length === 0 ? (
+        <p className="text-emerald-300">Todo cuadra con el sistema.</p>
+      ) : (
+        <ul className="divide-y divide-slate-800">
+          {changed.map((l) => (
+            <li key={l.ingredientId} className="flex flex-wrap justify-between gap-2 py-2">
+              <span>
+                <b>{l.name}</b>: {l.diff < 0 ? 'faltan' : 'sobran'}{' '}
+                {formatQty(Math.abs(l.diff), l.unit)}
+                <span className="block text-sm text-slate-400">
+                  Sistema {formatQty(l.expected, l.unit)} · contado {formatQty(l.counted, l.unit)}
+                </span>
+              </span>
+              <span
+                className={`font-bold tabular-nums ${l.diffCents < 0 ? 'text-red-300' : 'text-emerald-300'}`}
+              >
+                {l.diffCents < 0 ? '−' : '+'}
+                {money(Math.abs(l.diffCents))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-lg font-bold">
+        Diferencia total: {c.totalDiffCents < 0 ? '−' : '+'}
+        {money(Math.abs(c.totalDiffCents))}
+      </p>
     </section>
   );
 }

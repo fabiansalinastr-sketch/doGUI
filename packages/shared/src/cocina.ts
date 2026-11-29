@@ -131,13 +131,14 @@ export interface KitchenSettingsDto {
   lowCount: number;
 }
 
-export type IngredientMovementType = 'COMPRA' | 'VENTA' | 'DEVOLUCION' | 'AJUSTE';
+export type IngredientMovementType = 'COMPRA' | 'VENTA' | 'DEVOLUCION' | 'AJUSTE' | 'MERMA';
 
 export const MOVEMENT_LABEL: Record<IngredientMovementType, string> = {
   COMPRA: 'Compra',
   VENTA: 'Venta',
   DEVOLUCION: 'Plato cancelado',
   AJUSTE: 'Ajuste',
+  MERMA: 'Merma',
 };
 
 export interface IngredientMovementDto {
@@ -156,4 +157,70 @@ export interface StockAdjustRequest {
   /** Existencia real contada, en la unidad base. */
   stock: number;
   note?: string;
+}
+
+export const WASTE_REASONS = ['Se dañó', 'Se venció', 'Se quemó', 'Se cayó', 'Prueba o cortesía'] as const;
+
+export interface WasteRequest {
+  /** En la unidad base del ingrediente. */
+  quantity: number;
+  reason: string;
+}
+
+export interface KitchenCountRequest {
+  /** Lo contado de cada ingrediente, en la unidad base. Solo los que se contaron. */
+  lines: { ingredientId: string; counted: number }[];
+  note?: string;
+}
+
+export interface KitchenCountLineDto {
+  ingredientId: string;
+  name: string;
+  unit: IngredientUnit;
+  /** Lo que decía el sistema. */
+  expected: number;
+  counted: number;
+  /** counted − expected (negativo = faltó). */
+  diff: number;
+  diffCents: number;
+}
+
+export interface KitchenCountDto {
+  id: string;
+  createdAt: string;
+  byName: string;
+  note: string | null;
+  totalDiffCents: number;
+  lines: KitchenCountLineDto[];
+}
+
+export interface ShoppingItemDto {
+  ingredientId: string;
+  name: string;
+  unit: IngredientUnit;
+  stock: number;
+  minStock: number;
+  /** Cantidad sugerida para volver al doble del mínimo. */
+  suggested: number;
+  estCents: number;
+}
+
+export interface ShoppingListDto {
+  /** Agrupado por el proveedor de la última compra (null = sin proveedor). */
+  groups: { supplier: string | null; items: ShoppingItemDto[]; totalCents: number }[];
+  totalCents: number;
+}
+
+export interface KitchenLossesDto {
+  /** Mes en curso. */
+  wasteCents: number;
+  /** Suma de las diferencias de los conteos del mes (negativo = faltó). */
+  countDiffCents: number;
+  /** Ingredientes con más merma en el mes. */
+  topWaste: { name: string; valueCents: number }[];
+}
+
+/** Lo que se sugiere comprar: hasta el doble del mínimo. */
+export function suggestedPurchase(stock: number, minStock: number): number {
+  return Math.max(0, minStock * 2 - stock);
 }

@@ -17,7 +17,10 @@ import {
   type DishCostDto,
   type IngredientDto,
   type IngredientMovementDto,
+  type KitchenCountDto,
+  type KitchenLossesDto,
   type KitchenSettingsDto,
+  type ShoppingListDto,
   type IngredientPurchasesDto,
   type IngredientUnit,
 } from '@dogui/shared';
@@ -95,6 +98,43 @@ class AdjustDto {
   @Min(-100_000_000)
   @Max(100_000_000)
   stock!: number;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(120)
+  note?: string;
+}
+
+class WasteDto {
+  @IsNumber({}, { message: 'La cantidad no es válida.' })
+  @Min(0.001, { message: 'La cantidad debe ser mayor que cero.' })
+  @Max(100_000_000)
+  quantity!: number;
+
+  @Transform(trim)
+  @IsString({ message: 'Indica el motivo.' })
+  @MinLength(3, { message: 'Indica el motivo.' })
+  @MaxLength(120)
+  reason!: string;
+}
+
+class CountLineDto {
+  @IsUUID()
+  ingredientId!: string;
+
+  @IsNumber({}, { message: 'La cantidad no es válida.' })
+  @Min(0, { message: 'Lo contado no puede ser negativo.' })
+  @Max(100_000_000)
+  counted!: number;
+}
+
+class CountDto {
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => CountLineDto)
+  lines!: CountLineDto[];
 
   @IsOptional()
   @Transform(trim)
@@ -193,6 +233,37 @@ export class CocinaController {
   @Get('ingredients/:id/movements')
   movements(@Param('id', UUID) id: string): Promise<IngredientMovementDto[]> {
     return this.cocina.movements(id);
+  }
+
+  @Post('ingredients/:id/waste')
+  @HttpCode(200)
+  waste(
+    @Param('id', UUID) id: string,
+    @Body() dto: WasteDto,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<IngredientDto> {
+    return this.cocina.waste(id, dto, actor);
+  }
+
+  @Get('counts')
+  counts(): Promise<KitchenCountDto[]> {
+    return this.cocina.counts();
+  }
+
+  @Post('counts')
+  @HttpCode(201)
+  count(@Body() dto: CountDto, @CurrentUser() actor: AuthUser): Promise<KitchenCountDto> {
+    return this.cocina.count(dto, actor);
+  }
+
+  @Get('shopping-list')
+  shopping(): Promise<ShoppingListDto> {
+    return this.cocina.shoppingList();
+  }
+
+  @Get('losses')
+  losses(): Promise<KitchenLossesDto> {
+    return this.cocina.losses();
   }
 
   @Get('dishes')

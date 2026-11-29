@@ -944,3 +944,17 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   en Cocina, y como aviso en el Panel del dueño.
 - **Aún no** (fase 3): mermas con motivo, conteo físico de todo a la vez con su diferencia en
   dinero, lista de compras por proveedor; los extras de un plato no descuentan ingredientes.
+
+## Inventario de cocina (fase 3): mermas, conteo y lista de compras
+
+- **2026-11-29 · Merma** con motivo (se dañó, venció, quemó, cayó, prueba o cortesía, u otro): sale
+  del inventario y guarda su **valor al costo de ese momento** (`IngredientMovement.valueCents`), así
+  el reporte no cambia si después sube el precio.
+- **Conteo** de varios ingredientes a la vez (`KitchenCount`): guarda lo esperado y lo contado de
+  cada uno, deja la existencia en lo contado (AJUSTE enlazado al conteo) y valora la diferencia;
+  negativo = faltó mercadería que no se registró (porciones grandes, desperdicio o pérdidas).
+- **Pérdidas del mes**: mermas y diferencias de conteo en dinero, con los ingredientes de más merma.
+- **Por comprar**: lo que está en o bajo su mínimo, sugerido hasta el **doble del mínimo**,
+  agrupado por el proveedor de la última compra y valorado al último precio. Se copia o se envía
+  por WhatsApp (el dueño elige el contacto; doGui no guarda números de proveedores).
+- **Pendiente**: los extras con precio de un plato todavía no descuentan ingredientes.

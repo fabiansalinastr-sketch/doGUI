@@ -196,6 +196,7 @@ model Restaurant {
   creditNotes     CreditNote[]
   sriSettings     SriSettings?
   ingredients     Ingredient[]
+  kitchenCounts   KitchenCount[]
   electronicDocs  ElectronicDoc[]
   tableRequests   TableRequest[]
   customers       Customer[]
@@ -871,9 +872,13 @@ model IngredientMovement {
   id           String   @id @default(uuid()) @db.Uuid
   restaurantId String   @db.Uuid
   ingredientId String   @db.Uuid
-  /// COMPRA | VENTA | DEVOLUCION | AJUSTE
+  /// COMPRA | VENTA | DEVOLUCION | AJUSTE | MERMA
   type         String
   quantity     Float
+  /// Valor en centavos al costo de ese momento (mermas y ajustes, para el reporte de pérdidas).
+  valueCents   Float?
+  /// Conteo al que pertenece el ajuste.
+  countId      String?  @db.Uuid
   orderItemId  String?  @db.Uuid
   note         String?
   createdById  String?  @db.Uuid
@@ -885,6 +890,24 @@ model IngredientMovement {
   @@index([orderItemId])
   @@index([restaurantId, createdAt])
   @@map("ingredient_movements")
+}
+
+/// Conteo físico del inventario de cocina: lo esperado contra lo contado y su diferencia en dinero.
+model KitchenCount {
+  id             String   @id @default(uuid()) @db.Uuid
+  restaurantId   String   @db.Uuid
+  note           String?
+  /// [{ingredientId, name, unit, expected, counted, diff, diffCents}]
+  lines          Json
+  /// Suma de las diferencias valoradas (negativo = faltó mercadería).
+  totalDiffCents Float
+  createdById    String   @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@index([restaurantId, createdAt])
+  @@map("kitchen_counts")
 }
 
 // ─────────────────────────── Eventos de dominio ───────────────────────────
