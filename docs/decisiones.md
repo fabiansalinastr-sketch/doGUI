@@ -573,7 +573,7 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **Fotos de comprobante sin pago** (se tomó otra, o no se cobró) se borran pasado un día, al
   subir la siguiente.
 - **`AUTH_PIN_PEPPER` de ejemplo en producción**: solo avisa, no bloquea el arranque, porque
-  cambiarlo invalida todos los PIN. El secreto JWT de ejemplo sí bloquea.
+  cambiarlo exige recalcular los PIN (ver «Cambio del pepper de los PIN»). El secreto JWT de ejemplo sí bloquea.
 
 ## Servidor en la nube (Hetzner)
 
@@ -1000,6 +1000,18 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   conexión. Índice nuevo `orders(restaurantId, closedAt)` para los reportes por fecha de cierre.
 - **Error corregido**: `/privacidad` (el aviso que el cliente acepta al pedir online) daba «Página
   no encontrada» fuera de la carta QR.
-- **Pendiente de decisión**: `AUTH_PIN_PEPPER` sigue con el valor de ejemplo (público en el
-  repositorio). Cambiarlo obliga a registrar de nuevo todos los PIN.
-- **Pendiente**: reinicio del servidor por una actualización del sistema (≈1 minuto sin servicio).
+- **Reinicio del servidor**: hecho el 2026-11-30 a las 04:00 (Ecuador); todo volvió solo.
+
+## Cambio del pepper de los PIN sin volver a registrarlos
+
+- **2026-11-30 · `AUTH_PIN_PEPPER` se cambia sin que nadie vuelva a crear su PIN.** El PIN tiene
+  4 dígitos y el servidor conoce el pepper anterior: `admin/rotar-pepper.ts` prueba 0000–9999
+  hasta dar con el PIN de cada `pinLookup` y lo recalcula con el pepper nuevo, en una sola
+  transacción. `pinHash` (bcrypt) no depende del pepper y no cambia; las sesiones abiertas siguen.
+  Un `pinLookup` que no corresponde a ningún PIN (nadie podía entrar con él) se borra junto con el
+  PIN, para que el dueño asigne uno.
+- **`scripts/rotar-pepper-servidor.sh`** corre en el servidor: respaldo de la base y del `.env`,
+  recalcula los PIN, guarda el pepper nuevo (generado allí con `openssl`, nunca sale ni se anota en
+  el registro) y reinicia la API. Si la API no vuelve, restaura el `.env` y recalcula al revés.
+- **Programado** con `at` para el 2026-12-01 08:20 UTC (03:20 Ecuador), después del respaldo
+  diario de las 08:00. Durante unos 30 s los PIN no funcionan (entre el recálculo y el reinicio).

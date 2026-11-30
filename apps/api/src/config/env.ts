@@ -89,12 +89,12 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (env.NODE_ENV === 'production') {
     const ejemplo = /cambia-esto|dev-pepper|dev-jwt|changeme/i;
     const inseguras = (['JWT_ACCESS_SECRET'] as const).filter((k) => ejemplo.test(env[k]));
-    // El pepper de los PIN no bloquea el arranque: cambiarlo invalida todos los PIN existentes,
-    // así que en una instalación con datos reales solo se avisa (rotarlo es una decisión aparte).
+    // El pepper de los PIN no bloquea el arranque: cambiarlo exige recalcular los PIN guardados,
+    // así que en una instalación con datos reales solo se avisa.
     if (ejemplo.test(env.AUTH_PIN_PEPPER)) {
       console.warn(
-        'AVISO: AUTH_PIN_PEPPER usa un valor de ejemplo. Cámbialo con scripts/configurar.ps1 ' +
-          '(todos los PIN deberán registrarse de nuevo).',
+        'AVISO: AUTH_PIN_PEPPER usa un valor de ejemplo. Cámbialo con ' +
+          'scripts/rotar-pepper-servidor.sh (los PIN se conservan).',
       );
     }
     if (inseguras.length > 0) {
