@@ -18,8 +18,12 @@ import {
   type PlatformOverviewDto,
   type PlatformResetPasswordResponse,
   type PlatformRestaurantDto,
+  monthlyRecurringCents,
   type Role,
+  subscriptionOf,
+  SUSPENSION_POR_PAGO,
   TIMEZONE,
+  TRIAL_DAYS,
 } from '@dogui/shared';
 import { Prisma } from '@prisma/client';
 import { resetOwnerPassword } from '../admin/restablecer-clave';
@@ -125,6 +129,7 @@ export class PlatformService {
       this.prisma.backupRun.findFirst({ orderBy: { createdAt: 'desc' } }),
     ]);
 
+    const now = new Date();
     const list: PlatformRestaurantDto[] = restaurants.map((r) => {
       const mine = users.filter((u) => u.restaurantId === r.id);
       const counts: Record<Role, number> = {
@@ -149,6 +154,7 @@ export class PlatformService {
         createdAt: r.createdAt.toISOString(),
         suspendedAt: r.suspendedAt?.toISOString() ?? null,
         suspendedReason: r.suspendedReason,
+        subscription: subscriptionOf(r.plan, r.paidUntil, now),
         users: counts,
         inactiveUsers: mine.filter((u) => !u.active).length,
         owners: mine
@@ -193,6 +199,14 @@ export class PlatformService {
         owners: owners.length,
         ownersWithPin: owners.filter((o) => o.hasPin).length,
         salesMonthCents: list.reduce((sum, r) => sum + r.activity.salesMonthCents, 0),
+        // Solo negocios funcionando con un plan pagado (ni prueba, ni vencidos, ni suspendidos).
+        mrrCents: list
+          .filter((r) => !r.suspendedAt && ['AL_DIA', 'POR_VENCER'].includes(r.subscription.status))
+          .reduce((sum, r) => sum + monthlyRecurringCents(r.subscription.plan), 0),
+        trial: list.filter((r) => !r.suspendedAt && r.subscription.status === 'PRUEBA').length,
+        dueSoon: list.filter((r) => !r.suspendedAt && r.subscription.status === 'POR_VENCER')
+          .length,
+        expired: list.filter((r) => r.subscription.status === 'VENCIDO').length,
       },
       restaurants: list,
     };
@@ -221,6 +235,11 @@ export class PlatformService {
         },
         this.config.get('AUTH_PIN_PEPPER', { infer: true }),
       );
+      // Todo negocio creado desde la plataforma empieza con 15 días de prueba gratis.
+      await this.prisma.restaurant.update({
+        where: { id: r.restaurantId },
+        data: { plan: 'PRUEBA', paidUntil: new Date(Date.now() + TRIAL_DAYS * 86_400_000) },
+      });
       await this.audit(r.restaurantId, DomainEventType.RESTAURANTE_CREADO, admin, {
         via: 'plataforma',
       });
@@ -317,6 +336,11 @@ export class PlatformService {
     const r = await this.prisma.restaurant.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('No se encontró el restaurante.');
     if (r.suspendedAt) throw new ConflictException('El restaurante ya está suspendido.');
+    await this.suspendNow(id, reason, admin);
+  }
+
+  /** Suspende sin más chequeos. admin null = automático (plan vencido sin pago). */
+  async suspendNow(id: string, reason: string, admin: PlatformAdminContext | null): Promise<void> {
     const now = new Date();
     await this.prisma.$transaction([
       this.prisma.restaurant.update({
@@ -328,7 +352,10 @@ export class PlatformService {
         data: { revokedAt: now },
       }),
     ]);
-    await this.audit(id, DomainEventType.RESTAURANTE_SUSPENDIDO, admin, { reason });
+    await this.audit(id, DomainEventType.RESTAURANTE_SUSPENDIDO, admin, {
+      reason,
+      ...(admin ? {} : { via: 'automatico' }),
+    });
     this.realtime.disconnectRestaurant(
       id,
       'Este restaurante está suspendido. Comunícate con doGui para reactivarlo.',
@@ -339,6 +366,17 @@ export class PlatformService {
     const r = await this.prisma.restaurant.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('No se encontró el restaurante.');
     if (!r.suspendedAt) throw new ConflictException('El restaurante no está suspendido.');
+    // Suspendido por plan vencido: reactivarlo a mano no serviría (el proceso lo vuelve a
+    // suspender en minutos). Se reactiva registrando el pago o cambiando el vencimiento.
+    if (
+      r.suspendedReason === SUSPENSION_POR_PAGO &&
+      r.paidUntil &&
+      r.paidUntil.getTime() <= Date.now()
+    ) {
+      throw new BadRequestException(
+        'Su plan está vencido: registra el pago o cambia el vencimiento para reactivarlo.',
+      );
+    }
     await this.prisma.restaurant.update({
       where: { id },
       data: { suspendedAt: null, suspendedReason: null },
@@ -350,14 +388,14 @@ export class PlatformService {
   private async audit(
     restaurantId: string,
     type: DomainEventType,
-    admin: PlatformAdminContext,
+    admin: PlatformAdminContext | null,
     payload: object,
   ): Promise<void> {
     await this.prisma.domainEvent.create({
       data: {
         restaurantId,
         type,
-        payload: { ...payload, adminId: admin.id, adminEmail: admin.email },
+        payload: { ...payload, adminId: admin?.id ?? null, adminEmail: admin?.email ?? null },
         actorId: null,
       },
     });

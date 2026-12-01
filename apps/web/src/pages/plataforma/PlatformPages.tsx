@@ -10,11 +10,13 @@ import {
   type PlatformRestaurantDto,
   ROLE_LABELS,
   type Role,
+  SUSPENSION_POR_PAGO,
   TIMEZONE,
 } from '@dogui/shared';
 import {
   Ban,
   Boxes,
+  CalendarClock,
   ChefHat,
   Check,
   Copy,
@@ -43,6 +45,7 @@ import {
   platformLogin,
   readPlatformSession,
 } from './platformApi';
+import { SubscriptionLine, SubscriptionModal } from './SubscriptionModal';
 
 const ROLES: Role[] = ['DUENO', 'MESERO', 'COCINA', 'CAJERO'];
 
@@ -139,6 +142,7 @@ export function PlatformPage() {
   const [creating, setCreating] = useState(false);
   const [suspending, setSuspending] = useState<PlatformRestaurantDto | null>(null);
   const [resetDone, setResetDone] = useState<PlatformResetPasswordResponse | null>(null);
+  const [billing, setBilling] = useState<PlatformRestaurantDto | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -196,7 +200,15 @@ export function PlatformPage() {
           <p className="text-slate-400">{error ? '' : 'Cargando…'}</p>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+              <StatTile label="Ingreso mensual" value={formatCents(data.totals.mrrCents)}>
+                <p className="text-sm text-slate-400">
+                  planes pagados, sin IVA
+                  {data.totals.trial > 0 && ` · ${data.totals.trial} en prueba`}
+                  {data.totals.dueSoon > 0 && ` · ${data.totals.dueSoon} por vencer`}
+                  {data.totals.expired > 0 && ` · ${data.totals.expired} vencidos`}
+                </p>
+              </StatTile>
               <StatTile label="Negocios" value={data.totals.restaurants}>
                 <p className="text-sm text-slate-400">
                   {data.totals.active} activos
@@ -299,6 +311,7 @@ export function PlatformPage() {
                     r={r}
                     adminName={session.admin.name}
                     onSuspend={() => setSuspending(r)}
+                    onBilling={() => setBilling(r)}
                     onReactivated={load}
                     onPasswordReset={setResetDone}
                   />
@@ -311,6 +324,12 @@ export function PlatformPage() {
 
       <CreateRestaurantModal open={creating} onClose={() => setCreating(false)} onCreated={load} />
       <ResetPasswordModal result={resetDone} onClose={() => setResetDone(null)} />
+      <SubscriptionModal
+        // El negocio actualizado tras cada cambio (la lista se recarga).
+        restaurant={billing && (data?.restaurants.find((x) => x.id === billing.id) ?? billing)}
+        onClose={() => setBilling(null)}
+        onChanged={load}
+      />
       <SuspendModal
         restaurant={suspending}
         onClose={() => setSuspending(null)}
@@ -327,17 +346,21 @@ function RestaurantCard({
   r,
   adminName,
   onSuspend,
+  onBilling,
   onReactivated,
   onPasswordReset,
 }: {
   r: PlatformRestaurantDto;
   adminName: string;
   onSuspend(): void;
+  onBilling(): void;
   onReactivated(): Promise<void>;
   onPasswordReset(r: PlatformResetPasswordResponse): void;
 }) {
   const action = useAction();
   const suspended = r.suspendedAt !== null;
+  // Suspendido por plan vencido: se reactiva registrando el pago, no con «Reactivar».
+  const unpaid = suspended && r.suspendedReason === SUSPENSION_POR_PAGO;
   const totalUsers = ROLES.reduce((s, role) => s + r.users[role], 0);
 
   async function resetPassword(o: PlatformOwnerDto) {
@@ -409,6 +432,8 @@ function RestaurantCard({
           </span>
         )}
       </div>
+
+      <SubscriptionLine sub={r.subscription} />
 
       {suspended && (
         <p className="text-sm text-red-200">
@@ -496,7 +521,15 @@ function RestaurantCard({
             Entrar como dueño
           </button>
         )}
-        {suspended ? (
+        <button
+          type="button"
+          className={`${unpaid ? 'btn-primary' : 'btn-secondary'} px-4 text-base`}
+          onClick={onBilling}
+        >
+          <CalendarClock className="h-5 w-5" aria-hidden />
+          {unpaid ? 'Registrar pago' : 'Suscripción'}
+        </button>
+        {unpaid ? null : suspended ? (
           <button
             type="button"
             className="btn-secondary px-4 text-base"

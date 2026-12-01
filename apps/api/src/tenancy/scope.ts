@@ -56,6 +56,7 @@ export const TENANT_MODELS = new Set([
   'IngredientMovement',
   'KitchenCount',
   'OptionRecipeItem',
+  'SubscriptionPayment',
 ]);
 
 const WHERE_OPERATIONS = new Set([

@@ -6,6 +6,7 @@ import {
   type LinkDeviceResponse,
   type LoginResponse,
   type MeResponse,
+  subscriptionOf,
 } from '@dogui/shared';
 import { type User } from '@prisma/client';
 import { type Env } from '../config/env';
@@ -173,6 +174,8 @@ export class AuthService {
         autoLockMinutes: r.autoLockMinutes,
         consumidorFinalLimitCents: r.consumidorFinalLimitCents,
       },
+      // Solo el dueño ve el estado de la suscripción (para el aviso de vencimiento).
+      subscription: user.role === 'DUENO' ? subscriptionOf(r.plan, r.paidUntil) : null,
     };
   }
 }

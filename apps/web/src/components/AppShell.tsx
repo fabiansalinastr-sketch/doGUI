@@ -8,6 +8,7 @@ import { useOnline } from '@/lib/network';
 import { useOutbox } from '@/offline/outbox';
 import { getSupport, setSupport } from '@/lib/support';
 import { WebOrdersButton } from '@/components/WebOrdersButton';
+import { SubscriptionNotice } from '@/components/SubscriptionNotice';
 
 /** Encabezado común: restaurante, usuario y "Cambiar usuario" (vuelve al PIN). */
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
@@ -81,6 +82,8 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
           </button>
         </div>
       )}
+      {/* Solo en su pantalla de inicio: durante el servicio no estorba. */}
+      {me.user.role === 'DUENO' && isHome && <SubscriptionNotice me={me} />}
       <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-slate-800 bg-slate-950/95 px-4 py-2 backdrop-blur">
         <LogoMark className="h-9 w-9" />
         <div className="min-w-0 flex-1">

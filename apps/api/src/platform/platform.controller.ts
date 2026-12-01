@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -16,6 +17,12 @@ import {
   type PlatformLoginResponse,
   type PlatformOverviewDto,
   type PlatformResetPasswordResponse,
+  PAYMENT_METHODS,
+  type PaidPlan,
+  type PaymentMethod,
+  type RegisterPaymentResponse,
+  type SubscriptionDto,
+  type SubscriptionPaymentDto,
 } from '@dogui/shared';
 import { Throttle } from '@nestjs/throttler';
 import { Transform } from 'class-transformer';
@@ -28,6 +35,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { AuthModule } from '../auth/auth.module';
 import { Public } from '../auth/decorators';
@@ -35,6 +43,8 @@ import { trim } from '../common/dto';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { CurrentAdmin, type PlatformAdminContext, PlatformGuard } from './platform-auth';
 import { PlatformService } from './platform.service';
+import { BrevoMailer, Mailer } from '../sri/mailer';
+import { SubscriptionsService } from './subscriptions.service';
 
 const lower = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
@@ -111,6 +121,33 @@ class SuspendDto {
   reason: string;
 }
 
+class RegisterPaymentDto {
+  @IsIn(['MENSUAL', 'ANUAL'], { message: 'Elige el plan: mensual o anual.' })
+  plan: PaidPlan;
+
+  @IsIn(PAYMENT_METHODS, { message: 'Elige cómo pagó.' })
+  method: PaymentMethod;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  reference?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  note?: string;
+}
+
+class SetPaidUntilDto {
+  /** YYYY-MM-DD, o null para quitar el plan. */
+  @ValidateIf((o: SetPaidUntilDto) => o.paidUntil !== null)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'La fecha debe tener el formato AAAA-MM-DD.' })
+  paidUntil: string | null;
+}
+
 const UUID = new ParseUUIDPipe({ version: '4' });
 
 /**
@@ -120,7 +157,10 @@ const UUID = new ParseUUIDPipe({ version: '4' });
 @Public()
 @Controller('plataforma')
 export class PlatformController {
-  constructor(private readonly platform: PlatformService) {}
+  constructor(
+    private readonly platform: PlatformService,
+    private readonly subscriptions: SubscriptionsService,
+  ) {}
 
   // Cuenta con más poder del sistema: pocos intentos por minuto y por dispositivo.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -184,6 +224,35 @@ export class PlatformController {
     return this.platform.suspend(id, dto.reason, admin);
   }
 
+  /** Pagos de la suscripción del negocio, del más reciente al más antiguo. */
+  @UseGuards(PlatformGuard)
+  @Get('restaurantes/:id/pagos')
+  payments(@Param('id', UUID) id: string): Promise<SubscriptionPaymentDto[]> {
+    return this.subscriptions.listPayments(id);
+  }
+
+  /** Registra un pago: extiende el vencimiento y reactiva si estaba suspendido por falta de pago. */
+  @UseGuards(PlatformGuard)
+  @Post('restaurantes/:id/pagos')
+  registerPayment(
+    @Param('id', UUID) id: string,
+    @Body() dto: RegisterPaymentDto,
+    @CurrentAdmin() admin: PlatformAdminContext,
+  ): Promise<RegisterPaymentResponse> {
+    return this.subscriptions.registerPayment(id, dto, admin);
+  }
+
+  /** Vencimiento a mano (cortesía, prueba más larga) o quitar el plan. */
+  @UseGuards(PlatformGuard)
+  @Put('restaurantes/:id/vencimiento')
+  setPaidUntil(
+    @Param('id', UUID) id: string,
+    @Body() dto: SetPaidUntilDto,
+    @CurrentAdmin() admin: PlatformAdminContext,
+  ): Promise<{ subscription: SubscriptionDto; reactivated: boolean }> {
+    return this.subscriptions.setPaidUntil(id, dto.paidUntil, admin);
+  }
+
   @UseGuards(PlatformGuard)
   @Post('restaurantes/:id/reactivar')
   @HttpCode(204)
@@ -198,6 +267,11 @@ export class PlatformController {
 @Module({
   imports: [AuthModule, RealtimeModule],
   controllers: [PlatformController],
-  providers: [PlatformService, PlatformGuard],
+  providers: [
+    PlatformService,
+    PlatformGuard,
+    SubscriptionsService,
+    { provide: Mailer, useClass: BrevoMailer },
+  ],
 })
 export class PlatformModule {}

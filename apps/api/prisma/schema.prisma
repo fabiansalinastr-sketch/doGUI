@@ -110,6 +110,14 @@ model Restaurant {
   suspendedAt     DateTime? @db.Timestamptz(3)
   suspendedReason String?
 
+  /// Suscripción a doGui: PRUEBA | MENSUAL | ANUAL. null = sin plan (no se cobra ni se suspende
+  /// solo; los negocios que ya usaban doGui antes de los planes).
+  plan            String?
+  /// Fin del período pagado o de la prueba: pasado este momento, el negocio se suspende solo.
+  paidUntil       DateTime? @db.Timestamptz(3)
+  /// Vencimiento del que ya se avisó al dueño por correo (para no repetir el aviso).
+  reminderSentFor DateTime? @db.Timestamptz(3)
+
   // Configuración
   ivaRateBp           Int     @default(1500)
   pricesIncludeIva    Boolean @default(true)
@@ -180,44 +188,45 @@ model Restaurant {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  users           User[]
-  devices         Device[]
-  refreshTokens   RefreshToken[]
-  stations        Station[]
-  categories      Category[]
-  dishes          Dish[]
-  tables          DiningTable[]
-  orders          Order[]
-  rounds          OrderRound[]
-  items           OrderItem[]
-  bills           Bill[]
-  payments        Payment[]
-  invoices        Invoice[]
-  creditNotes     CreditNote[]
-  sriSettings     SriSettings?
-  ingredients     Ingredient[]
-  kitchenCounts   KitchenCount[]
-  electronicDocs  ElectronicDoc[]
-  tableRequests   TableRequest[]
-  customers       Customer[]
-  cashSessions    CashSession[]
-  events          DomainEvent[]
-  media           MediaFile[]
-  products        Product[]
-  variants        ProductVariant[]
-  stockMoves      StockMovement[]
-  sales           Sale[]
-  saleItems       SaleItem[]
-  salePayments    SalePayment[]
-  storeOrders     StoreOrder[]
-  storeOrderItems StoreOrderItem[]
-  deliveryZones   DeliveryZone[]
-  webOrders       WebOrder[]
-  driverLocations DriverLocation[]
-  layaways        Layaway[]
-  saleTickets     SaleTicket[]
-  layawayItems    LayawayItem[]
-  layawayPayments LayawayPayment[]
+  users                User[]
+  devices              Device[]
+  refreshTokens        RefreshToken[]
+  stations             Station[]
+  categories           Category[]
+  dishes               Dish[]
+  tables               DiningTable[]
+  orders               Order[]
+  rounds               OrderRound[]
+  items                OrderItem[]
+  bills                Bill[]
+  payments             Payment[]
+  invoices             Invoice[]
+  creditNotes          CreditNote[]
+  sriSettings          SriSettings?
+  ingredients          Ingredient[]
+  kitchenCounts        KitchenCount[]
+  electronicDocs       ElectronicDoc[]
+  tableRequests        TableRequest[]
+  customers            Customer[]
+  cashSessions         CashSession[]
+  events               DomainEvent[]
+  media                MediaFile[]
+  products             Product[]
+  variants             ProductVariant[]
+  stockMoves           StockMovement[]
+  sales                Sale[]
+  saleItems            SaleItem[]
+  salePayments         SalePayment[]
+  storeOrders          StoreOrder[]
+  storeOrderItems      StoreOrderItem[]
+  deliveryZones        DeliveryZone[]
+  webOrders            WebOrder[]
+  driverLocations      DriverLocation[]
+  layaways             Layaway[]
+  saleTickets          SaleTicket[]
+  layawayItems         LayawayItem[]
+  layawayPayments      LayawayPayment[]
+  subscriptionPayments SubscriptionPayment[]
 
   @@map("restaurants")
 }
@@ -932,6 +941,31 @@ model KitchenCount {
 
   @@index([restaurantId, createdAt])
   @@map("kitchen_counts")
+}
+
+/// Pagos de la suscripción a doGui que registra el administrador de la plataforma. Cada uno
+/// extiende paidUntil del negocio un mes o un año. Montos en centavos, sin redondeos aparte.
+model SubscriptionPayment {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  /// MENSUAL | ANUAL
+  plan         String
+  baseCents    Int
+  ivaCents     Int
+  totalCents   Int
+  periodStart  DateTime @db.Timestamptz(3)
+  periodEnd    DateTime @db.Timestamptz(3)
+  /// TRANSFERENCIA | EFECTIVO | TARJETA | OTRO
+  method       String
+  reference    String?
+  note         String?
+  adminEmail   String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@index([restaurantId, createdAt])
+  @@map("subscription_payments")
 }
 
 // ─────────────────────────── Eventos de dominio ───────────────────────────

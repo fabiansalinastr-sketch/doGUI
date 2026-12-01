@@ -1,4 +1,5 @@
 import { type Role } from './enums';
+import { type SubscriptionDto } from './subscription';
 
 export const PIN_LENGTH = 4;
 
@@ -64,6 +65,8 @@ export interface RestaurantSummary {
 export interface MeResponse {
   user: AuthUser;
   restaurant: RestaurantSummary;
+  /** Suscripción a doGui: solo para el dueño (null para el resto del personal). */
+  subscription: SubscriptionDto | null;
 }
 
 export interface UserDto {

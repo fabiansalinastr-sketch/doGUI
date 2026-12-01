@@ -1,5 +1,6 @@
 import { type AuthUser } from './auth';
 import { type Role } from './enums';
+import { type SubscriptionDto } from './subscription';
 
 /**
  * Plataforma doGui: el administrador que vende el sistema ve y gestiona todos los restaurantes.
@@ -43,6 +44,7 @@ export interface PlatformRestaurantDto {
   createdAt: string;
   suspendedAt: string | null;
   suspendedReason: string | null;
+  subscription: SubscriptionDto;
   /** Usuarios activos por rol. */
   users: Record<Role, number>;
   inactiveUsers: number;
@@ -71,6 +73,12 @@ export interface PlatformOverviewDto {
     owners: number;
     ownersWithPin: number;
     salesMonthCents: number;
+    /** Ingreso mensual recurrente de las suscripciones pagadas (sin IVA; el anual cuenta 1/12). */
+    mrrCents: number;
+    /** Negocios en prueba, por vencer (≤ 5 días) y vencidos. */
+    trial: number;
+    dueSoon: number;
+    expired: number;
   };
   restaurants: PlatformRestaurantDto[];
 }

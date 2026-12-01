@@ -1015,3 +1015,30 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   el registro) y reinicia la API. Si la API no vuelve, restaura el `.env` y recalcula al revés.
 - **Programado** con `at` para el 2026-12-01 08:20 UTC (03:20 Ecuador), después del respaldo
   diario de las 08:00. Durante unos 30 s los PIN no funcionan (entre el recálculo y el reinicio).
+
+## Suscripciones a doGui (venta del sistema)
+
+- **2026-11-30 · Precio: $20 + IVA al mes o $200 + IVA al año, 15 días de prueba** (plan
+  comercial con el dueño de doGui). Constantes en `packages/shared/src/subscription.ts`; las
+  comisiones de vendedores se calculan sobre el precio sin IVA (pieza siguiente).
+- **Modelo**: `Restaurant.plan` (PRUEBA | MENSUAL | ANUAL), `paidUntil` y `reminderSentFor`; tabla
+  `subscription_payments` (un registro por pago, con base, IVA, total y período que cubre).
+  **`plan` null = sin plan**: los negocios que ya usaban doGui no se cobran ni se suspenden solos
+  hasta que el administrador les registre un pago o les ponga vencimiento.
+- **Prueba**: todo negocio creado desde la plataforma empieza en PRUEBA por 15 días. Los creados
+  por consola (`crear-restaurante`) quedan sin plan.
+- **Pago**: lo registra el administrador (transferencia, efectivo…). Suma un mes o un año desde
+  el vencimiento actual si aún no pasó (no se pierden días de prueba ni pagos adelantados), si no
+  desde hoy. El mes se cuenta en la fecha de Ecuador (un pago del 30/11 a las 21:00 vence el 30/12).
+- **Vencimiento**: un proceso cada 30 min suspende los negocios con plan cuyo `paidUntil` pasó,
+  con el motivo fijo «Plan vencido sin pago». Registrar el pago (o poner una fecha futura) los
+  reactiva solos; «Reactivar» a mano se niega mientras sigan vencidos, porque el proceso los
+  volvería a suspender.
+- **Avisos**: correo a los dueños 5 días antes (una vez por vencimiento; sin Brevo configurado
+  solo se marca), y en la app una franja en la pantalla de inicio del dueño: días de prueba que
+  quedan o «tu plan vence en N días». Solo en su inicio, para no estorbar en caja o mesas.
+- **Panel de la plataforma**: «Ingreso mensual» (planes pagados al día, sin IVA, el anual como
+  1/12), cuántos en prueba, por vencer y vencidos; en cada negocio su plan y vencimiento, y la
+  ventana «Suscripción» (registrar pago, cambiar vencimiento, quitar plan, historial de pagos).
+- **Pendiente**: vendedores con código, reporte de comisiones y factura electrónica automática de
+  cada pago (las piezas 2 a 4 del plan comercial).

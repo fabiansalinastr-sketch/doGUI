@@ -24,6 +24,10 @@ export const DomainEventType = {
   CLAVE_RESTABLECIDA: 'plataforma.clave_restablecida',
   /** El administrador de la plataforma entró al negocio como su dueño (soporte). */
   ACCESO_COMO_DUENO: 'plataforma.acceso_como_dueno',
+  /** Pago de la suscripción a doGui registrado (extiende el vencimiento). */
+  SUSCRIPCION_PAGADA: 'plataforma.suscripcion_pagada',
+  /** Vencimiento de la suscripción cambiado a mano, o plan quitado. */
+  SUSCRIPCION_AJUSTADA: 'plataforma.suscripcion_ajustada',
   CLIENTE_ANONIMIZADO: 'privacidad.cliente_anonimizado',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
