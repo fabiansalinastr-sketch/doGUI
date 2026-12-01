@@ -8,6 +8,7 @@ import {
   type PlatformOwnerDto,
   type PlatformResetPasswordResponse,
   type PlatformRestaurantDto,
+  type SellerDto,
   ROLE_LABELS,
   type Role,
   SUSPENSION_POR_PAGO,
@@ -15,6 +16,7 @@ import {
 } from '@dogui/shared';
 import {
   Ban,
+  BadgeDollarSign,
   Boxes,
   CalendarClock,
   ChefHat,
@@ -33,7 +35,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react
 import { Navigate, useNavigate } from 'react-router-dom';
 import { LogoMark, Wordmark } from '@/components/Brand';
 import { StatTile } from '@/components/charts';
-import { ErrorText, Field, Modal, TextArea, TextInput } from '@/components/ui';
+import { ErrorText, Field, Modal, Select, TextArea, TextInput } from '@/components/ui';
 import { errorMessage, useAction } from '@/hooks/useApi';
 import { setSession, writeCachedMe } from '@/auth/session';
 import { ApiError } from '@/lib/api';
@@ -45,6 +47,7 @@ import {
   platformLogin,
   readPlatformSession,
 } from './platformApi';
+import { SellersSection } from './SellersSection';
 import { SubscriptionLine, SubscriptionModal } from './SubscriptionModal';
 
 const ROLES: Role[] = ['DUENO', 'MESERO', 'COCINA', 'CAJERO'];
@@ -133,12 +136,12 @@ export function PlatformPage() {
   const [data, setData] = useState<PlatformOverviewDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  // Dos pestañas: restaurantes (cocina, mesas) y tiendas (inventario).
-  const [kind, setKind] = useState<'RESTAURANTE' | 'TIENDA'>(() =>
-    new URLSearchParams(window.location.search).get('tipo') === 'tiendas'
-      ? 'TIENDA'
-      : 'RESTAURANTE',
-  );
+  // Tres pestañas: restaurantes (cocina, mesas), tiendas (inventario) y vendedores.
+  const [kind, setKind] = useState<'RESTAURANTE' | 'TIENDA' | 'VENDEDORES'>(() => {
+    const tipo = new URLSearchParams(window.location.search).get('tipo');
+    return tipo === 'tiendas' ? 'TIENDA' : tipo === 'vendedores' ? 'VENDEDORES' : 'RESTAURANTE';
+  });
+  const [sellers, setSellers] = useState<SellerDto[]>([]);
   const [creating, setCreating] = useState(false);
   const [suspending, setSuspending] = useState<PlatformRestaurantDto | null>(null);
   const [resetDone, setResetDone] = useState<PlatformResetPasswordResponse | null>(null);
@@ -146,7 +149,12 @@ export function PlatformPage() {
 
   const load = useCallback(async () => {
     try {
-      setData(await platformFetch<PlatformOverviewDto>('/resumen'));
+      const [overview, list] = await Promise.all([
+        platformFetch<PlatformOverviewDto>('/resumen'),
+        platformFetch<SellerDto[]>('/vendedores'),
+      ]);
+      setData(overview);
+      setSellers(list);
       setError(null);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401)
@@ -231,15 +239,19 @@ export function PlatformPage() {
 
             <BackupStatus last={data.lastBackup} />
 
-            <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Tipo de negocio">
+            <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Sección">
               {(
                 [
                   ['RESTAURANTE', 'Restaurantes', 'Cocina, mesas, carta QR y caja', ChefHat],
                   ['TIENDA', 'Tiendas', 'Inventario, ventas y etiquetas', Boxes],
+                  ['VENDEDORES', 'Vendedores', 'Códigos y negocios vendidos', BadgeDollarSign],
                 ] as const
               ).map(([value, label, hint, Icon]) => {
                 const on = kind === value;
-                const count = data.restaurants.filter((r) => r.businessType === value).length;
+                const count =
+                  value === 'VENDEDORES'
+                    ? sellers.filter((x) => x.active).length
+                    : data.restaurants.filter((r) => r.businessType === value).length;
                 return (
                   <button
                     key={value}
@@ -251,82 +263,102 @@ export function PlatformPage() {
                       window.history.replaceState(
                         null,
                         '',
-                        value === 'TIENDA' ? '?tipo=tiendas' : '?',
+                        value === 'TIENDA'
+                          ? '?tipo=tiendas'
+                          : value === 'VENDEDORES'
+                            ? '?tipo=vendedores'
+                            : '?',
                       );
                     }}
-                    className={`flex items-center gap-3 rounded-2xl p-4 text-left ring-2 transition-colors ${
+                    className={`flex flex-col items-start gap-2 rounded-2xl p-2.5 text-left ring-2 transition-colors sm:flex-row sm:items-center sm:gap-3 sm:p-4 ${
                       on
                         ? 'bg-brand-500/15 ring-brand-500'
                         : 'bg-slate-900 ring-slate-800 hover:ring-slate-600'
                     }`}
                   >
-                    <Icon className="h-8 w-8 shrink-0 text-brand-400" aria-hidden />
-                    <span className="min-w-0">
-                      <span className="block text-lg font-bold">
-                        {label} <span className="text-slate-400">({count})</span>
+                    <Icon className="h-7 w-7 shrink-0 text-brand-400 sm:h-8 sm:w-8" aria-hidden />
+                    <span className="w-full min-w-0">
+                      {/* En celular: nombre y número en dos líneas, sin la descripción. */}
+                      <span className="block truncate text-[13px] font-bold sm:text-lg">
+                        {label} <span className="block text-slate-400 sm:inline">({count})</span>
                       </span>
-                      <span className="block truncate text-sm text-slate-400">{hint}</span>
+                      <span className="hidden truncate text-sm text-slate-400 sm:block">
+                        {hint}
+                      </span>
                     </span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="mr-auto text-xl font-bold">
-                {kind === 'TIENDA' ? 'Tiendas' : 'Restaurantes'}
-              </h2>
-              <label className="relative min-w-[16rem] flex-1 sm:flex-none">
-                <span className="sr-only">Buscar restaurante, dueño o correo</span>
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500"
-                  aria-hidden
-                />
-                <TextInput
-                  value={query}
-                  placeholder="Buscar restaurante, dueño o correo…"
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="pl-10"
-                />
-              </label>
-              <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
-                <Plus className="h-5 w-5" aria-hidden />
-                Nuevo negocio
-              </button>
-            </div>
-
-            {shown.length === 0 ? (
-              <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">
-                {query
-                  ? 'Ningún negocio coincide con la búsqueda.'
-                  : kind === 'TIENDA'
-                    ? 'Aún no hay tiendas. Créala con «Nuevo negocio» → Tienda.'
-                    : 'Aún no hay restaurantes.'}
-              </p>
+            {kind === 'VENDEDORES' ? (
+              <SellersSection sellers={sellers} onChanged={load} />
             ) : (
-              <ul className="flex flex-col gap-3">
-                {shown.map((r) => (
-                  <RestaurantCard
-                    key={r.id}
-                    r={r}
-                    adminName={session.admin.name}
-                    onSuspend={() => setSuspending(r)}
-                    onBilling={() => setBilling(r)}
-                    onReactivated={load}
-                    onPasswordReset={setResetDone}
-                  />
-                ))}
-              </ul>
+              <>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="mr-auto text-xl font-bold">
+                    {kind === 'TIENDA' ? 'Tiendas' : 'Restaurantes'}
+                  </h2>
+                  <label className="relative min-w-[16rem] flex-1 sm:flex-none">
+                    <span className="sr-only">Buscar restaurante, dueño o correo</span>
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500"
+                      aria-hidden
+                    />
+                    <TextInput
+                      value={query}
+                      placeholder="Buscar restaurante, dueño o correo…"
+                      onChange={(e) => setQuery(e.target.value)}
+                      className="pl-10"
+                    />
+                  </label>
+                  <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+                    <Plus className="h-5 w-5" aria-hidden />
+                    Nuevo negocio
+                  </button>
+                </div>
+
+                {shown.length === 0 ? (
+                  <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">
+                    {query
+                      ? 'Ningún negocio coincide con la búsqueda.'
+                      : kind === 'TIENDA'
+                        ? 'Aún no hay tiendas. Créala con «Nuevo negocio» → Tienda.'
+                        : 'Aún no hay restaurantes.'}
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-3">
+                    {shown.map((r) => (
+                      <RestaurantCard
+                        key={r.id}
+                        r={r}
+                        adminName={session.admin.name}
+                        onSuspend={() => setSuspending(r)}
+                        onBilling={() => setBilling(r)}
+                        onReactivated={load}
+                        onPasswordReset={setResetDone}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
           </>
         )}
       </main>
 
-      <CreateRestaurantModal open={creating} onClose={() => setCreating(false)} onCreated={load} />
+      <CreateRestaurantModal
+        open={creating}
+        sellers={sellers.filter((x) => x.active)}
+        defaultType={kind === 'TIENDA' ? 'TIENDA' : 'RESTAURANTE'}
+        onClose={() => setCreating(false)}
+        onCreated={load}
+      />
       <ResetPasswordModal result={resetDone} onClose={() => setResetDone(null)} />
       <SubscriptionModal
         // El negocio actualizado tras cada cambio (la lista se recarga).
         restaurant={billing && (data?.restaurants.find((x) => x.id === billing.id) ?? billing)}
+        sellers={sellers}
         onClose={() => setBilling(null)}
         onChanged={load}
       />
@@ -434,6 +466,17 @@ function RestaurantCard({
       </div>
 
       <SubscriptionLine sub={r.subscription} />
+      <p className="flex items-center gap-2 text-sm text-slate-400">
+        <BadgeDollarSign className="h-4 w-4" aria-hidden />
+        {r.seller ? (
+          <span>
+            Vendido por <span className="font-semibold text-slate-200">{r.seller.name}</span> (
+            {r.seller.code})
+          </span>
+        ) : (
+          'Sin vendedor'
+        )}
+      </p>
 
       {suspended && (
         <p className="text-sm text-red-200">
@@ -632,18 +675,27 @@ const EMPTY: PlatformCreateRestaurantRequest = {
   ownerEmail: '',
   ownerPin: '',
   businessType: 'RESTAURANTE',
+  sellerId: '',
 };
 
 function CreateRestaurantModal({
   open,
+  sellers,
+  defaultType,
   onClose,
   onCreated,
 }: {
   open: boolean;
+  sellers: SellerDto[];
+  defaultType: 'RESTAURANTE' | 'TIENDA';
   onClose(): void;
   onCreated(): Promise<void>;
 }) {
   const [form, setForm] = useState(EMPTY);
+  // Al abrir desde la pestaña Tiendas, el tipo ya viene elegido.
+  useEffect(() => {
+    if (open) setForm((f) => ({ ...f, businessType: defaultType }));
+  }, [open, defaultType]);
   const [result, setResult] = useState<PlatformCreateRestaurantResponse | null>(null);
   const [copied, setCopied] = useState(false);
   const action = useAction();
@@ -672,6 +724,7 @@ function CreateRestaurantModal({
           ownerEmail: form.ownerEmail.trim(),
           ownerPin: clean(form.ownerPin),
           businessType: form.businessType,
+          sellerId: form.sellerId || undefined,
         },
       }),
     );
@@ -847,7 +900,28 @@ function CreateRestaurantModal({
             />
           )}
         </Field>
-        <p className="text-sm text-slate-400">Se generará una contraseña temporal para el dueño.</p>
+        <Field
+          label="Vendedor (opcional)"
+          hint="Quien hizo la venta: el negocio queda a su nombre para su comisión."
+        >
+          {(id) => (
+            <Select
+              id={id}
+              value={form.sellerId}
+              onChange={(e) => setForm({ ...form, sellerId: e.target.value })}
+            >
+              <option value="">Sin vendedor</option>
+              {sellers.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name} ({x.code})
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <p className="text-sm text-slate-400">
+          Se generará una contraseña temporal para el dueño. Empieza con 15 días de prueba gratis.
+        </p>
         <ErrorText>{action.error}</ErrorText>
         <div className="flex gap-3">
           <button type="button" className="btn-secondary flex-1" onClick={close}>

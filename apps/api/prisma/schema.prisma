@@ -93,6 +93,28 @@ model PlatformAdmin {
   @@map("platform_admins")
 }
 
+/// Vendedores de doGui (comisionistas independientes). No pertenecen a un negocio: cada negocio
+/// que venden queda a su nombre con su código, y de ahí salen sus comisiones.
+model Seller {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  /// Código que el vendedor da a sus clientes (único, en mayúsculas, sin letras confusas).
+  code      String   @unique
+  phone     String?
+  email     String?
+  /// Cédula o RUC (para su contrato y sus facturas de comisión).
+  idNumber  String?
+  note      String?
+  /// Inactivo: ya no se le asignan negocios nuevos; los que ya vendió siguen a su nombre.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurants Restaurant[]
+
+  @@map("sellers")
+}
+
 // ─────────────────────────── Restaurante y acceso ───────────────────────────
 
 model Restaurant {
@@ -117,6 +139,9 @@ model Restaurant {
   paidUntil       DateTime? @db.Timestamptz(3)
   /// Vencimiento del que ya se avisó al dueño por correo (para no repetir el aviso).
   reminderSentFor DateTime? @db.Timestamptz(3)
+  /// Vendedor que hizo la venta (su comisión sale de aquí). null = sin vendedor.
+  sellerId        String?   @db.Uuid
+  seller          Seller?   @relation(fields: [sellerId], references: [id], onDelete: SetNull)
 
   // Configuración
   ivaRateBp           Int     @default(1500)

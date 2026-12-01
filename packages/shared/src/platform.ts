@@ -1,5 +1,6 @@
 import { type AuthUser } from './auth';
 import { type Role } from './enums';
+import { type SellerRef } from './sellers';
 import { type SubscriptionDto } from './subscription';
 
 /**
@@ -45,6 +46,8 @@ export interface PlatformRestaurantDto {
   suspendedAt: string | null;
   suspendedReason: string | null;
   subscription: SubscriptionDto;
+  /** Vendedor que hizo la venta (null = sin vendedor). */
+  seller: SellerRef | null;
   /** Usuarios activos por rol. */
   users: Record<Role, number>;
   inactiveUsers: number;
@@ -96,6 +99,8 @@ export interface PlatformCreateRestaurantRequest {
   ownerPin?: string;
   /** RESTAURANTE (por defecto) o TIENDA. */
   businessType?: 'RESTAURANTE' | 'TIENDA';
+  /** Vendedor que hizo la venta: queda a su nombre para su comisión. */
+  sellerId?: string;
 }
 
 /** Entrar a un negocio como su dueño desde la plataforma (soporte): una sesión normal de dueño. */

@@ -28,6 +28,8 @@ export const DomainEventType = {
   SUSCRIPCION_PAGADA: 'plataforma.suscripcion_pagada',
   /** Vencimiento de la suscripción cambiado a mano, o plan quitado. */
   SUSCRIPCION_AJUSTADA: 'plataforma.suscripcion_ajustada',
+  /** Se cambió el vendedor a cuyo nombre está el negocio. */
+  VENDEDOR_ASIGNADO: 'plataforma.vendedor_asignado',
   CLIENTE_ANONIMIZADO: 'privacidad.cliente_anonimizado',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];

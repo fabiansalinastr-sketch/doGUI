@@ -9,6 +9,7 @@ import {
   type PlatformRestaurantDto,
   type RegisterPaymentResponse,
   type SubscriptionDto,
+  type SellerDto,
   type SubscriptionPaymentDto,
   SUBSCRIPTION_STATUS_LABELS,
   TIMEZONE,
@@ -68,10 +69,12 @@ export function SubscriptionLine({ sub }: { sub: SubscriptionDto }) {
  */
 export function SubscriptionModal({
   restaurant,
+  sellers,
   onClose,
   onChanged,
 }: {
   restaurant: PlatformRestaurantDto | null;
+  sellers: SellerDto[];
   onClose(): void;
   onChanged(): Promise<void>;
 }) {
@@ -80,6 +83,7 @@ export function SubscriptionModal({
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [until, setUntil] = useState('');
+  const [sellerId, setSellerId] = useState('');
   const [payments, setPayments] = useState<SubscriptionPaymentDto[] | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const action = useAction();
@@ -91,6 +95,7 @@ export function SubscriptionModal({
     setReference('');
     setNote('');
     setUntil(restaurant?.subscription.paidUntil ? isoDay(restaurant.subscription.paidUntil) : '');
+    setSellerId(restaurant?.seller?.id ?? '');
     setPayments(null);
     setDone(null);
     action.setError(null);
@@ -130,6 +135,19 @@ export function SubscriptionModal({
         res.reactivated ? ' El negocio se reactivó.' : ''
       }`,
     );
+    await onChanged();
+  }
+
+  async function saveSeller() {
+    const ok = await action.run(() =>
+      platformFetch(`/restaurantes/${restaurant!.id}/vendedor`, {
+        method: 'PUT',
+        body: { sellerId: sellerId || null },
+      }).then(() => true),
+    );
+    if (!ok) return;
+    const s = sellers.find((x) => x.id === sellerId);
+    setDone(s ? `Ahora está a nombre de ${s.name}.` : 'Quedó sin vendedor.');
     await onChanged();
   }
 
@@ -269,6 +287,39 @@ export function SubscriptionModal({
             Quitar plan (no cobrar ni suspender)
           </button>
         )}
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-xl bg-slate-950 p-4">
+        <h3 className="font-bold">Vendedor</h3>
+        <p className="text-sm text-slate-400">
+          Quien hizo la venta: el negocio queda a su nombre para su comisión.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Select
+            aria-label="Vendedor"
+            value={sellerId}
+            onChange={(e) => setSellerId(e.target.value)}
+            className="w-auto flex-1"
+          >
+            <option value="">Sin vendedor</option>
+            {sellers
+              // Los inactivos solo aparecen si ya es su vendedor.
+              .filter((x) => x.active || x.id === restaurant.seller?.id)
+              .map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name} ({x.code}){x.active ? '' : ' · inactivo'}
+                </option>
+              ))}
+          </Select>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={action.busy || sellerId === (restaurant.seller?.id ?? '')}
+            onClick={() => void saveSeller()}
+          >
+            Guardar vendedor
+          </button>
+        </div>
       </div>
 
       <p role="status" className="font-semibold text-[var(--viz-good)]">

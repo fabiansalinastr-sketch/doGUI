@@ -5,6 +5,7 @@ import {
   HttpCode,
   Module,
   Param,
+  Patch,
   ParseUUIDPipe,
   Post,
   Put,
@@ -21,16 +22,19 @@ import {
   type PaidPlan,
   type PaymentMethod,
   type RegisterPaymentResponse,
+  type SellerDto,
   type SubscriptionDto,
   type SubscriptionPaymentDto,
 } from '@dogui/shared';
 import { Throttle } from '@nestjs/throttler';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEmail,
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Matches,
   MaxLength,
@@ -44,6 +48,7 @@ import { RealtimeModule } from '../realtime/realtime.module';
 import { CurrentAdmin, type PlatformAdminContext, PlatformGuard } from './platform-auth';
 import { PlatformService } from './platform.service';
 import { BrevoMailer, Mailer } from '../sri/mailer';
+import { SellersService } from './sellers.service';
 import { SubscriptionsService } from './subscriptions.service';
 
 const lower = ({ value }: { value: unknown }) =>
@@ -112,6 +117,83 @@ class CreateRestaurantDto {
   @IsOptional()
   @IsIn(['RESTAURANTE', 'TIENDA'], { message: 'Tipo de negocio no válido.' })
   businessType?: 'RESTAURANTE' | 'TIENDA';
+
+  @IsOptional()
+  @IsUUID('4', { message: 'Vendedor no válido.' })
+  sellerId?: string;
+}
+
+class SellerDtoIn {
+  @Transform(trim)
+  @IsString()
+  @Length(2, 80, { message: 'El nombre debe tener entre 2 y 80 caracteres.' })
+  name: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
+
+  @IsOptional()
+  @Transform(lower)
+  @ValidateIf((o: SellerDtoIn) => !!o.email)
+  @IsEmail({}, { message: 'El correo del vendedor no es válido.' })
+  email?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  idNumber?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  note?: string;
+}
+
+class SellerUpdateDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(2, 80, { message: 'El nombre debe tener entre 2 y 80 caracteres.' })
+  name?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
+
+  @IsOptional()
+  @Transform(lower)
+  @ValidateIf((o: SellerUpdateDto) => !!o.email)
+  @IsEmail({}, { message: 'El correo del vendedor no es válido.' })
+  email?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  idNumber?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  note?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+class AssignSellerDto {
+  @ValidateIf((o: AssignSellerDto) => o.sellerId !== null)
+  @IsUUID('4', { message: 'Vendedor no válido.' })
+  sellerId: string | null;
 }
 
 class SuspendDto {
@@ -160,6 +242,7 @@ export class PlatformController {
   constructor(
     private readonly platform: PlatformService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly sellers: SellersService,
   ) {}
 
   // Cuenta con más poder del sistema: pocos intentos por minuto y por dispositivo.
@@ -254,6 +337,36 @@ export class PlatformController {
   }
 
   @UseGuards(PlatformGuard)
+  @Get('vendedores')
+  listSellers(): Promise<SellerDto[]> {
+    return this.sellers.list();
+  }
+
+  @UseGuards(PlatformGuard)
+  @Post('vendedores')
+  createSeller(@Body() dto: SellerDtoIn): Promise<SellerDto> {
+    return this.sellers.create(dto);
+  }
+
+  @UseGuards(PlatformGuard)
+  @Patch('vendedores/:id')
+  updateSeller(@Param('id', UUID) id: string, @Body() dto: SellerUpdateDto): Promise<SellerDto> {
+    return this.sellers.update(id, dto);
+  }
+
+  /** A qué vendedor queda el negocio (para su comisión). */
+  @UseGuards(PlatformGuard)
+  @Put('restaurantes/:id/vendedor')
+  @HttpCode(204)
+  assignSeller(
+    @Param('id', UUID) id: string,
+    @Body() dto: AssignSellerDto,
+    @CurrentAdmin() admin: PlatformAdminContext,
+  ): Promise<void> {
+    return this.sellers.assign(id, dto, admin);
+  }
+
+  @UseGuards(PlatformGuard)
   @Post('restaurantes/:id/reactivar')
   @HttpCode(204)
   reactivate(
@@ -271,6 +384,7 @@ export class PlatformController {
     PlatformService,
     PlatformGuard,
     SubscriptionsService,
+    SellersService,
     { provide: Mailer, useClass: BrevoMailer },
   ],
 })

@@ -28,3 +28,4 @@ export * from './layaways';
 export * from './sri';
 export * from './cocina';
 export * from './subscription';
+export * from './sellers';

@@ -33,6 +33,7 @@ import { TokensService } from '../auth/tokens.service';
 import { type Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
+import { SellersService, toRef } from './sellers.service';
 import {
   PLATFORM_AUDIENCE,
   PLATFORM_TOKEN_TTL_SECONDS,
@@ -65,6 +66,7 @@ export class PlatformService {
     private readonly config: ConfigService<Env, true>,
     private readonly realtime: RealtimeService,
     private readonly tokens: TokensService,
+    private readonly sellers: SellersService,
   ) {}
 
   async login(email: string, password: string): Promise<PlatformLoginResponse> {
@@ -95,7 +97,10 @@ export class PlatformService {
   async overview(): Promise<PlatformOverviewDto> {
     const month = localDateKey(new Date(), TIMEZONE).slice(0, 7);
     const [restaurants, users, devices, sales, lastOrders, lastBackup] = await Promise.all([
-      this.prisma.restaurant.findMany({ orderBy: { createdAt: 'asc' } }),
+      this.prisma.restaurant.findMany({
+        orderBy: { createdAt: 'asc' },
+        include: { seller: { select: { id: true, name: true, code: true } } },
+      }),
       this.prisma.user.findMany({
         select: {
           id: true,
@@ -155,6 +160,7 @@ export class PlatformService {
         suspendedAt: r.suspendedAt?.toISOString() ?? null,
         suspendedReason: r.suspendedReason,
         subscription: subscriptionOf(r.plan, r.paidUntil, now),
+        seller: r.seller ? toRef(r.seller) : null,
         users: counts,
         inactiveUsers: mine.filter((u) => !u.active).length,
         owners: mine
@@ -216,6 +222,8 @@ export class PlatformService {
     dto: PlatformCreateRestaurantRequest,
     admin: PlatformAdminContext,
   ): Promise<PlatformCreateRestaurantResponse> {
+    // Antes de crear nada: el vendedor debe existir y estar activo.
+    if (dto.sellerId) await this.sellers.requireActive(dto.sellerId);
     try {
       const r = await createRestaurant(
         this.prisma,
@@ -238,10 +246,15 @@ export class PlatformService {
       // Todo negocio creado desde la plataforma empieza con 15 días de prueba gratis.
       await this.prisma.restaurant.update({
         where: { id: r.restaurantId },
-        data: { plan: 'PRUEBA', paidUntil: new Date(Date.now() + TRIAL_DAYS * 86_400_000) },
+        data: {
+          plan: 'PRUEBA',
+          paidUntil: new Date(Date.now() + TRIAL_DAYS * 86_400_000),
+          sellerId: dto.sellerId ?? null,
+        },
       });
       await this.audit(r.restaurantId, DomainEventType.RESTAURANTE_CREADO, admin, {
         via: 'plataforma',
+        sellerId: dto.sellerId ?? null,
       });
       return {
         restaurantId: r.restaurantId,

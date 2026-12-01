@@ -1040,5 +1040,20 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - **Panel de la plataforma**: «Ingreso mensual» (planes pagados al día, sin IVA, el anual como
   1/12), cuántos en prueba, por vencer y vencidos; en cada negocio su plan y vencimiento, y la
   ventana «Suscripción» (registrar pago, cambiar vencimiento, quitar plan, historial de pagos).
-- **Pendiente**: vendedores con código, reporte de comisiones y factura electrónica automática de
-  cada pago (las piezas 2 a 4 del plan comercial).
+- **Pendiente**: reporte de comisiones y factura electrónica automática de cada pago (piezas 3 y 4
+  del plan comercial).
+
+## Vendedores con código
+
+- **2026-11-30 · Tabla `sellers`** (de la plataforma, no de un negocio) y `Restaurant.sellerId`.
+  Cada vendedor tiene un código único: hasta 3 letras del nombre + 3 al azar (p. ej. ANADQT), con
+  un alfabeto sin 0/O ni 1/I/L para que no se confundan al dictarlo.
+- **Asignación**: al crear un negocio desde la plataforma se elige quién lo vendió; se puede cambiar
+  o quitar después (ventana «Suscripción» → Vendedor) y cada cambio queda en el historial del
+  negocio (`plataforma.vendedor_asignado`). Sin vendedor = sin comisión.
+- **No se borran**: se desactivan. Un vendedor inactivo no recibe negocios nuevos, pero los que
+  vendió siguen a su nombre (sus comisiones los necesitan).
+- **Pestaña «Vendedores»** en la plataforma: código (con botón copiar), datos de contacto y sus
+  números: negocios, en prueba, pagando y cuánto suman al mes.
+- **Fuera por ahora**: un enlace público de registro con el código del vendedor. Crear negocios
+  sin el administrador abre la puerta a registros falsos; se decide aparte.
