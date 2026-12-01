@@ -47,6 +47,7 @@ import {
   platformLogin,
   readPlatformSession,
 } from './platformApi';
+import { CommissionsSection } from './CommissionsSection';
 import { SellersSection } from './SellersSection';
 import { SubscriptionLine, SubscriptionModal } from './SubscriptionModal';
 
@@ -142,6 +143,8 @@ export function PlatformPage() {
     return tipo === 'tiendas' ? 'TIENDA' : tipo === 'vendedores' ? 'VENDEDORES' : 'RESTAURANTE';
   });
   const [sellers, setSellers] = useState<SellerDto[]>([]);
+  // Cada recarga del panel también recarga las comisiones (p. ej. tras registrar un pago).
+  const [loads, setLoads] = useState(0);
   const [creating, setCreating] = useState(false);
   const [suspending, setSuspending] = useState<PlatformRestaurantDto | null>(null);
   const [resetDone, setResetDone] = useState<PlatformResetPasswordResponse | null>(null);
@@ -155,6 +158,7 @@ export function PlatformPage() {
       ]);
       setData(overview);
       setSellers(list);
+      setLoads((n) => n + 1);
       setError(null);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401)
@@ -292,7 +296,10 @@ export function PlatformPage() {
             </div>
 
             {kind === 'VENDEDORES' ? (
-              <SellersSection sellers={sellers} onChanged={load} />
+              <>
+                <SellersSection sellers={sellers} onChanged={load} />
+                <CommissionsSection refreshKey={loads} />
+              </>
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-3">

@@ -141,6 +141,8 @@ export interface SubscriptionPaymentDto {
   reference: string | null;
   note: string | null;
   adminEmail: string | null;
+  /** Comisión que este pago generó al vendedor del negocio (0 = ninguna). */
+  commissionCents: number;
   createdAt: string;
 }
 

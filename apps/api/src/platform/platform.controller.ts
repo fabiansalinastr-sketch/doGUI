@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -22,7 +23,10 @@ import {
   type PaidPlan,
   type PaymentMethod,
   type RegisterPaymentResponse,
+  type CommissionReportDto,
+  localDateKey,
   type SellerDto,
+  TIMEZONE,
   type SubscriptionDto,
   type SubscriptionPaymentDto,
 } from '@dogui/shared';
@@ -48,7 +52,7 @@ import { RealtimeModule } from '../realtime/realtime.module';
 import { CurrentAdmin, type PlatformAdminContext, PlatformGuard } from './platform-auth';
 import { PlatformService } from './platform.service';
 import { BrevoMailer, Mailer } from '../sri/mailer';
-import { SellersService } from './sellers.service';
+import { CommissionsService, SellersService } from './sellers.service';
 import { SubscriptionsService } from './subscriptions.service';
 
 const lower = ({ value }: { value: unknown }) =>
@@ -190,6 +194,28 @@ class SellerUpdateDto {
   active?: boolean;
 }
 
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+class MonthQuery {
+  @IsOptional()
+  @Matches(MONTH_RE, { message: 'El mes debe tener el formato AAAA-MM.' })
+  mes?: string;
+}
+
+class PaySellerDto {
+  @IsUUID('4', { message: 'Vendedor no válido.' })
+  sellerId: string;
+
+  @Matches(MONTH_RE, { message: 'El mes debe tener el formato AAAA-MM.' })
+  month: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  reference?: string;
+}
+
 class AssignSellerDto {
   @ValidateIf((o: AssignSellerDto) => o.sellerId !== null)
   @IsUUID('4', { message: 'Vendedor no válido.' })
@@ -243,6 +269,7 @@ export class PlatformController {
     private readonly platform: PlatformService,
     private readonly subscriptions: SubscriptionsService,
     private readonly sellers: SellersService,
+    private readonly commissions: CommissionsService,
   ) {}
 
   // Cuenta con más poder del sistema: pocos intentos por minuto y por dispositivo.
@@ -354,6 +381,24 @@ export class PlatformController {
     return this.sellers.update(id, dto);
   }
 
+  /** Comisiones de un mes (por defecto el actual, hora de Ecuador), por vendedor. */
+  @UseGuards(PlatformGuard)
+  @Get('comisiones')
+  commissionReport(@Query() q: MonthQuery): Promise<CommissionReportDto> {
+    return this.commissions.report(q.mes ?? localDateKey(new Date(), TIMEZONE).slice(0, 7));
+  }
+
+  /** Registra que se le pagó al vendedor lo pendiente de ese mes. */
+  @UseGuards(PlatformGuard)
+  @Post('comisiones/pagar')
+  @HttpCode(200)
+  paySeller(
+    @Body() dto: PaySellerDto,
+    @CurrentAdmin() admin: PlatformAdminContext,
+  ): Promise<CommissionReportDto> {
+    return this.commissions.pay(dto, admin);
+  }
+
   /** A qué vendedor queda el negocio (para su comisión). */
   @UseGuards(PlatformGuard)
   @Put('restaurantes/:id/vendedor')
@@ -385,6 +430,7 @@ export class PlatformController {
     PlatformGuard,
     SubscriptionsService,
     SellersService,
+    CommissionsService,
     { provide: Mailer, useClass: BrevoMailer },
   ],
 })

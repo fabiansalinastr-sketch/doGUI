@@ -341,6 +341,12 @@ export function SubscriptionModal({
                   <b>{formatCents(p.totalCents)}</b> · {PLAN_LABELS[p.plan]} ·{' '}
                   {PAYMENT_METHOD_LABELS[p.method]}
                   {p.reference && ` · ${p.reference}`}
+                  {p.commissionCents > 0 && (
+                    <span className="text-slate-400">
+                      {' '}
+                      · comisión {formatCents(p.commissionCents)}
+                    </span>
+                  )}
                 </span>
                 <span className="text-slate-400">
                   {day(p.createdAt)} · cubre {day(p.periodStart)} – {day(p.periodEnd)}

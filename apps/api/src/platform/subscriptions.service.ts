@@ -7,6 +7,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import {
+  commissionFor,
   DomainEventType,
   extendPaidUntil,
   formatCents,
@@ -49,6 +50,7 @@ function toPaymentDto(p: SubscriptionPayment): SubscriptionPaymentDto {
     reference: p.reference,
     note: p.note,
     adminEmail: p.adminEmail,
+    commissionCents: p.commissionCents,
     createdAt: p.createdAt.toISOString(),
   };
 }
@@ -103,6 +105,19 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
     const r = await this.find(restaurantId);
     const { start, end } = extendPaidUntil(r.paidUntil, dto.plan, now);
     const charge = planCharge(dto.plan);
+    // Comisión del vendedor actual del negocio, según los meses que ya había pagado.
+    const before = await this.prisma.subscriptionPayment.groupBy({
+      by: ['plan'],
+      where: { restaurantId },
+      _count: { _all: true },
+    });
+    const paidMonthsBefore = before.reduce(
+      (sum, b) => sum + b._count._all * (b.plan === 'ANUAL' ? 12 : 1),
+      0,
+    );
+    const commission = r.sellerId
+      ? commissionFor(dto.plan, paidMonthsBefore)
+      : { kind: null, cents: 0 };
     const reactivate = !!r.suspendedAt && r.suspendedReason === SUSPENSION_POR_PAGO;
 
     const [payment, updated] = await this.prisma.$transaction([
@@ -117,6 +132,9 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
           reference: dto.reference?.trim() || null,
           note: dto.note?.trim() || null,
           adminEmail: admin.email,
+          sellerId: r.sellerId,
+          commissionKind: commission.kind,
+          commissionCents: commission.cents,
         },
       }),
       this.prisma.restaurant.update({

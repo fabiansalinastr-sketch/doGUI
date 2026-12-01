@@ -111,8 +111,27 @@ model Seller {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   restaurants Restaurant[]
+  payments    SubscriptionPayment[]
+  payouts     SellerPayout[]
 
   @@map("sellers")
+}
+
+/// Pago de comisiones a un vendedor por un mes (YYYY-MM, hora de Ecuador). Puede haber más de uno
+/// por mes si entraron pagos después de pagarle.
+model SellerPayout {
+  id          String   @id @default(uuid()) @db.Uuid
+  sellerId    String   @db.Uuid
+  month       String
+  amountCents Int
+  reference   String?
+  adminEmail  String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  seller Seller @relation(fields: [sellerId], references: [id])
+
+  @@index([month])
+  @@map("seller_payouts")
 }
 
 // ─────────────────────────── Restaurante y acceso ───────────────────────────
@@ -971,25 +990,33 @@ model KitchenCount {
 /// Pagos de la suscripción a doGui que registra el administrador de la plataforma. Cada uno
 /// extiende paidUntil del negocio un mes o un año. Montos en centavos, sin redondeos aparte.
 model SubscriptionPayment {
-  id           String   @id @default(uuid()) @db.Uuid
-  restaurantId String   @db.Uuid
+  id              String   @id @default(uuid()) @db.Uuid
+  restaurantId    String   @db.Uuid
   /// MENSUAL | ANUAL
-  plan         String
-  baseCents    Int
-  ivaCents     Int
-  totalCents   Int
-  periodStart  DateTime @db.Timestamptz(3)
-  periodEnd    DateTime @db.Timestamptz(3)
+  plan            String
+  baseCents       Int
+  ivaCents        Int
+  totalCents      Int
+  periodStart     DateTime @db.Timestamptz(3)
+  periodEnd       DateTime @db.Timestamptz(3)
   /// TRANSFERENCIA | EFECTIVO | TARJETA | OTRO
-  method       String
-  reference    String?
-  note         String?
-  adminEmail   String?
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  method          String
+  reference       String?
+  note            String?
+  adminEmail      String?
+  /// Vendedor del negocio al registrar el pago y la comisión que le generó (se fija en ese
+  /// momento: cambiar el vendedor después no reescribe el historial).
+  sellerId        String?  @db.Uuid
+  /// VENTA (primer pago) | RENOVACION; null = sin comisión.
+  commissionKind  String?
+  commissionCents Int      @default(0)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  seller     Seller?    @relation(fields: [sellerId], references: [id], onDelete: SetNull)
 
   @@index([restaurantId, createdAt])
+  @@index([sellerId, createdAt])
   @@map("subscription_payments")
 }
 

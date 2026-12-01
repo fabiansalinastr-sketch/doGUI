@@ -1057,3 +1057,19 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   números: negocios, en prueba, pagando y cuánto suman al mes.
 - **Fuera por ahora**: un enlace público de registro con el código del vendedor. Crear negocios
   sin el administrador abre la puerta a registros falsos; se decide aparte.
+
+## Comisiones de los vendedores
+
+- **2026-12-01 · Reglas (opción A del plan comercial)** en `commissionFor` (shared): primer pago
+  del negocio = venta, $10 si es mensual y $30 si es anual ($10 + 10 % de $200); después, $2 por
+  cada mes pagado dentro de los primeros 12 meses pagados (un anual a mitad de año paga los meses
+  que falten hasta el 12); desde el mes 13, nada. Un mes sin pago no cuenta: la cuenta sigue
+  cuando vuelve a pagar. Sobre el precio sin IVA.
+- **Se fija al registrar el pago**: `subscription_payments` guarda `sellerId`, `commissionKind` y
+  `commissionCents`. Cambiar el vendedor de un negocio no reescribe lo ya ganado; lo siguiente va
+  al nuevo.
+- **Reporte mensual** (pestaña Vendedores → Comisiones): pagos de clientes registrados en ese mes
+  (hora de Ecuador), por vendedor, con detalle. «Marcar como pagado» crea un `seller_payouts` por
+  lo pendiente; si después entra otro pago ese mes, vuelve a quedar pendiente la diferencia.
+- **Sin devoluciones todavía**: el contrato descuenta la comisión si el cliente pide la devolución
+  de su primer pago, pero doGui aún no registra devoluciones de suscripción; se hace a mano.
