@@ -86,6 +86,8 @@ export function SubscriptionModal({
   const [sellerId, setSellerId] = useState('');
   const [payments, setPayments] = useState<SubscriptionPaymentDto[] | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // Aviso cuando el pago se registró pero la factura no se pudo emitir.
+  const [notice, setNotice] = useState<string | null>(null);
   const action = useAction();
   const id = restaurant?.id;
 
@@ -98,6 +100,7 @@ export function SubscriptionModal({
     setSellerId(restaurant?.seller?.id ?? '');
     setPayments(null);
     setDone(null);
+    setNotice(null);
     action.setError(null);
     if (id) {
       void platformFetch<SubscriptionPaymentDto[]>(`/restaurantes/${id}/pagos`).then(
@@ -133,8 +136,9 @@ export function SubscriptionModal({
     setDone(
       `Pago de ${formatCents(res.payment.totalCents)} registrado. Vence el ${day(res.subscription.paidUntil!)}.${
         res.reactivated ? ' El negocio se reactivó.' : ''
-      }`,
+      }${res.payment.invoice ? ` Factura ${res.payment.invoice.number} en camino al SRI.` : ''}`,
     );
+    setNotice(res.invoiceNotice);
     await onChanged();
   }
 
@@ -325,6 +329,11 @@ export function SubscriptionModal({
       <p role="status" className="font-semibold text-[var(--viz-good)]">
         {done}
       </p>
+      {notice && (
+        <p role="alert" className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">
+          {notice}
+        </p>
+      )}
       <ErrorText>{action.error}</ErrorText>
 
       <div className="flex flex-col gap-2">
@@ -352,11 +361,100 @@ export function SubscriptionModal({
                   {day(p.createdAt)} · cubre {day(p.periodStart)} – {day(p.periodEnd)}
                 </span>
                 {p.note && <span className="w-full text-slate-400">{p.note}</span>}
+                <PaymentInvoice
+                  p={p}
+                  onIssued={async (n) => {
+                    setNotice(n);
+                    const list = await platformFetch<SubscriptionPaymentDto[]>(
+                      `/restaurantes/${restaurant.id}/pagos`,
+                    );
+                    setPayments(list);
+                  }}
+                />
               </li>
             ))}
           </ul>
         )}
       </div>
     </Modal>
+  );
+}
+
+const INVOICE_STATUS: Record<string, string> = {
+  PENDIENTE: 'enviando al SRI',
+  RECIBIDA: 'esperando autorización',
+  AUTORIZADO: 'autorizada',
+  DEVUELTA: 'devuelta por el SRI',
+  NO_AUTORIZADO: 'no autorizada',
+};
+
+/** Factura de doGui de un pago: número, estado y PDF; o «Emitir factura» si no la tiene. */
+function PaymentInvoice({
+  p,
+  onIssued,
+}: {
+  p: SubscriptionPaymentDto;
+  onIssued(notice: string | null): Promise<void>;
+}) {
+  const action = useAction();
+  const inv = p.invoice;
+
+  async function openPdf() {
+    const res = await action.run(() =>
+      platformFetch<{ fileName: string; base64: string }>(`/pagos/${p.id}/factura.pdf`),
+    );
+    if (!res) return;
+    const bytes = Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = res.fileName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  async function issue() {
+    const res = await action.run(() =>
+      platformFetch<{ notice: string | null }>(`/pagos/${p.id}/factura`, { method: 'POST' }),
+    );
+    if (res) await onIssued(res.notice);
+  }
+
+  const problem = inv && (inv.status === 'DEVUELTA' || inv.status === 'NO_AUTORIZADO');
+  return (
+    <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
+      {inv ? (
+        <>
+          <span className={problem ? 'text-amber-200' : 'text-slate-300'}>
+            Factura {inv.number} · {INVOICE_STATUS[inv.status] ?? inv.status}
+            {inv.environment === 'PRUEBAS' && ' (pruebas)'}
+            {inv.emailedAt && ` · enviada a ${inv.emailTo}`}
+          </span>
+          {inv.status !== 'PENDIENTE' && (
+            <button
+              type="button"
+              className="font-semibold text-brand-400 hover:underline"
+              disabled={action.busy}
+              onClick={() => void openPdf()}
+            >
+              PDF
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="text-slate-400">Sin factura</span>
+          <button
+            type="button"
+            className="font-semibold text-brand-400 hover:underline"
+            disabled={action.busy}
+            onClick={() => void issue()}
+          >
+            Emitir factura
+          </button>
+        </>
+      )}
+      {action.error && <span className="text-red-300">{action.error}</span>}
+    </span>
   );
 }

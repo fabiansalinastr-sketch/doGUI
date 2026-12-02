@@ -189,6 +189,7 @@ export class SriService {
         creditNote: { select: { amountCents: true, invoice: { select: { customerName: true } } } },
         sale: { select: { customerName: true, totalCents: true } },
         voidSale: { select: { customerName: true, totalCents: true } },
+        subscriptionPayment: { select: { buyerName: true, totalCents: true } },
       },
     });
     return rows.map((d) => ({
@@ -211,12 +212,14 @@ export class SriService {
         d.creditNote?.invoice.customerName ??
         d.sale?.customerName ??
         d.voidSale?.customerName ??
+        d.subscriptionPayment?.buyerName ??
         null,
       totalCents:
         d.invoice?.bill.totalCents ??
         d.creditNote?.amountCents ??
         d.sale?.totalCents ??
         d.voidSale?.totalCents ??
+        d.subscriptionPayment?.totalCents ??
         null,
     }));
   }

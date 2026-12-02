@@ -93,6 +93,17 @@ model PlatformAdmin {
   @@map("platform_admins")
 }
 
+/// Ajustes de la plataforma (una sola fila, id «main»).
+model PlatformConfig {
+  id                 String      @id @default("main")
+  /// Cuenta de doGui que emite las facturas de las suscripciones (con su RUC y su firma en SRI).
+  issuerRestaurantId String?     @db.Uuid
+  issuer             Restaurant? @relation("SubscriptionIssuer", fields: [issuerRestaurantId], references: [id], onDelete: SetNull)
+  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@map("platform_config")
+}
+
 /// Vendedores de doGui (comisionistas independientes). No pertenecen a un negocio: cada negocio
 /// que venden queda a su nombre con su código, y de ahí salen sus comisiones.
 model Seller {
@@ -271,6 +282,7 @@ model Restaurant {
   layawayItems         LayawayItem[]
   layawayPayments      LayawayPayment[]
   subscriptionPayments SubscriptionPayment[]
+  issuerOf             PlatformConfig[]      @relation("SubscriptionIssuer")
 
   @@map("restaurants")
 }
@@ -816,42 +828,45 @@ model SriSettings {
 /// Comprobante electrónico enviado al SRI (factura o nota de crédito). Se crea al cobrar o anular,
 /// dentro de la misma transacción, y un proceso en segundo plano lo firma, envía y autoriza.
 model ElectronicDoc {
-  id                  String    @id @default(uuid()) @db.Uuid
-  restaurantId        String    @db.Uuid
+  id                    String    @id @default(uuid()) @db.Uuid
+  restaurantId          String    @db.Uuid
   /// FACTURA | NOTA_CREDITO
-  kind                String
-  invoiceId           String?   @unique @db.Uuid
-  creditNoteId        String?   @unique @db.Uuid
-  saleId              String?   @unique @db.Uuid
-  voidSaleId          String?   @unique @db.Uuid
+  kind                  String
+  invoiceId             String?   @unique @db.Uuid
+  creditNoteId          String?   @unique @db.Uuid
+  saleId                String?   @unique @db.Uuid
+  voidSaleId            String?   @unique @db.Uuid
+  /// Factura de doGui por un pago de suscripción (el negocio emisor es la cuenta de doGui).
+  subscriptionPaymentId String?   @unique @db.Uuid
   /// 001-001-000000123
-  number              String
-  sequential          Int
-  accessKey           String    @unique
+  number                String
+  sequential            Int
+  accessKey             String    @unique
   /// PRUEBAS | PRODUCCION
-  environment         String
+  environment           String
   /// PENDIENTE | RECIBIDA | AUTORIZADO | DEVUELTA | NO_AUTORIZADO
-  status              String    @default("PENDIENTE")
+  status                String    @default("PENDIENTE")
   /// Mensajes del SRI [{identificador, mensaje, informacionAdicional, tipo}] o error de envío.
-  messages            Json?
-  signedXml           String?
-  authorizationNumber String?
-  authorizedAt        DateTime? @db.Timestamptz(3)
-  attempts            Int       @default(0)
+  messages              Json?
+  signedXml             String?
+  authorizationNumber   String?
+  authorizedAt          DateTime? @db.Timestamptz(3)
+  attempts              Int       @default(0)
   /// Envío al correo del cliente (Brevo) después de autorizado.
-  emailedAt           DateTime? @db.Timestamptz(3)
-  emailTo             String?
-  emailError          String?
-  nextAttemptAt       DateTime  @default(now()) @db.Timestamptz(3)
-  issuedAt            DateTime  @db.Timestamptz(3)
-  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+  emailedAt             DateTime? @db.Timestamptz(3)
+  emailTo               String?
+  emailError            String?
+  nextAttemptAt         DateTime  @default(now()) @db.Timestamptz(3)
+  issuedAt              DateTime  @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
 
-  restaurant Restaurant  @relation(fields: [restaurantId], references: [id])
-  invoice    Invoice?    @relation(fields: [invoiceId], references: [id])
-  creditNote CreditNote? @relation(fields: [creditNoteId], references: [id])
-  sale       Sale?       @relation("SaleElectronic", fields: [saleId], references: [id])
-  voidSale   Sale?       @relation("SaleVoidElectronic", fields: [voidSaleId], references: [id])
+  restaurant          Restaurant           @relation(fields: [restaurantId], references: [id])
+  invoice             Invoice?             @relation(fields: [invoiceId], references: [id])
+  creditNote          CreditNote?          @relation(fields: [creditNoteId], references: [id])
+  sale                Sale?                @relation("SaleElectronic", fields: [saleId], references: [id])
+  voidSale            Sale?                @relation("SaleVoidElectronic", fields: [voidSaleId], references: [id])
+  subscriptionPayment SubscriptionPayment? @relation(fields: [subscriptionPaymentId], references: [id], onDelete: SetNull)
 
   @@index([status, nextAttemptAt])
   @@index([restaurantId, createdAt])
@@ -1010,10 +1025,16 @@ model SubscriptionPayment {
   /// VENTA (primer pago) | RENOVACION; null = sin comisión.
   commissionKind  String?
   commissionCents Int      @default(0)
+  /// Comprador de la factura de doGui, fijado al registrar el pago (CEDULA | RUC | CONSUMIDOR_FINAL).
+  buyerIdType     String?
+  buyerIdNumber   String?
+  buyerName       String?
+  buyerEmail      String?
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
-  seller     Seller?    @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id])
+  seller     Seller?        @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+  electronic ElectronicDoc?
 
   @@index([restaurantId, createdAt])
   @@index([sellerId, createdAt])

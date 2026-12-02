@@ -23,6 +23,7 @@ import {
   type PaidPlan,
   type PaymentMethod,
   type RegisterPaymentResponse,
+  type BillingIssuerDto,
   type CommissionReportDto,
   localDateKey,
   type SellerDto,
@@ -54,6 +55,7 @@ import { PlatformService } from './platform.service';
 import { BrevoMailer, Mailer } from '../sri/mailer';
 import { CommissionsService, SellersService } from './sellers.service';
 import { SubscriptionsService } from './subscriptions.service';
+import { SubscriptionInvoicesService } from './subscription-invoices';
 
 const lower = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
@@ -216,6 +218,12 @@ class PaySellerDto {
   reference?: string;
 }
 
+class IssuerDto {
+  @ValidateIf((o: IssuerDto) => o.issuerRestaurantId !== null)
+  @IsUUID('4', { message: 'Negocio no válido.' })
+  issuerRestaurantId: string | null;
+}
+
 class AssignSellerDto {
   @ValidateIf((o: AssignSellerDto) => o.sellerId !== null)
   @IsUUID('4', { message: 'Vendedor no válido.' })
@@ -270,6 +278,7 @@ export class PlatformController {
     private readonly subscriptions: SubscriptionsService,
     private readonly sellers: SellersService,
     private readonly commissions: CommissionsService,
+    private readonly invoices: SubscriptionInvoicesService,
   ) {}
 
   // Cuenta con más poder del sistema: pocos intentos por minuto y por dispositivo.
@@ -381,6 +390,34 @@ export class PlatformController {
     return this.sellers.update(id, dto);
   }
 
+  /** Cuenta de doGui que factura las suscripciones y si está lista. */
+  @UseGuards(PlatformGuard)
+  @Get('facturacion')
+  billingIssuer(): Promise<BillingIssuerDto> {
+    return this.invoices.issuerStatus();
+  }
+
+  @UseGuards(PlatformGuard)
+  @Put('facturacion')
+  setBillingIssuer(@Body() dto: IssuerDto): Promise<BillingIssuerDto> {
+    return this.invoices.setIssuer(dto.issuerRestaurantId);
+  }
+
+  /** Emite la factura de un pago que no la tiene (con los datos actuales del negocio). */
+  @UseGuards(PlatformGuard)
+  @Post('pagos/:id/factura')
+  @HttpCode(200)
+  async reissueInvoice(@Param('id', UUID) id: string): Promise<{ notice: string | null }> {
+    return { notice: await this.invoices.reissue(id) };
+  }
+
+  /** PDF (RIDE) de la factura de un pago. */
+  @UseGuards(PlatformGuard)
+  @Get('pagos/:id/factura.pdf')
+  invoicePdf(@Param('id', UUID) id: string): Promise<{ fileName: string; base64: string }> {
+    return this.invoices.pdf(id);
+  }
+
   /** Comisiones de un mes (por defecto el actual, hora de Ecuador), por vendedor. */
   @UseGuards(PlatformGuard)
   @Get('comisiones')
@@ -431,6 +468,7 @@ export class PlatformController {
     SubscriptionsService,
     SellersService,
     CommissionsService,
+    SubscriptionInvoicesService,
     { provide: Mailer, useClass: BrevoMailer },
   ],
 })

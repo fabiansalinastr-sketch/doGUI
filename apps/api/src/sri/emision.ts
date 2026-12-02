@@ -23,6 +23,7 @@ export interface NuevoComprobante {
   creditNoteId?: string;
   saleId?: string;
   voidSaleId?: string;
+  subscriptionPaymentId?: string;
 }
 
 /** Ambiente activo del negocio, o null si no emite al SRI (apagado o sin firma). */
@@ -71,6 +72,7 @@ export async function registrarComprobante(
       creditNoteId: c.creditNoteId,
       saleId: c.saleId,
       voidSaleId: c.voidSaleId,
+      subscriptionPaymentId: c.subscriptionPaymentId,
     },
   });
 }

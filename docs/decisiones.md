@@ -1104,3 +1104,19 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   naranja intacta); el original sigue para fondos claros.
 - **Sin «(s)» en los textos**: `plural(n, singular, plural)` pasa a `@dogui/shared` y la usan la web
   y la API («1 plato», «3 platos»; «Hay 1 cuenta generada… Cóbrala»). Unos 25 textos corregidos.
+
+## Factura automática de las suscripciones
+
+- **2026-12-02 · doGui factura como un negocio más.** En la plataforma se elige qué cuenta de
+  negocio es «doGui» (`platform_config.issuerRestaurantId`): su RUC, razón social, dirección, firma
+  .p12 y ambiente se configuran en su propia Administración → Ajustes y SRI. Así se reusa todo el
+  camino del SRI (firma, envío, autorización, reintentos, PDF y correo) sin duplicarlo.
+- **Cada pago registrado emite su factura** (`electronic_docs.subscriptionPaymentId`) con la
+  numeración de la cuenta de doGui. Comprador fijado al registrar el pago: el RUC del negocio (o su
+  cédula), si no consumidor final, que el SRI solo acepta hasta $50 (el anual de $230 pide el RUC).
+  Línea «Suscripción doGui, plan mensual (del … al …)», precio con IVA 15 % incluido.
+- **El pago nunca depende de la factura**: si no hay emisor, le falta la firma o el comprador no
+  tiene RUC, el pago queda registrado y la plataforma dice por qué no se facturó; «Emitir factura»
+  la emite después con los datos actuales del negocio.
+- La factura aparece en el historial de pagos (número, estado, PDF) y entre los comprobantes de la
+  cuenta de doGui; al autorizarse, el PDF y el XML llegan al correo del dueño.

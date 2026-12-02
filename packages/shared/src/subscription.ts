@@ -143,7 +143,21 @@ export interface SubscriptionPaymentDto {
   adminEmail: string | null;
   /** Comisión que este pago generó al vendedor del negocio (0 = ninguna). */
   commissionCents: number;
+  /** Factura electrónica de doGui por este pago (null = no se emitió). */
+  invoice: SubscriptionInvoiceDto | null;
   createdAt: string;
+}
+
+export interface SubscriptionInvoiceDto {
+  docId: string;
+  /** 001-001-000000123 */
+  number: string;
+  /** PENDIENTE | RECIBIDA | AUTORIZADO | DEVUELTA | NO_AUTORIZADO */
+  status: string;
+  environment: 'PRUEBAS' | 'PRODUCCION';
+  authorizedAt: string | null;
+  emailedAt: string | null;
+  emailTo: string | null;
 }
 
 export interface RegisterPaymentRequest {
@@ -159,6 +173,22 @@ export interface RegisterPaymentResponse {
   subscription: SubscriptionDto;
   /** Se reactivó porque estaba suspendido por falta de pago. */
   reactivated: boolean;
+  /** Por qué no se emitió la factura (null = se emitió o se está emitiendo). */
+  invoiceNotice: string | null;
+}
+
+/** Cuenta de doGui que factura las suscripciones y si está lista para emitir. */
+export interface BillingIssuerDto {
+  issuer: {
+    id: string;
+    name: string;
+    ruc: string | null;
+    /** APAGADO | PRUEBAS | PRODUCCION */
+    environment: string;
+    hasCert: boolean;
+    /** Lo que falta para poder facturar (vacío = lista). */
+    problems: string[];
+  } | null;
 }
 
 /** Fijar el vencimiento a mano (cortesía, prueba más larga) o quitar el plan (paidUntil null). */

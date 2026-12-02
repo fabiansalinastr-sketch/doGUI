@@ -23,11 +23,12 @@ import {
   SUSPENSION_POR_PAGO,
   TIMEZONE,
 } from '@dogui/shared';
-import { type SubscriptionPayment } from '@prisma/client';
+import { type ElectronicDoc, type SubscriptionPayment } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { Mailer } from '../sri/mailer';
 import { type PlatformAdminContext } from './platform-auth';
 import { PlatformService } from './platform.service';
+import { buyerOf, SubscriptionInvoicesService, toInvoiceDto } from './subscription-invoices';
 
 const DAY_MS = 86_400_000;
 const EVERY_MS = 30 * 60_000;
@@ -37,7 +38,9 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const fecha = (d: Date) =>
   new Intl.DateTimeFormat('es-EC', { dateStyle: 'long', timeZone: TIMEZONE }).format(d);
 
-function toPaymentDto(p: SubscriptionPayment): SubscriptionPaymentDto {
+function toPaymentDto(
+  p: SubscriptionPayment & { electronic?: ElectronicDoc | null },
+): SubscriptionPaymentDto {
   return {
     id: p.id,
     plan: p.plan as PaidPlan,
@@ -51,6 +54,7 @@ function toPaymentDto(p: SubscriptionPayment): SubscriptionPaymentDto {
     note: p.note,
     adminEmail: p.adminEmail,
     commissionCents: p.commissionCents,
+    invoice: toInvoiceDto(p.electronic),
     createdAt: p.createdAt.toISOString(),
   };
 }
@@ -70,6 +74,7 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
     private readonly prisma: PrismaService,
     private readonly platform: PlatformService,
     private readonly mailer: Mailer,
+    private readonly invoices: SubscriptionInvoicesService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -88,6 +93,7 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
     const rows = await this.prisma.subscriptionPayment.findMany({
       where: { restaurantId },
       orderBy: { createdAt: 'desc' },
+      include: { electronic: true },
     });
     return rows.map(toPaymentDto);
   }
@@ -119,6 +125,12 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
       ? commissionFor(dto.plan, paidMonthsBefore)
       : { kind: null, cents: 0 };
     const reactivate = !!r.suspendedAt && r.suspendedReason === SUSPENSION_POR_PAGO;
+    // Comprador de la factura de doGui: el negocio, con el correo de su dueño.
+    const owner = await this.prisma.user.findFirst({
+      where: { restaurantId, role: 'DUENO', active: true, deletedAt: null, email: { not: null } },
+      orderBy: { createdAt: 'asc' },
+      select: { email: true },
+    });
 
     const [payment, updated] = await this.prisma.$transaction([
       this.prisma.subscriptionPayment.create({
@@ -135,6 +147,7 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
           sellerId: r.sellerId,
           commissionKind: commission.kind,
           commissionCents: commission.cents,
+          ...buyerOf(r, owner?.email ?? null),
         },
       }),
       this.prisma.restaurant.update({
@@ -174,10 +187,17 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
           ]
         : []),
     ]);
+    // La factura se emite después del pago: si falla, el pago queda registrado igual.
+    const invoiceNotice = await this.invoices.issueSafely(payment.id);
+    const withDoc = await this.prisma.subscriptionPayment.findUniqueOrThrow({
+      where: { id: payment.id },
+      include: { electronic: true },
+    });
     return {
-      payment: toPaymentDto(payment),
+      payment: toPaymentDto(withDoc),
       subscription: subscriptionOf(updated.plan, updated.paidUntil, now),
       reactivated: reactivate,
+      invoiceNotice,
     };
   }
 

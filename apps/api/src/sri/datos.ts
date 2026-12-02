@@ -19,6 +19,7 @@ import {
 
 type Db = Prisma.TransactionClient;
 type Doc = {
+  restaurantId: string;
   kind: string;
   accessKey: string;
   sequential: number;
@@ -28,11 +29,17 @@ type Doc = {
   creditNoteId: string | null;
   saleId: string | null;
   voidSaleId: string | null;
+  subscriptionPaymentId?: string | null;
 };
 
 export class DatosError extends Error {}
 
-const FORMA_PAGO: Record<string, string> = { EFECTIVO: '01', TARJETA: '19', TRANSFERENCIA: '20' };
+const FORMA_PAGO: Record<string, string> = {
+  EFECTIVO: '01',
+  TARJETA: '19',
+  TRANSFERENCIA: '20',
+  OTRO: '20',
+};
 
 export function emisorDe(r: Restaurant): Emisor {
   const faltan: string[] = [];
@@ -195,6 +202,46 @@ export async function xmlDe(db: Db, doc: Doc): Promise<string> {
     secuencial: doc.sequential,
     fechaEmision: doc.issuedAt,
   };
+
+  // Factura de doGui por la suscripción: emisor = cuenta de doGui (doc.restaurantId), comprador =
+  // el negocio que pagó (fijado al registrar el pago). Precio con IVA incluido.
+  if (doc.subscriptionPaymentId) {
+    const p = await db.subscriptionPayment.findUniqueOrThrow({
+      where: { id: doc.subscriptionPaymentId },
+    });
+    const r = await db.restaurant.findUniqueOrThrow({ where: { id: doc.restaurantId } });
+    const ivaRateBp = Math.round((p.ivaCents * 10_000) / p.baseCents);
+    const desde = p.periodStart.toLocaleDateString('es-EC', { timeZone: r.timezone });
+    const hasta = p.periodEnd.toLocaleDateString('es-EC', { timeZone: r.timezone });
+    return facturaXml({
+      ...base,
+      timeZone: r.timezone,
+      emisor: emisorDe(r),
+      comprador: compradorDe({
+        customerIdType: p.buyerIdType ?? 'CONSUMIDOR_FINAL',
+        customerIdNumber: p.buyerIdNumber ?? '',
+        customerName: p.buyerName ?? '',
+        customerEmail: p.buyerEmail,
+        customerPhone: null,
+      }),
+      lineas: [
+        {
+          codigo: p.plan === 'ANUAL' ? 'DOGUI-ANUAL' : 'DOGUI-MES',
+          descripcion: `Suscripción doGui, plan ${p.plan === 'ANUAL' ? 'anual' : 'mensual'} (${desde} a ${hasta})`,
+          cantidad: 1,
+          brutoCents: p.totalCents,
+          ivaRateBp,
+        },
+      ],
+      tarifas: [
+        { ivaRateBp, grossCents: p.totalCents, baseCents: p.baseCents, ivaCents: p.ivaCents },
+      ],
+      pricesIncludeIva: true,
+      propinaCents: 0,
+      totalCents: p.totalCents,
+      pagos: pagosDe([{ method: p.method, amountCents: p.totalCents }], p.totalCents),
+    });
+  }
 
   if (doc.invoiceId || doc.creditNoteId) {
     const invoice = doc.invoiceId

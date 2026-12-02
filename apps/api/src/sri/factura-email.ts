@@ -32,6 +32,12 @@ export async function destinoDe(
   db: Db,
   d: ElectronicDoc,
 ): Promise<{ email: string | null; name: string; totalCents: number }> {
+  if (d.subscriptionPaymentId) {
+    const p = await db.subscriptionPayment.findUniqueOrThrow({
+      where: { id: d.subscriptionPaymentId },
+    });
+    return { email: p.buyerEmail, name: p.buyerName ?? '', totalCents: p.totalCents };
+  }
   if (d.invoiceId || d.creditNoteId) {
     const inv = d.invoiceId
       ? await db.invoice.findUniqueOrThrow({

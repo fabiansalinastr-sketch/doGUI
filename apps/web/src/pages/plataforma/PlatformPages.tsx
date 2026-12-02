@@ -48,6 +48,7 @@ import {
   platformLogin,
   readPlatformSession,
 } from './platformApi';
+import { BillingIssuerCard } from './BillingIssuerCard';
 import { CommissionsSection } from './CommissionsSection';
 import { SellersSection } from './SellersSection';
 import { SubscriptionLine, SubscriptionModal } from './SubscriptionModal';
@@ -243,6 +244,7 @@ export function PlatformPage() {
             </div>
 
             <BackupStatus last={data.lastBackup} />
+            <BillingIssuerCard restaurants={data.restaurants} />
 
             <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Sección">
               {(
