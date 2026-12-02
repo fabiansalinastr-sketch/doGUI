@@ -1098,3 +1098,7 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   neutro; barras de pestañas sin barra de desplazamiento visible (ya tienen la flecha); botón de
   archivo .p12 con el estilo de la app; en celular el encabezado aprieta su espaciado para que
   quepa «Administración».
+- **Pantalla de ingreso con los colores de la app**: dejó el fondo blanco, el azul marino #0b2a57
+  y el naranja #ef6210 propios; ahora es grafito con el naranja de la marca solo en «Ingresar» y en
+  los íconos. El nombre «doGui» usa una versión clara del logo (`dogui-nombre-claro.svg`, la G
+  naranja intacta); el original sigue para fondos claros.

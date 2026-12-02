@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 7 556 148" role="img" aria-label="doGui">
+  <title>doGui</title>
+  <defs>
+    <linearGradient id="dg-texto" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="150">
+      <stop offset="0" stop-color="#efedea"/>
+      <stop offset="1" stop-color="#c4c0b9"/>
+    </linearGradient>
+    <linearGradient id="dg-g" gradientUnits="userSpaceOnUse" x1="300" y1="14" x2="350" y2="152">
+      <stop offset="0" stop-color="#ffab0b"/>
+      <stop offset="0.5" stop-color="#fd7f05"/>
+      <stop offset="1" stop-color="#f74a04"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#dg-texto)">
+    <!-- d: panza (elipse) + tallo, menos el hueco -->
+    <path d="M14.1 95.8A59.75 50.5 0 1 1 133.6 95.8A59.75 50.5 0 1 1 14.1 95.8ZM98.3 12.5H133.6V95.8H98.3ZM46.6 95.8A25.85 24.7 0 1 0 98.3 95.8A25.85 24.7 0 1 0 46.6 95.8Z"/>
+    <!-- o -->
+    <path d="M138.5 95.6A59.8 51.05 0 1 1 258.1 95.6A59.8 51.05 0 1 1 138.5 95.6ZM169.5 95.8A28.5 24.7 0 1 0 226.5 95.8A28.5 24.7 0 1 0 169.5 95.8Z"/>
+    <!-- u -->
+    <path d="M417.7 44.5H451.6V95.8A17.95 24.7 0 0 0 487.5 95.8V44.5H521.5V95.8A51.9 50.8 0 0 1 417.7 95.8Z"/>
+    <!-- i: tallo y punto -->
+    <path d="M531.5 49.5H565.5V145.9H531.5Z"/>
+    <circle cx="548.9" cy="27.7" r="18.5"/>
+  </g>
+  <!-- G -->
+  <path fill="url(#dg-g)" d="M336 13.6H408.8L387.6 45.3H340A39.7 39.7 0 0 0 322.2 120.5H350C362 120.5 371 112 372 99H327L342 67.7H411V88A73 64 0 0 1 338 152A73 64 0 0 1 265 88C265 46 297 13.6 336 13.6Z"/>
+</svg>
