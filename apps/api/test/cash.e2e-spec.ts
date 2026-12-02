@@ -397,7 +397,7 @@ describe('Caja: cuentas, cobro y cierre (e2e)', () => {
       .set(bearer(sa.cashier))
       .send({ countedCashCents: 0 })
       .expect(409);
-    expect(res.body.message).toMatch(/1 cuenta\(s\) generadas sin cobrar/);
+    expect(res.body.message).toMatch(/Hay 1 cuenta generada sin cobrar/);
     const ov = await billing(
       (
         await prisma.order.findFirstOrThrow({

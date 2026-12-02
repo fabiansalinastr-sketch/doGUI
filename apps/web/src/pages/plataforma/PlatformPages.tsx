@@ -1,4 +1,5 @@
 import {
+  plural,
   formatCents,
   homeFor,
   type PlatformCreateRestaurantRequest,
@@ -512,7 +513,7 @@ function RestaurantCard({
           </div>
           <p className="flex items-center gap-1.5 text-sm text-slate-400">
             <Monitor className="h-4 w-4" aria-hidden />
-            {r.devices} dispositivo(s) vinculado(s)
+            {plural(r.devices, 'dispositivo vinculado', 'dispositivos vinculados')}
           </p>
         </div>
 
@@ -1002,7 +1003,9 @@ function ResetPasswordModal({
           </dl>
           <p className="text-sm text-slate-400">
             {result.sessionsClosed > 0
-              ? `Se cerraron ${result.sessionsClosed} sesión(es) abiertas. `
+              ? result.sessionsClosed === 1
+                ? 'Se cerró 1 sesión abierta. '
+                : `Se cerraron ${result.sessionsClosed} sesiones abiertas. `
               : ''}
             El dueño puede cambiarla en Administrar → Usuarios.
           </p>

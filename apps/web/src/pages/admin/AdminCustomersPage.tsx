@@ -1,4 +1,5 @@
 import {
+  plural,
   type CustomerExportDto,
   type CustomerPrivacyItemDto,
   type OnlineOrderExportDto,
@@ -142,12 +143,12 @@ export function AdminCustomersPage() {
               </p>
               <p className="truncate text-sm text-slate-400">
                 {c.anonymized
-                  ? `Cliente anonimizado · ${c.invoicesCount} comprobante(s)`
+                  ? `Cliente anonimizado · ${plural(c.invoicesCount, 'comprobante', 'comprobantes')}`
                   : [
                       c.idNumber ? `${ID_LABEL[c.idType] ?? c.idType} ${c.idNumber}` : null,
                       c.phone,
                       c.email,
-                      `${c.invoicesCount} comprobante(s)`,
+                      plural(c.invoicesCount, 'comprobante', 'comprobantes'),
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -206,7 +207,7 @@ export function AdminCustomersPage() {
             <div className="mr-auto min-w-0">
               <p className="truncate font-bold">{p.name}</p>
               <p className="truncate text-sm text-slate-400">
-                {p.phone} · {p.ordersCount} pedido(s)
+                {p.phone} · {plural(p.ordersCount, 'pedido', 'pedidos')}
                 {p.openCount > 0 ? ` · ${p.openCount} en curso` : ''}
               </p>
             </div>

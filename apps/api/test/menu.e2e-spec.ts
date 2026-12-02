@@ -248,7 +248,7 @@ describe('Menú, estaciones, mesas y configuración (e2e)', () => {
         .set(bearer(sa.owner))
         .send({ active: false })
         .expect(409);
-      expect(res.body.message).toMatch(/Pásalos a otra estación/);
+      expect(res.body.message).toMatch(/1 plato. Pásalo a otra estación/);
       // Una estación sin platos sí.
       await http()
         .patch(`/api/stations/${parrillaId}`)

@@ -144,7 +144,8 @@ export function VentaPage() {
               {i.quantity} {i.productName}
               <span className="block pl-3 text-[10px]">
                 {i.variantLabel} · {formatCents(i.unitPriceCents)} c/u
-                {i.returnedQty > 0 && ` · cambiada(s): ${i.returnedQty}`}
+                {i.returnedQty > 0 &&
+                  ` · ${i.returnedQty === 1 ? 'cambiada' : 'cambiadas'}: ${i.returnedQty}`}
               </span>
             </span>
             <span className="shrink-0">{formatCents(i.totalCents)}</span>

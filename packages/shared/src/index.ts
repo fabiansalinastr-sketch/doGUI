@@ -29,3 +29,4 @@ export * from './sri';
 export * from './cocina';
 export * from './subscription';
 export * from './sellers';
+export * from './text';

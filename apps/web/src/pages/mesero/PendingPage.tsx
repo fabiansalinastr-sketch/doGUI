@@ -1,3 +1,4 @@
+import { plural } from '@dogui/shared';
 import { ArrowLeft, Check, Hourglass } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
@@ -111,7 +112,7 @@ function EntryCard({
         </p>
         <p className="text-sm text-slate-400">
           {e.userName.split(' ')[0]} · {formatTime(e.createdAt)}
-          {e.attempts > 0 ? ` · ${e.attempts} intento(s)` : ''}
+          {e.attempts > 0 ? ` · ${plural(e.attempts, 'intento', 'intentos')}` : ''}
         </p>
       </div>
       <ul className="text-lg">

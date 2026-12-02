@@ -186,7 +186,9 @@ export class CashSessionsService {
     const open = s.bills.filter((b) => b.status === 'ABIERTA').length;
     if (open > 0) {
       throw new ConflictException(
-        `Hay ${open} cuenta(s) generadas sin cobrar en esta caja. Cóbralas o deshaz la división antes de cerrar.`,
+        open === 1
+          ? 'Hay 1 cuenta generada sin cobrar en esta caja. Cóbrala o deshaz la división antes de cerrar.'
+          : `Hay ${open} cuentas generadas sin cobrar en esta caja. Cóbralas o deshaz la división antes de cerrar.`,
       );
     }
     const m = movements(s);

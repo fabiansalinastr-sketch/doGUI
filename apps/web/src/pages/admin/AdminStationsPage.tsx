@@ -1,4 +1,4 @@
-import { type StationDto } from '@dogui/shared';
+import { plural, type StationDto } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
 import { ErrorText, Field, Modal, MoveButtons, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
@@ -58,7 +58,7 @@ export function AdminStationsPage() {
             />
             <div className="min-w-0 flex-1">
               <p className={`text-lg font-bold ${s.active ? '' : 'text-slate-500'}`}>{s.name}</p>
-              <p className="text-sm text-slate-400">{s.dishCount} plato(s)</p>
+              <p className="text-sm text-slate-400">{plural(s.dishCount, 'plato', 'platos')}</p>
             </div>
             <button
               type="button"

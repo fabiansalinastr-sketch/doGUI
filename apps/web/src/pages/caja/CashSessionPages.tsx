@@ -1,5 +1,11 @@
 import { ArrowLeft, Check } from 'lucide-react';
-import { type CashSessionDto, formatCents, PAY_METHOD_LABELS, parseToCents } from '@dogui/shared';
+import {
+  plural,
+  type CashSessionDto,
+  formatCents,
+  PAY_METHOD_LABELS,
+  parseToCents,
+} from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
@@ -129,7 +135,9 @@ export function CashClosePage() {
             <Summary s={s} />
             {s.billsOpen > 0 && (
               <p className="rounded-xl bg-amber-500/15 p-3 font-semibold text-amber-200">
-                Hay {s.billsOpen} cuenta(s) generadas sin cobrar: cóbralas antes de cerrar.
+                {s.billsOpen === 1
+                  ? 'Hay 1 cuenta generada sin cobrar: cóbrala antes de cerrar.'
+                  : `Hay ${s.billsOpen} cuentas generadas sin cobrar: cóbralas antes de cerrar.`}
               </p>
             )}
             {s.driversPending.length > 0 && (
@@ -230,8 +238,10 @@ function Summary({ s }: { s: CashSessionDto }) {
     <section className="rounded-2xl bg-slate-900 p-5">
       <p className="mb-2 text-slate-400">
         Abierta a las {formatTime(s.openedAt)} por {s.openedByName}
-        {s.closedAt ? ` · cerrada a las ${formatTime(s.closedAt)}` : ''} · {s.billsPaid}{' '}
-        {store ? 'venta(s)' : 'cuenta(s) cobrada(s)'}
+        {s.closedAt ? ` · cerrada a las ${formatTime(s.closedAt)}` : ''} ·{' '}
+        {store
+          ? plural(s.billsPaid, 'venta', 'ventas')
+          : plural(s.billsPaid, 'cuenta cobrada', 'cuentas cobradas')}
       </p>
       {(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'] as const).map((m) =>
         row(PAY_METHOD_LABELS[m], formatCents(s.totalsByMethod[m])),
@@ -239,8 +249,8 @@ function Summary({ s }: { s: CashSessionDto }) {
       {s.creditNotesCount > 0 &&
         row(
           store
-            ? `Ya restado: devuelto en ${s.creditNotesCount} anulación(es)`
-            : `Ya restado: devuelto en ${s.creditNotesCount} nota(s) de crédito`,
+            ? `Ya restado: devuelto en ${plural(s.creditNotesCount, 'anulación', 'anulaciones')}`
+            : `Ya restado: devuelto en ${plural(s.creditNotesCount, 'nota de crédito', 'notas de crédito')}`,
           formatCents(-s.refundsCents),
         )}
       {row('Total cobrado', formatCents(s.totalCents), true)}

@@ -1,4 +1,4 @@
-import { homeFor, ROLE_LABELS } from '@dogui/shared';
+import { plural, homeFor, ROLE_LABELS } from '@dogui/shared';
 import { ArrowLeft, ChefHat, House, LayoutGrid, LogOut, Users } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -41,7 +41,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
     }
     if (mine > 0) {
       warnings.push(
-        `Tienes ${mine} envío(s) sin registrar. Quedarán guardados y se enviarán cuando vuelvas a entrar con tu PIN.`,
+        `Tienes ${plural(mine, 'envío', 'envíos')} sin registrar. Quedarán guardados y se enviarán cuando vuelvas a entrar con tu PIN.`,
       );
     }
     if (

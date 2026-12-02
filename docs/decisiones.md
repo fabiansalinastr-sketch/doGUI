@@ -1102,3 +1102,5 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   y el naranja #ef6210 propios; ahora es grafito con el naranja de la marca solo en «Ingresar» y en
   los íconos. El nombre «doGui» usa una versión clara del logo (`dogui-nombre-claro.svg`, la G
   naranja intacta); el original sigue para fondos claros.
+- **Sin «(s)» en los textos**: `plural(n, singular, plural)` pasa a `@dogui/shared` y la usan la web
+  y la API («1 plato», «3 platos»; «Hay 1 cuenta generada… Cóbrala»). Unos 25 textos corregidos.

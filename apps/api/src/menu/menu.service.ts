@@ -138,7 +138,9 @@ export class MenuService {
       });
       if (dishes > 0) {
         throw new ConflictException(
-          `La estación tiene ${dishes} plato(s). Pásalos a otra estación antes de desactivarla.`,
+          dishes === 1
+            ? 'La estación tiene 1 plato. Pásalo a otra estación antes de desactivarla.'
+            : `La estación tiene ${dishes} platos. Pásalos a otra estación antes de desactivarla.`,
         );
       }
     }

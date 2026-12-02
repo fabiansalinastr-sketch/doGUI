@@ -1,5 +1,6 @@
 import { Check, Printer } from 'lucide-react';
 import {
+  plural,
   type CustomerDto,
   formatCents,
   parseToCents,
@@ -354,8 +355,8 @@ export function PaymentModal({
             )}
             {found && (
               <p className="rounded-xl bg-emerald-950/60 p-3 text-emerald-200">
-                Cliente registrado: <b>{found.name ?? 'sin nombre'}</b> · {found.visits} visita(s) ·{' '}
-                {formatCents(found.totalSpentCents)}
+                Cliente registrado: <b>{found.name ?? 'sin nombre'}</b> ·{' '}
+                {plural(found.visits, 'visita', 'visitas')} · {formatCents(found.totalSpentCents)}
               </p>
             )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

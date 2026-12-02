@@ -120,7 +120,12 @@ async function main(): Promise<void> {
     } else {
       console.log('  Contraseña:   la que indicaste con --clave');
     }
-    if (r.sessionsClosed > 0) console.log(`  Se cerraron ${r.sessionsClosed} sesión(es) abiertas.`);
+    if (r.sessionsClosed > 0)
+      console.log(
+        r.sessionsClosed === 1
+          ? '  Se cerró 1 sesión abierta.'
+          : `  Se cerraron ${r.sessionsClosed} sesiones abiertas.`,
+      );
     console.log('');
   } finally {
     await prisma.$disconnect();

@@ -1,5 +1,5 @@
 import { ShoppingBag } from 'lucide-react';
-import { SocketEvents, type WebOrdersSummaryDto } from '@dogui/shared';
+import { plural, SocketEvents, type WebOrdersSummaryDto } from '@dogui/shared';
 import { NavLink } from 'react-router-dom';
 import { useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
@@ -24,7 +24,7 @@ export function WebOrdersButton() {
       className={({ isActive }) =>
         `${isActive ? 'btn-selected' : 'btn-secondary'} relative px-3 text-base`
       }
-      aria-label={`Pedidos online${d.nuevos ? `: ${d.nuevos} nuevo(s)` : ''}`}
+      aria-label={`Pedidos online${d.nuevos ? `: ${plural(d.nuevos, 'nuevo', 'nuevos')}` : ''}`}
       title="Pedidos online"
     >
       <ShoppingBag className="h-5 w-5" aria-hidden />

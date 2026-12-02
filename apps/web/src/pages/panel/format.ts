@@ -50,9 +50,8 @@ export function minutes(m: number | null): string {
   return `${m.toLocaleString('es-EC', { maximumFractionDigits: 1 })} min`;
 }
 
-export function plural(n: number, one: string, many: string): string {
-  return `${n.toLocaleString('es-EC')} ${n === 1 ? one : many}`;
-}
+// Vive en @dogui/shared para usarla en toda la app y en la API.
+export { plural } from '@dogui/shared';
 
 /** Monto con signo: "+$2,00", "−$7,75", "$0,00". */
 export function signedCents(cents: number): string {

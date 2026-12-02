@@ -1,5 +1,6 @@
 import { ArrowLeft, Check, Printer, TriangleAlert } from 'lucide-react';
 import {
+  plural,
   type BillDto,
   type BillingOverviewDto,
   type BillTotals,
@@ -163,8 +164,11 @@ export function BillPage() {
             </h2>
             {notDelivered > 0 && !closed && (
               <p className="rounded-xl bg-amber-500/15 p-2 font-semibold text-amber-200">
-                <TriangleAlert className={ic} aria-hidden /> {notDelivered} plato(s) aún no
-                entregado(s). Puedes cobrar igual.
+                <TriangleAlert className={ic} aria-hidden />{' '}
+                {notDelivered === 1
+                  ? '1 plato aún no entregado.'
+                  : `${notDelivered} platos aún no entregados.`}{' '}
+                Puedes cobrar igual.
               </p>
             )}
             <ul className="flex flex-col divide-y divide-slate-800">
@@ -259,7 +263,7 @@ export function BillPage() {
                         <p className="font-extrabold">Parte {idx + 1}</p>
                         <p className="text-sm text-slate-400">
                           {p.items.length
-                            ? `${p.items.length} plato(s)`
+                            ? plural(p.items.length, 'plato', 'platos')
                             : 'Sin platos: asígnale alguno'}
                         </p>
                         <p className="text-lg font-extrabold">{formatCents(p.totals.totalCents)}</p>

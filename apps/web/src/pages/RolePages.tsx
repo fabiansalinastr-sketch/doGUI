@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { type DishDto, formatCents } from '@dogui/shared';
+import { plural, type DishDto, formatCents } from '@dogui/shared';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
@@ -86,7 +86,7 @@ export function AvailabilityPanel() {
           </button>
         ))}
         <p className="ml-auto text-lg text-slate-400">
-          {outCount === 0 ? 'Todo disponible' : `${outCount} agotado(s)`}
+          {outCount === 0 ? 'Todo disponible' : plural(outCount, 'agotado', 'agotados')}
         </p>
       </div>
       <ErrorText>{action.error ?? error}</ErrorText>

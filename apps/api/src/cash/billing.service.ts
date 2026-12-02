@@ -168,7 +168,7 @@ export class BillingService {
   // ─────────────────────────── Generar / dividir ───────────────────────────
 
   /**
-   * Genera la(s) cuenta(s) de un pedido: una sola, partes iguales o por ítems. Si ya había una
+   * Genera las cuentas de un pedido: una sola, partes iguales o por ítems. Si ya había una
    * división sin cobrar, se reemplaza; si alguna parte ya se cobró, no se puede rehacer.
    */
   async createBills(orderId: string, dto: CreateBillsRequest): Promise<BillingOverviewDto> {

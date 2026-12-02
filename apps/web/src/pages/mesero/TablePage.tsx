@@ -1,5 +1,6 @@
 import { ArrowLeft, Check, Hourglass, Pencil, RotateCcw, UserRound } from 'lucide-react';
 import {
+  plural,
   formatCents,
   MAX_GUEST_NAME_LENGTH,
   normalizeGuestName,
@@ -372,7 +373,7 @@ export function TablePage() {
           {readyCount > 0 && (
             <div className="flex w-full items-center gap-3 rounded-xl bg-emerald-950/60 p-2 ring-1 ring-emerald-500">
               <p className="flex-1 font-bold text-emerald-300">
-                {readyCount} plato(s) listo(s) para llevar a la mesa
+                {plural(readyCount, 'plato listo', 'platos listos')} para llevar a la mesa
               </p>
               <button
                 type="button"

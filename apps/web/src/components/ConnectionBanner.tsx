@@ -1,3 +1,4 @@
+import { plural } from '@dogui/shared';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { useOnline } from '@/lib/network';
@@ -36,7 +37,7 @@ export function ConnectionBanner() {
       >
         Sin conexión
         {pending > 0
-          ? ` — ${pending} envío(s) guardado(s) en este dispositivo; se enviarán al volver la conexión.`
+          ? ` — ${plural(pending, 'envío guardado', 'envíos guardados')} en este dispositivo; se enviarán al volver la conexión.`
           : ' — puedes seguir tomando pedidos; se guardan en este dispositivo.'}
         {pending > 0 && link}
       </div>
@@ -49,7 +50,9 @@ export function ConnectionBanner() {
         role="alert"
         className="sticky top-0 z-50 bg-red-600 px-4 py-2 text-center text-base font-bold text-white"
       >
-        {errors} envío(s) no se pudieron registrar. Revísalos.
+        {errors === 1
+          ? '1 envío no se pudo registrar. Revísalo.'
+          : `${errors} envíos no se pudieron registrar. Revísalos.`}
         {link}
       </div>
     );
@@ -62,8 +65,8 @@ export function ConnectionBanner() {
         className="sticky top-0 z-50 bg-sky-600 px-4 py-2 text-center text-base font-bold text-white"
       >
         {syncing
-          ? `Enviando ${pending} pendiente(s)…`
-          : `${pending} envío(s) pendiente(s) de sincronizar.`}
+          ? `Enviando ${plural(pending, 'pendiente', 'pendientes')}…`
+          : `${plural(pending, 'envío pendiente', 'envíos pendientes')} de sincronizar.`}
         {link}
       </div>
     );
@@ -87,8 +90,8 @@ export function ConnectionBanner() {
         role="status"
         className="sticky top-0 z-50 bg-slate-700 px-4 py-2 text-center text-sm font-semibold text-slate-100"
       >
-        Hay {others.length} envío(s) de {names} sin enviar: se enviarán cuando vuelva a entrar con
-        su PIN.
+        Hay {plural(others.length, 'envío', 'envíos')} de {names} sin enviar: se enviarán cuando
+        vuelva a entrar con su PIN.
         {link}
       </div>
     );
