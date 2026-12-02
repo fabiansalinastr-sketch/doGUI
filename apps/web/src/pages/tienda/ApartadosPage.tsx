@@ -139,7 +139,7 @@ export function ApartadosPage() {
                   <>
                     <button
                       type="button"
-                      className="btn-primary text-base"
+                      className="btn-secondary text-base"
                       onClick={() => setCompleting({ l, clientId: uuid() })}
                     >
                       <ReceiptText className={ic} aria-hidden /> Liquidar{' '}

@@ -1091,3 +1091,10 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   el reloj usa la letra de la app (no monoespaciada) y «En preparación» pasa a «Preparando».
 - **Celular**: el logo se oculta y el título usa hasta dos líneas, para que siempre se vea la
   mesa («Mesa 3 · agregar a #7»).
+- **Tienda y administración (mismo criterio)**: interruptores «Activo/Disponible/Visible» en verde
+  suave con punto en lugar de bloque verde sólido (en listas se repetían mucho); «Agregar» al
+  escanear, «Liquidar» de cada apartado y «Cobrar» de los tickets de vendedores pasan a neutros
+  (queda un solo naranja por pantalla); categoría elegida del menú y ambiente elegido del SRI en
+  neutro; barras de pestañas sin barra de desplazamiento visible (ya tienen la flecha); botón de
+  archivo .p12 con el estilo de la app; en celular el encabezado aprieta su espaciado para que
+  quepa «Administración».

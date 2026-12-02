@@ -72,13 +72,16 @@ export function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`inline-flex min-h-touch min-w-[120px] items-center justify-center gap-2 rounded-xl px-4 font-bold transition active:scale-95 disabled:opacity-50 ${
-        checked ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-200'
+      className={`inline-flex min-h-touch min-w-[120px] items-center justify-center gap-2 rounded-xl px-4 font-semibold ring-1 ring-inset transition active:scale-95 disabled:opacity-50 ${
+        // Encendido: verde suave con punto, no un bloque sólido (en listas se repite mucho).
+        checked
+          ? 'bg-emerald-500/15 text-emerald-200 ring-emerald-400/40'
+          : 'bg-slate-800 text-slate-300 ring-slate-700'
       }`}
     >
       <span
         aria-hidden
-        className={`h-3 w-3 rounded-full ${checked ? 'bg-white' : 'bg-slate-400'}`}
+        className={`h-2.5 w-2.5 rounded-full ${checked ? 'bg-emerald-400' : 'bg-slate-500'}`}
       />
       {checked ? onLabel : offLabel}
     </button>

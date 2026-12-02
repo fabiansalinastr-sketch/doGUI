@@ -379,7 +379,7 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
                     {!seller && (
                       <button
                         type="button"
-                        className="btn-primary text-base"
+                        className="btn-secondary text-base"
                         disabled={ticket?.id === t.id}
                         onClick={() => loadTicket(t)}
                       >
@@ -465,7 +465,7 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
               aria-label="Código o nombre de la prenda"
               autoFocus
             />
-            <button type="submit" className="btn-primary shrink-0">
+            <button type="submit" className="btn-secondary shrink-0">
               <ScanLine className="h-5 w-5" aria-hidden /> Agregar
             </button>
           </form>

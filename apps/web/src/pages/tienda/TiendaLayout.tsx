@@ -73,7 +73,7 @@ export function TiendaLayout() {
         <nav
           ref={nav}
           onScroll={measure}
-          className="flex gap-2 overflow-x-auto border-b border-slate-800 bg-slate-950 px-4 py-2"
+          className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-slate-800 bg-slate-950 px-4 py-2"
           aria-label="Secciones de la tienda"
         >
           {(seller

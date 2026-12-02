@@ -195,7 +195,7 @@ export function AdminSriPage() {
               onClick={() => void setEnv(e.value)}
               className={`flex flex-col items-start gap-1 rounded-xl p-4 text-left ring-1 ${
                 d.environment === e.value
-                  ? 'bg-brand-600/20 ring-brand-400'
+                  ? 'bg-slate-100/10 ring-2 ring-slate-200'
                   : 'bg-slate-800 ring-slate-700 hover:ring-slate-500'
               }`}
             >
@@ -248,7 +248,7 @@ export function AdminSriPage() {
                 id={id}
                 type="file"
                 accept=".p12,.pfx,application/x-pkcs12"
-                className="rounded-xl bg-slate-800 p-3 text-base"
+                className="rounded-xl bg-slate-800 p-3 text-base text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-700 file:px-3 file:py-2 file:font-medium file:text-slate-100 hover:file:bg-slate-600"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />
             )}
