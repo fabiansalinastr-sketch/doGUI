@@ -40,7 +40,7 @@ export function DeliveryReport({ restaurant }: { restaurant: boolean }) {
             type="button"
             aria-pressed={p === preset}
             onClick={() => setPreset(p)}
-            className={`${p === preset ? 'btn-primary' : 'btn-secondary'} px-4 text-base`}
+            className={`${p === preset ? 'btn-selected' : 'btn-secondary'} px-4 text-base`}
           >
             {REPORT_PRESET_LABELS[p]}
           </button>

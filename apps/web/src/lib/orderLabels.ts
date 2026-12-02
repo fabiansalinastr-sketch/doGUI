@@ -8,8 +8,8 @@ export const TABLE_STATUS_LABELS: Record<TableStatus, string> = {
 
 export const TABLE_STATUS_STYLES: Record<TableStatus, string> = {
   LIBRE: 'bg-slate-900 ring-1 ring-slate-700 text-slate-200',
-  OCUPADA: 'bg-sky-900/70 ring-2 ring-sky-500 text-sky-50',
-  POR_COBRAR: 'bg-amber-900/70 ring-2 ring-amber-400 text-amber-50',
+  OCUPADA: 'bg-sky-950/60 ring-1 ring-sky-400/80 text-sky-50',
+  POR_COBRAR: 'bg-amber-950/60 ring-1 ring-amber-300/90 text-amber-50',
 };
 
 export const ITEM_STATUS_STYLES: Record<ItemStatus, string> = {

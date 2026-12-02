@@ -85,10 +85,15 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       {/* Solo en su pantalla de inicio: durante el servicio no estorba. */}
       {me.user.role === 'DUENO' && isHome && <SubscriptionNotice me={me} />}
       <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-slate-800 bg-slate-950/95 px-4 py-2 backdrop-blur">
-        <LogoMark className="h-9 w-9" />
+        {/* En celular el logo cede su espacio al título: siempre se ve en qué mesa se está. */}
+        <LogoMark className="hidden h-9 w-9 shrink-0 sm:block" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-bold leading-tight">{title}</h1>
-          <p className="truncate text-sm leading-tight text-slate-400">{me.restaurant.name}</p>
+          <h1 className="line-clamp-2 text-base font-bold leading-tight sm:truncate sm:text-lg">
+            {title}
+          </h1>
+          <p className="hidden truncate text-sm leading-tight text-slate-400 sm:block">
+            {me.restaurant.name}
+          </p>
         </div>
         <div className="hidden text-right sm:block">
           <p className="font-semibold leading-tight">{me.user.name}</p>
@@ -107,7 +112,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                 to={to}
                 end={to === '/mesero'}
                 className={({ isActive }) =>
-                  `${isActive ? 'btn-primary' : 'btn-secondary'} px-3 text-base`
+                  `${isActive ? 'btn-selected' : 'btn-secondary'} px-3 text-base`
                 }
               >
                 <Icon className="h-5 w-5" aria-hidden />
@@ -122,7 +127,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         {me.user.role === 'DUENO' && pathname !== home && (
           <NavLink
             to={home}
-            className="btn-primary px-3 text-base"
+            className="btn-secondary px-3 text-base"
             aria-label="Ir al inicio del dueño"
             title="Inicio"
           >

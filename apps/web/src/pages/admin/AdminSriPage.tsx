@@ -294,7 +294,7 @@ export function AdminSriPage() {
               key={v}
               type="button"
               onClick={() => setFilter(v)}
-              className={filter === v ? 'btn-primary' : 'btn-secondary'}
+              className={filter === v ? 'btn-selected' : 'btn-secondary'}
             >
               {label}
             </button>

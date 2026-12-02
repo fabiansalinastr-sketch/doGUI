@@ -1,3 +1,5 @@
+import colors from 'tailwindcss/colors';
+
 /** @type {import('tailwindcss').Config} */
 export default {
   // En pantallas táctiles el :hover se queda "pegado" tras tocar: solo se aplica con mouse.
@@ -6,6 +8,23 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Grafito cálido en lugar del gris azulado: más sobrio junto al naranja de la marca. El 500
+        // (texto secundario) da 5:1 sobre las tarjetas (900) y 5,5:1 sobre el fondo (950).
+        slate: {
+          50: '#f8f7f5',
+          100: '#efedea',
+          200: '#dedbd6',
+          300: '#c4c0b9',
+          400: '#a8a39b',
+          500: '#928d85',
+          600: '#66625c',
+          700: '#45423e',
+          800: '#2c2a28',
+          900: '#1d1c1a',
+          950: '#131211',
+        },
+        // Verde de «Listo»/«Entregado» con texto blanco: 600 más profundo para llegar a 5,5:1.
+        emerald: { ...colors.emerald, 600: '#047857', 700: '#065f46' },
         // Carta QR del cliente: colores del estilo elegido por el restaurante (variables CSS).
         carta: {
           bg: 'rgb(var(--carta-bg) / <alpha-value>)',
@@ -55,9 +74,21 @@ export default {
       },
       minHeight: { touch: '48px' },
       fontFamily: {
-        // Nunito en toda la app (la letra del logo); respaldo: la del sistema.
-        sans: ['Nunito', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        // Geist en la app: sobria y muy legible en tablet y caja. Nunito solo en el logo.
+        sans: ['Geist', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
         brand: ['Nunito', 'system-ui', 'sans-serif'],
+      },
+      // Pesos un escalón más livianos que los de Tailwind: la app usaba negritas en casi todo.
+      // Así «semibold» (botones, etiquetas) es 500, «bold» (nombres, totales) 600 y
+      // «extrabold» (cifras grandes, mesas en cocina) 650. Geist es variable: acepta cualquiera.
+      fontWeight: {
+        light: '300',
+        normal: '400',
+        medium: '500',
+        semibold: '500',
+        bold: '600',
+        extrabold: '650',
+        black: '700',
       },
       minWidth: { touch: '48px' },
     },

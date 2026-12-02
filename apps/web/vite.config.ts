@@ -31,8 +31,8 @@ export default defineConfig({
         start_url: '/',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#020617',
-        theme_color: '#020617',
+        background_color: '#131211',
+        theme_color: '#131211',
         // PNG para instalar en Android; SVG como respaldo nítido en el resto.
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

@@ -84,7 +84,7 @@ export function KdsPage() {
               <button
                 key={s.id}
                 type="button"
-                className="btn-primary h-28 text-3xl"
+                className="btn-secondary h-28 text-3xl"
                 onClick={() => choose(s.id)}
               >
                 {s.name}
@@ -104,14 +104,14 @@ export function KdsPage() {
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-4 py-2">
         <button
           type="button"
-          className={tab === 'pedidos' ? 'btn-primary' : 'btn-secondary'}
+          className={tab === 'pedidos' ? 'btn-selected' : 'btn-secondary'}
           onClick={() => setTab('pedidos')}
         >
           Pedidos
         </button>
         <button
           type="button"
-          className={tab === 'agotados' ? 'btn-primary' : 'btn-secondary'}
+          className={tab === 'agotados' ? 'btn-selected' : 'btn-secondary'}
           onClick={() => setTab('agotados')}
         >
           Disponibilidad
@@ -341,7 +341,7 @@ function TicketCard({
         </div>
         <div className="text-right">
           <p
-            className={`font-mono text-3xl font-extrabold tabular-nums ${late ? 'text-red-300' : warning ? 'text-amber-300' : 'text-slate-100'}`}
+            className={`text-3xl font-bold tabular-nums ${late ? 'text-red-300' : warning ? 'text-amber-300' : 'text-slate-100'}`}
             aria-label="Tiempo desde que llegó el pedido"
           >
             {formatClock(elapsed)}
@@ -437,13 +437,13 @@ function ItemAction({
           type="button"
           disabled={busy}
           onClick={() => onMark('EN_PREPARACION')}
-          className="btn h-14 flex-1 bg-amber-500 text-xl text-slate-950 hover:bg-amber-400"
+          className="btn h-14 flex-1 bg-slate-100 text-xl text-slate-950 hover:bg-white"
         >
           Preparar
         </button>
       ) : (
-        <span className="flex h-14 flex-1 items-center justify-center rounded-xl bg-amber-500/15 text-lg font-extrabold text-amber-300">
-          En preparación
+        <span className="flex h-14 flex-1 items-center justify-center rounded-xl bg-amber-500/15 px-2 text-center text-lg font-bold leading-tight text-amber-300">
+          Preparando
         </span>
       )}
       <button

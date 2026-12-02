@@ -187,7 +187,7 @@ export function BillPage() {
                           type="button"
                           onClick={() => setAssign({ ...assign, [i.id]: p })}
                           aria-label={`Parte ${p + 1}`}
-                          className={`h-11 w-11 rounded-lg font-extrabold ${(assign[i.id] ?? 0) === p ? 'bg-brand-700 text-white' : 'bg-slate-700'}`}
+                          className={`h-11 w-11 rounded-lg font-extrabold ${(assign[i.id] ?? 0) === p ? 'bg-slate-100 text-slate-950' : 'bg-slate-700'}`}
                         >
                           {p + 1}
                         </button>
@@ -217,7 +217,7 @@ export function BillPage() {
                       key={m}
                       type="button"
                       onClick={() => setMode(m)}
-                      className={mode === m ? 'btn-primary' : 'btn-secondary'}
+                      className={mode === m ? 'btn-selected' : 'btn-secondary'}
                     >
                       {label}
                     </button>

@@ -60,14 +60,14 @@ export function DiscountModal({
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          className={type === 'PORCENTAJE' ? 'btn-primary' : 'btn-secondary'}
+          className={type === 'PORCENTAJE' ? 'btn-selected' : 'btn-secondary'}
           onClick={() => setType('PORCENTAJE')}
         >
           Porcentaje (%)
         </button>
         <button
           type="button"
-          className={type === 'MONTO' ? 'btn-primary' : 'btn-secondary'}
+          className={type === 'MONTO' ? 'btn-selected' : 'btn-secondary'}
           onClick={() => setType('MONTO')}
         >
           Monto ($)

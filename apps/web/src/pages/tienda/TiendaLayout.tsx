@@ -85,7 +85,7 @@ export function TiendaLayout() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `${isActive ? 'btn-primary' : 'btn-secondary'} shrink-0 text-base`
+                `${isActive ? 'btn-selected' : 'btn-secondary'} shrink-0 text-base`
               }
             >
               <Icon className={ic} aria-hidden />

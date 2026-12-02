@@ -1073,3 +1073,21 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   lo pendiente; si después entra otro pago ese mes, vuelve a quedar pendiente la diferencia.
 - **Sin devoluciones todavía**: el contrato descuenta la comisión si el cliente pide la devolución
   de su primer pago, pero doGui aún no registra devoluciones de suscripción; se hace a mano.
+
+## Diseño: más sobrio y elegante (auditoría Impeccable)
+
+- **2026-12-01 · Letra Geist en la app; Nunito solo en el logo.** Geist es variable (100–900),
+  va dentro de la app (46 KB, funciona sin conexión). Elegida por el dueño; el detector de la skill
+  la marca como «muy usada», aviso aceptado.
+- **Pesos un escalón más livianos** (en `tailwind.config.js`): semibold = 500, bold = 600,
+  extrabold = 650. La app tenía unas 620 negritas contra 11 textos normales.
+- **Grafito cálido** en lugar del gris azulado (se redefine `slate`): el gris secundario pasa de
+  3,75:1 a 5:1 sobre las tarjetas (WCAG AA). Verde de «Listo» más profundo: texto blanco a 5,5:1.
+- **El naranja solo para la acción principal.** La opción elegida (pestañas, filtros, modo de
+  cobro, categorías) usa `btn-selected`, claro y neutro; «Inicio» del encabezado y la elección de
+  estación pasan a neutros; los precios de la carta del mesero dejan de ser naranja.
+- **Estados más calmos**: mesas ocupadas/por cobrar y «Listos para llevar» con borde fino y fondo
+  suave; títulos de caja neutros con un punto de color. En cocina «Preparar» es claro y neutro,
+  el reloj usa la letra de la app (no monoespaciada) y «En preparación» pasa a «Preparando».
+- **Celular**: el logo se oculta y el título usa hasta dos líneas, para que siempre se vea la
+  mesa («Mesa 3 · agregar a #7»).

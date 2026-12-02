@@ -71,7 +71,7 @@ export function AvailabilityPanel() {
         <button
           type="button"
           onClick={() => setStationId(null)}
-          className={stationId === null ? 'btn-primary' : 'btn-secondary'}
+          className={stationId === null ? 'btn-selected' : 'btn-secondary'}
         >
           Todas
         </button>
@@ -80,7 +80,7 @@ export function AvailabilityPanel() {
             key={s.id}
             type="button"
             onClick={() => setStationId(s.id)}
-            className={stationId === s.id ? 'btn-primary' : 'btn-secondary'}
+            className={stationId === s.id ? 'btn-selected' : 'btn-secondary'}
           >
             {s.name}
           </button>

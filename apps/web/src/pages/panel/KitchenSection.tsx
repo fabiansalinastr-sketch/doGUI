@@ -67,7 +67,7 @@ export function KitchenSection() {
               type="button"
               aria-pressed={p === preset}
               onClick={() => choose(p)}
-              className={`${p === preset ? 'btn-primary' : 'btn-secondary'} px-4 text-base`}
+              className={`${p === preset ? 'btn-selected' : 'btn-secondary'} px-4 text-base`}
             >
               {REPORT_PRESET_LABELS[p]}
             </button>

@@ -11,7 +11,7 @@ import {
 /** Componentes base de formulario y diálogo: grandes, de alto contraste y accesibles. */
 
 const inputClass =
-  'min-h-touch w-full rounded-xl border border-slate-700 bg-slate-950 px-4 text-lg text-slate-100 outline-none placeholder:text-slate-500 focus:border-brand-500 disabled:opacity-50';
+  'min-h-touch w-full rounded-xl border border-slate-700 bg-slate-950 px-4 text-lg text-slate-100 outline-none placeholder:text-slate-500 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 disabled:opacity-50';
 
 export function Field({
   label,

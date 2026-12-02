@@ -293,7 +293,7 @@ export function TablePage() {
                   key={n}
                   type="button"
                   onClick={() => setGuests(guests === n ? null : n)}
-                  className={`${guests === n ? 'btn-primary' : 'btn-secondary'} w-14`}
+                  className={`${guests === n ? 'btn-selected' : 'btn-secondary'} w-14`}
                 >
                   {n}
                 </button>

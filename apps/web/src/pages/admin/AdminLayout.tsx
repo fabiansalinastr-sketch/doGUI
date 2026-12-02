@@ -36,7 +36,7 @@ export function AdminLayout() {
             key={t.to}
             to={t.to}
             className={({ isActive }) =>
-              `${isActive ? 'btn-primary' : 'btn-secondary'} shrink-0 text-base`
+              `${isActive ? 'btn-selected' : 'btn-secondary'} shrink-0 text-base`
             }
           >
             {t.label}

@@ -22,7 +22,7 @@ export function WebOrdersButton() {
     <NavLink
       to="/pedidos-web"
       className={({ isActive }) =>
-        `${isActive ? 'btn-primary' : 'btn-secondary'} relative px-3 text-base`
+        `${isActive ? 'btn-selected' : 'btn-secondary'} relative px-3 text-base`
       }
       aria-label={`Pedidos online${d.nuevos ? `: ${d.nuevos} nuevo(s)` : ''}`}
       title="Pedidos online"

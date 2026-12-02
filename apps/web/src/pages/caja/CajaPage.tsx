@@ -39,7 +39,8 @@ export function CashBar({ session }: { session: CashSessionDto | null | undefine
   return (
     <section className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-slate-900 p-4">
       <div>
-        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-400">
+        <p className="flex items-center gap-2 text-sm font-medium text-emerald-300">
+          <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden />
           Caja abierta
         </p>
         <p className="text-slate-300">
@@ -96,7 +97,10 @@ function CajaRestaurantePage() {
         <TableRequests kinds={['CUENTA']} />
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-extrabold text-amber-300">Por cobrar ({toCharge.length})</h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-100">
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-300" aria-hidden />
+            Por cobrar <span className="font-normal text-slate-400">{toCharge.length}</span>
+          </h2>
           {toCharge.length === 0 && (
             <p className="rounded-2xl bg-slate-900 p-4 text-slate-400">
               Ninguna mesa pidió la cuenta.
@@ -106,7 +110,10 @@ function CajaRestaurantePage() {
         </section>
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-extrabold text-sky-300">Ocupadas ({occupied.length})</h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-100">
+            <span className="h-2.5 w-2.5 rounded-full bg-sky-400" aria-hidden />
+            Ocupadas <span className="font-normal text-slate-400">{occupied.length}</span>
+          </h2>
           <TableList tables={occupied} now={now} />
         </section>
       </div>
@@ -131,7 +138,7 @@ function TableList({
             to={`/caja/cuenta/${t.order!.id}`}
             className={`flex items-center gap-3 rounded-2xl p-4 transition active:scale-[0.98] ${
               highlight
-                ? 'bg-amber-900/60 ring-2 ring-amber-400'
+                ? 'bg-amber-950/60 ring-1 ring-amber-300/90'
                 : 'bg-slate-900 ring-1 ring-slate-700'
             }`}
           >

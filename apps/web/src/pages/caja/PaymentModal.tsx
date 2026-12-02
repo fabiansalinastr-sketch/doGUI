@@ -296,7 +296,7 @@ export function PaymentModal({
                 type="button"
                 disabled={blocked}
                 onClick={() => setIdType(t)}
-                className={`${idType === t ? 'btn-primary' : 'btn-secondary'} text-base`}
+                className={`${idType === t ? 'btn-selected' : 'btn-secondary'} text-base`}
               >
                 {ID_LABELS[t]}
               </button>
@@ -402,7 +402,7 @@ export function PaymentModal({
                       key={m}
                       type="button"
                       onClick={() => update(l.key, { method: m, received: '' })}
-                      className={`${l.method === m ? 'btn-primary' : 'btn-secondary'} px-2 text-base`}
+                      className={`${l.method === m ? 'btn-selected' : 'btn-secondary'} px-2 text-base`}
                     >
                       {PAY_METHOD_LABELS[m]}
                     </button>

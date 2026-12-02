@@ -127,7 +127,7 @@ function CategoryChip({
       aria-selected={active}
       onClick={onClick}
       className={`min-h-touch shrink-0 rounded-full px-5 font-semibold transition ${
-        active ? 'bg-brand-700 text-white' : 'bg-slate-800 text-slate-200'
+        active ? 'bg-slate-100 text-slate-950' : 'bg-slate-800 text-slate-200'
       }`}
     >
       {children}
@@ -145,12 +145,14 @@ function DishCard({
   renderAction?(dish: DishDto): React.ReactNode;
 }) {
   return (
-    <li className="flex items-start gap-3 rounded-2xl bg-slate-900 p-3 sm:p-4">
+    <li className="flex items-center gap-3 rounded-2xl bg-slate-900 p-3 sm:p-4">
       {withPhotos && <DishPhoto url={d.photoUrl} name={d.name} />}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-lg font-bold leading-tight">{d.name}</p>
-          <p className="shrink-0 text-lg font-bold text-brand-500">{formatCents(d.priceCents)}</p>
+          <p className="shrink-0 text-lg font-semibold tabular-nums text-slate-200">
+            {formatCents(d.priceCents)}
+          </p>
         </div>
         {d.description && <p className="mt-1 text-slate-300">{d.description}</p>}
         {d.ingredients.length > 0 && (

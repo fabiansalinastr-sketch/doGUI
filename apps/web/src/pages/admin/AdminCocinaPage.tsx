@@ -91,7 +91,7 @@ export function AdminCocinaPage() {
             role="tab"
             aria-selected={tab === v}
             onClick={() => setTab(v)}
-            className={tab === v ? 'btn-primary' : 'btn-secondary'}
+            className={tab === v ? 'btn-selected' : 'btn-secondary'}
           >
             {label}
           </button>

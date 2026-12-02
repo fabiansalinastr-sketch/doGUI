@@ -21,7 +21,7 @@ export function Wordmark({ size = 'lg' }: { size?: 'md' | 'lg' }) {
         className={lg ? 'h-20 w-20 drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)]' : 'h-14 w-14'}
       />
       <p
-        className={`font-brand font-extrabold leading-none tracking-tight text-[#d6d8db] ${
+        className={`font-brand font-[800] leading-none tracking-tight text-[#d6d8db] ${
           lg ? 'text-5xl' : 'text-4xl'
         }`}
       >

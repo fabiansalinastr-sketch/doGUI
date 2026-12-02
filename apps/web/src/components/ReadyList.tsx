@@ -63,8 +63,8 @@ export function ReadyList({ onlyMine }: { onlyMine: boolean }) {
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-2xl bg-emerald-950/60 p-3 ring-2 ring-emerald-500">
-      <h2 className="text-lg font-extrabold text-emerald-300">Listos para llevar</h2>
+    <section className="flex flex-col gap-2 rounded-2xl bg-emerald-950/60 p-3 ring-1 ring-emerald-400/70">
+      <h2 className="text-lg font-bold text-emerald-300">Listos para llevar</h2>
       <ErrorText>{error}</ErrorText>
       <ul className="flex flex-col gap-2">
         {groupReadyByTable(items).map((g) => (
