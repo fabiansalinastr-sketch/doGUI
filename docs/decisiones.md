@@ -1163,3 +1163,10 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - Solo estilos oscuros: un estilo claro exigiría revisar cada pantalla (avisos ámbar, verdes, rojos
   pensados para fondo oscuro). El equipo recuerda el último estilo para que el ingreso con PIN ya
   salga con los colores del negocio.
+
+## Logo del negocio al centro de los QR
+
+- **2026-12-03** · Los carteles QR de las mesas y el QR de la tienda online llevan el logo del
+  negocio (Ajustes) al centro, sobre un recuadro blanco (`QrWithLogo`). Para que se sigan leyendo,
+  los QR pasan a corrección de errores alta (nivel H, recupera hasta 30 %) y el logo ocupa el 22 %
+  del ancho (cerca del 7 % de los módulos). Sin logo, el QR sale igual que antes.

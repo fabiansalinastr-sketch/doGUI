@@ -1,6 +1,7 @@
 import { ArrowLeft, Printer, RefreshCw, TriangleAlert } from 'lucide-react';
 import { cartaStyleVars, type RestaurantSettingsDto, type TableQrListDto } from '@dogui/shared';
 import QRCode from 'qrcode';
+import { QrWithLogo } from '@/components/QrWithLogo';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorText } from '@/components/ui';
@@ -35,7 +36,8 @@ export function QrPostersPage() {
       qr.data.tables.map(async (t) => [
         t.tableId,
         await QRCode.toDataURL(`${cleanBase}/m/${t.token}`, {
-          errorCorrectionLevel: 'M',
+          // Nivel alto: el logo al centro no impide leerlo.
+          errorCorrectionLevel: 'H',
           margin: 1,
           width: 640,
           color: { dark: '#0b1020', light: '#ffffff' },
@@ -148,10 +150,11 @@ export function QrPostersPage() {
             <p className="carta-heading mt-1 text-2xl font-extrabold leading-tight">{name}</p>
             <div className="mt-4 rounded-2xl bg-white p-3">
               {images[t.tableId] ? (
-                <img
-                  src={images[t.tableId]}
+                <QrWithLogo
+                  src={images[t.tableId]!}
+                  logo={logo}
                   alt={`QR de ${t.tableName}`}
-                  className="h-52 w-52 [image-rendering:pixelated]"
+                  className="h-52 w-52"
                 />
               ) : (
                 <div className="h-52 w-52" />

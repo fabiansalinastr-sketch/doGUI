@@ -476,7 +476,8 @@
     width: 100%;
     padding-top: 20mm;
   }
-  body.imprimir-qr .tienda-qr img {
+  /* El QR (con el logo encima) crece a 12 cm en la hoja. */
+  body.imprimir-qr .tienda-qr .qr-logo {
     max-width: 120mm;
   }
 }

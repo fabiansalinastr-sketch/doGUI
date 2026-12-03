@@ -1,6 +1,12 @@
 import { Copy, ExternalLink, Printer } from 'lucide-react';
-import { parseToCents, type StoreOnlineSettingsDto, type WeekHours } from '@dogui/shared';
+import {
+  parseToCents,
+  type RestaurantSettingsDto,
+  type StoreOnlineSettingsDto,
+  type WeekHours,
+} from '@dogui/shared';
 import QRCode from 'qrcode';
+import { QrWithLogo } from '@/components/QrWithLogo';
 import { type FormEvent, useEffect, useState } from 'react';
 import { DeliveryZonesEditor } from '@/components/DeliveryZonesEditor';
 import { HoursEditor } from '@/components/HoursEditor';
@@ -42,6 +48,8 @@ const TEXT = {
 export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTAURANTE' }) {
   const t = TEXT[kind];
   const s = useApiGet<StoreOnlineSettingsDto>('/store-online');
+  // Logo del negocio (Ajustes) para ponerlo al centro del QR.
+  const logo = useApiGet<RestaurantSettingsDto>('/restaurant/settings').data?.logoUrl;
   const action = useAction();
   const [form, setForm] = useState<{
     online: boolean;
@@ -80,7 +88,8 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
   const url = s.data ? `${window.location.origin}${t.path}${s.data.slug}` : '';
   useEffect(() => {
     if (!url) return;
-    void QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 1, width: 720 }).then(setQr);
+    // Nivel alto: el logo al centro no impide leerlo.
+    void QRCode.toDataURL(url, { errorCorrectionLevel: 'H', margin: 1, width: 720 }).then(setQr);
   }, [url]);
 
   if (!form || !s.data) return <p className="text-slate-400">{s.error ?? 'Cargando…'}</p>;
@@ -289,7 +298,12 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
         {qr && (
           <div className="tienda-qr flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-center text-slate-900">
             <p className="text-lg font-extrabold">{t.qrTitle}</p>
-            <img src={qr} alt={`Código QR: ${t.title}`} className="w-full max-w-[260px]" />
+            <QrWithLogo
+              src={qr}
+              logo={logo}
+              alt={`Código QR: ${t.title}`}
+              className="w-full max-w-[260px]"
+            />
             <p className="text-sm font-semibold">{t.qrText}</p>
           </div>
         )}
