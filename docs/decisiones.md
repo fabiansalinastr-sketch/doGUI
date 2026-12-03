@@ -1124,3 +1124,15 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   plataforma): `dogui-icono-oscuro.svg`, con la D y la G en gris claro (el azul marino no se vería
   sobre negro) y el naranja intacto. El original de fondo blanco queda para los íconos de la app
   y fondos claros.
+
+## Delivery sin repartidor: «Lo llevo yo»
+
+- **2026-12-02 · Quien atiende puede llevar el pedido.** En Delivery, Pedidos web (tienda) y
+  Pedidos online (restaurante), la lista de repartidor ofrece «Lo llevo yo»: el dueño, la caja o
+  el mesero se asignan el envío a sí mismos aunque no haya repartidores creados. Asignárselo a
+  otro usuario que no sea repartidor sigue sin poderse.
+- Quien se lo asignó ve el aviso «Llevas N pedidos» y entra a **Mis entregas** (`/reparto`, ahora
+  también para caja y mesero) para salir, compartir su ubicación con el cliente, cobrar y marcar
+  entregado. Cada uno solo ve y mueve sus propias entregas; el dueño, todas.
+- En el resumen de Delivery aparece en la lista de repartidores mientras lleve pedidos, con su
+  efectivo por rendir en caja como cualquier repartidor.

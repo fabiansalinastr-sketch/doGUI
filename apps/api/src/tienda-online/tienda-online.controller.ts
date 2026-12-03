@@ -290,8 +290,12 @@ export class TiendaOnlineController {
   @Roles('CAJERO')
   @Post('store-orders/:id/driver')
   @HttpCode(200)
-  driver(@Param('id', UUID) id: string, @Body() dto: DriverDto): Promise<StoreOrderDto> {
-    return this.svc.assignDriver(id, dto.driverId);
+  driver(
+    @Param('id', UUID) id: string,
+    @Body() dto: DriverDto,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<StoreOrderDto> {
+    return this.svc.assignDriver(id, dto.driverId, actor);
   }
 
   @Roles('CAJERO')

@@ -326,6 +326,60 @@ describe('Delivery: zonas, repartidores y entregas (e2e)', () => {
     ).toEqual([]);
   });
 
+  it('sin repartidor, la caja se lo asigna a sí misma («Lo llevo yo») y lo entrega', async () => {
+    const otro = (
+      await pedir({
+        zoneId: centro.id,
+        phone: '0983333333',
+        items: [{ variantId, quantity: 1 }],
+      }).expect(200)
+    ).body as PublicStoreOrderDto;
+    const id = (
+      (await http().get('/api/store-orders').set(bearer(sa.cashier)).expect(200))
+        .body as StoreOrderDto[]
+    ).find((o) => o.number === otro.number)!.id;
+    // Asignárselo a otro usuario que no es repartidor sigue sin poderse; a sí mismo, sí.
+    await http()
+      .post(`/api/store-orders/${id}/driver`)
+      .set(bearer(sa.cashier))
+      .send({ driverId: a.waiter.id })
+      .expect(400);
+    const mine = (
+      await http()
+        .post(`/api/store-orders/${id}/driver`)
+        .set(bearer(sa.cashier))
+        .send({ driverId: a.cashier.id })
+        .expect(200)
+    ).body as StoreOrderDto;
+    expect(mine.driverId).toBe(a.cashier.id);
+    await http().post(`/api/store-orders/${id}/advance`).set(bearer(sa.cashier)).expect(200);
+
+    const jobs = (await http().get('/api/delivery/mine').set(bearer(sa.cashier)).expect(200))
+      .body as DeliveryJobDto[];
+    expect(jobs.map((j) => j.id)).toEqual([id]);
+    // El mesero no ve ni mueve la entrega de la caja.
+    expect(
+      (await http().get('/api/delivery/mine').set(bearer(sa.waiter)).expect(200)).body,
+    ).toEqual([]);
+    await http().post(`/api/delivery/store-orders/${id}/depart`).set(bearer(sa.waiter)).expect(403);
+
+    await http()
+      .post(`/api/delivery/store-orders/${id}/depart`)
+      .set(bearer(sa.cashier))
+      .expect(200);
+    const ov = (await http().get('/api/delivery/overview').set(bearer(sa.cashier)).expect(200))
+      .body as { drivers: { id: string; onRoad: number }[] };
+    expect(ov.drivers.find((d) => d.id === a.cashier.id)).toMatchObject({ onRoad: 1 });
+    const done = (
+      await http()
+        .post(`/api/delivery/store-orders/${id}/deliver`)
+        .set(bearer(sa.cashier))
+        .send({ collected: true })
+        .expect(200)
+    ).body as StoreOrderDto;
+    expect(done).toMatchObject({ status: 'ENTREGADO', collected: true });
+  });
+
   it('borrar una zona no cambia los pedidos; un repartidor con entregas no se borra', async () => {
     await http().delete(`/api/delivery-zones/${norte.id}`).set(bearer(sa.owner)).expect(204);
     const row = (

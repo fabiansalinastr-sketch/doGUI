@@ -451,13 +451,14 @@ export class WebOrdersService {
     return this.dto(id);
   }
 
-  async assignDriver(id: string, driverId: string | null): Promise<WebOrderDto> {
+  async assignDriver(id: string, driverId: string | null, actor: AuthUser): Promise<WebOrderDto> {
     const w = await this.find(id);
     if (w.delivery !== 'ENVIO') throw new BadRequestException('Este pedido se retira en el local.');
     if (w.status === 'ENTREGADO' || w.status === 'CANCELADO') {
       throw new ConflictException('Este pedido ya está cerrado.');
     }
-    if (driverId) {
+    // Sin repartidor, quien atiende puede llevarlo él mismo («Lo llevo yo»).
+    if (driverId && driverId !== actor.id) {
       const d = await this.tp.db.user.findFirst({
         where: { id: driverId, role: 'REPARTIDOR', active: true, deletedAt: null },
       });
@@ -476,7 +477,7 @@ export class WebOrdersService {
       where: {
         delivery: 'ENVIO',
         status: { in: ['ACEPTADO', 'ENVIADO'] },
-        ...(actor.role === 'REPARTIDOR' ? { driverId: actor.id } : { driverId: { not: null } }),
+        ...(actor.role === 'DUENO' ? { driverId: { not: null } } : { driverId: actor.id }),
       },
       orderBy: { createdAt: 'asc' },
       take: 100,
@@ -490,7 +491,7 @@ export class WebOrdersService {
   async driverJob(id: string, actor: AuthUser, status: WebOrderStatus) {
     const w = await this.tp.db.webOrder.findUnique({ where: { id }, include: INCLUDE });
     if (!w || w.delivery !== 'ENVIO') throw new NotFoundException('No se encontró la entrega.');
-    if (actor.role === 'REPARTIDOR' && w.driverId !== actor.id) {
+    if (actor.role !== 'DUENO' && w.driverId !== actor.id) {
       throw new ForbiddenException('Esta entrega es de otro repartidor.');
     }
     if (w.status !== status)

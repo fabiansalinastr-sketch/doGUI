@@ -127,6 +127,12 @@ class DeliverDto {
   collected?: boolean;
 }
 
+/**
+ * Quién puede llevar pedidos: el repartidor y, si no hay uno, quien atiende y se lo asignó
+ * («Lo llevo yo»). Cada uno solo ve y mueve sus propias entregas (el dueño, todas).
+ */
+const CARRIERS = ['REPARTIDOR', 'CAJERO', 'MESERO'] as const;
+
 /** Delivery: zonas (dueño), lista de repartidores (caja) y entregas (repartidor). */
 @Controller()
 export class DeliveryController {
@@ -169,7 +175,7 @@ export class DeliveryController {
     return this.svc.drivers();
   }
 
-  @Roles('REPARTIDOR')
+  @Roles(...CARRIERS)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('delivery/location')
   @HttpCode(200)
@@ -177,20 +183,20 @@ export class DeliveryController {
     return this.svc.updateLocation(actor, dto);
   }
 
-  @Roles('REPARTIDOR')
+  @Roles(...CARRIERS)
   @Get('delivery/mine')
   mine(@CurrentUser() actor: AuthUser): Promise<DeliveryJobDto[]> {
     return this.svc.mine(actor);
   }
 
-  @Roles('REPARTIDOR')
+  @Roles(...CARRIERS)
   @Post('delivery/store-orders/:id/depart')
   @HttpCode(200)
   depart(@Param('id', UUID) id: string, @CurrentUser() actor: AuthUser): Promise<StoreOrderDto> {
     return this.svc.depart(id, actor);
   }
 
-  @Roles('REPARTIDOR')
+  @Roles(...CARRIERS)
   @Post('delivery/store-orders/:id/deliver')
   @HttpCode(200)
   deliver(
@@ -201,14 +207,14 @@ export class DeliveryController {
     return this.svc.deliver(id, !!dto.collected, actor);
   }
 
-  @Roles('REPARTIDOR')
+  @Roles(...CARRIERS)
   @Post('delivery/web-orders/:id/depart')
   @HttpCode(200)
   departWeb(@Param('id', UUID) id: string, @CurrentUser() actor: AuthUser): Promise<WebOrderDto> {
     return this.svc.departWeb(id, actor);
   }
 
-  @Roles('REPARTIDOR')
+  @Roles(...CARRIERS)
   @Post('delivery/web-orders/:id/deliver')
   @HttpCode(200)
   deliverWeb(

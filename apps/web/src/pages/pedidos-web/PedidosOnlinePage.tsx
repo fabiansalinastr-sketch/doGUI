@@ -103,7 +103,9 @@ export function PedidosOnlinePage() {
               next === 'ACEPTADO'
                 ? 'Aceptar y enviar a cocina'
                 : next === 'ENVIADO'
-                  ? 'Salió (sin repartidor)'
+                  ? o.driverId
+                    ? 'Salió'
+                    : 'Salió (sin repartidor)'
                   : next === 'ENTREGADO'
                     ? o.delivery === 'RETIRO'
                       ? 'Lo retiró'
@@ -196,14 +198,19 @@ export function PedidosOnlinePage() {
                       className="w-auto min-w-48"
                     >
                       <option value="">Sin asignar</option>
-                      {o.driverId && !drivers.some((d) => d.id === o.driverId) && (
-                        <option value={o.driverId}>{o.driverName ?? 'Repartidor'}</option>
-                      )}
-                      {drivers.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))}
+                      {me && <option value={me.user.id}>Lo llevo yo</option>}
+                      {o.driverId &&
+                        o.driverId !== me?.user.id &&
+                        !drivers.some((d) => d.id === o.driverId) && (
+                          <option value={o.driverId}>{o.driverName ?? 'Repartidor'}</option>
+                        )}
+                      {drivers
+                        .filter((d) => d.id !== me?.user.id)
+                        .map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
                     </Select>
                     {drivers.length === 0 && me?.user.role === 'DUENO' && (
                       <Link to="/admin/usuarios" className="text-sm underline">
@@ -216,7 +223,7 @@ export function PedidosOnlinePage() {
                   <p className="text-sm text-slate-400">Repartidor: {o.driverName}</p>
                 )}
                 <div className="flex flex-wrap items-center gap-2">
-                  {label && !(next === 'ENVIADO' && o.driverId) && (
+                  {label && !(next === 'ENVIADO' && o.driverId && o.driverId !== me?.user.id) && (
                     <button
                       type="button"
                       className="btn-primary text-base"
@@ -226,7 +233,7 @@ export function PedidosOnlinePage() {
                       {label}
                     </button>
                   )}
-                  {next === 'ENVIADO' && o.driverId && (
+                  {next === 'ENVIADO' && o.driverId && o.driverId !== me?.user.id && (
                     <span className="text-sm text-slate-400">
                       {o.driverName} marca la salida desde su celular.
                     </span>

@@ -172,6 +172,21 @@ export class DeliveryService {
       })),
     ];
     const loc = new Map(locations.map((l) => [l.userId, l.updatedAt]));
+    // Quien atiende y se llevó un pedido («Lo llevo yo») también aparece en la lista.
+    const known = new Set(drivers.map((d) => d.id));
+    const others = [...new Set(all.map((o) => o.driverId))].filter(
+      (id): id is string => !!id && !known.has(id),
+    );
+    const carriers = others.length
+      ? [
+          ...drivers,
+          ...(await this.tp.db.user.findMany({
+            where: { id: { in: others } },
+            orderBy: { name: 'asc' },
+            select: { id: true, name: true },
+          })),
+        ]
+      : drivers;
     return {
       onlineEnabled: r.tiendaOnline,
       envioEnabled: r.tiendaEnvio,
@@ -180,7 +195,7 @@ export class DeliveryService {
       onRoad: all.filter((o) => o.onRoad).length,
       deliveredToday: all.filter((o) => o.deliveredToday).length,
       pendingCashCents: all.reduce((s, o) => s + o.pendingCash, 0),
-      drivers: drivers.map((d) => {
+      drivers: carriers.map((d) => {
         const mine = all.filter((o) => o.driverId === d.id);
         const at = loc.get(d.id);
         const age = at ? Math.round((now.getTime() - at.getTime()) / 1000) : null;
@@ -304,7 +319,7 @@ export class DeliveryService {
       where: {
         delivery: 'ENVIO',
         status: { in: OPEN },
-        ...(actor.role === 'REPARTIDOR' ? { driverId: actor.id } : { driverId: { not: null } }),
+        ...(actor.role === 'DUENO' ? { driverId: { not: null } } : { driverId: actor.id }),
       },
       orderBy: { createdAt: 'asc' },
       take: 100,
@@ -360,7 +375,7 @@ export class DeliveryService {
   private async ownJob(id: string, actor: AuthUser, status: string) {
     const o = await this.tp.db.storeOrder.findUnique({ where: { id } });
     if (!o || o.delivery !== 'ENVIO') throw new NotFoundException('No se encontró la entrega.');
-    if (actor.role === 'REPARTIDOR' && o.driverId !== actor.id) {
+    if (actor.role !== 'DUENO' && o.driverId !== actor.id) {
       throw new ForbiddenException('Esta entrega es de otro repartidor.');
     }
     if (o.status !== status)

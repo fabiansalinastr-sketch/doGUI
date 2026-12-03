@@ -168,14 +168,19 @@ export function PedidosWebPage() {
                     className="w-auto min-w-48"
                   >
                     <option value="">Sin asignar</option>
-                    {o.driverId && !drivers.some((d) => d.id === o.driverId) && (
-                      <option value={o.driverId}>{o.driverName ?? 'Repartidor'}</option>
-                    )}
-                    {drivers.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
+                    {me && <option value={me.user.id}>Lo llevo yo</option>}
+                    {o.driverId &&
+                      o.driverId !== me?.user.id &&
+                      !drivers.some((d) => d.id === o.driverId) && (
+                        <option value={o.driverId}>{o.driverName ?? 'Repartidor'}</option>
+                      )}
+                    {drivers
+                      .filter((d) => d.id !== me?.user.id)
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
                   </Select>
                   {drivers.length === 0 && (
                     <Link to="/admin/usuarios" className="text-sm underline">

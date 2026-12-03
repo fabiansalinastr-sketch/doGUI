@@ -3,6 +3,7 @@ import {
   type DeliveryOverviewDto,
   type DriverDto,
   formatCents,
+  plural,
   SocketEvents,
   type StoreOrderDto,
   WEB_ORDER_STAGE_LABELS,
@@ -113,7 +114,17 @@ export function DeliveryPage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTAURAN
   }
 
   const d = ov.data;
+  const myId = me?.user.id;
   const toAssign = toAssignOf(kind, orders.data ?? []);
+  // Pedidos que la persona se asignó a sí misma y siguen abiertos.
+  const mine = ((orders.data ?? []) as { driverId: string | null; status: string }[]).filter(
+    (o) =>
+      !!myId &&
+      o.driverId === myId &&
+      o.status !== 'ENTREGADO' &&
+      o.status !== 'CANCELADO' &&
+      o.status !== 'NUEVO',
+  ).length;
   const cards = d
     ? [
         { label: 'Por asignar', value: String(d.unassigned), warn: d.unassigned > 0 },
@@ -168,6 +179,18 @@ export function DeliveryPage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTAURAN
           .
         </p>
       )}
+      {mine > 0 && (
+        <p className="flex flex-wrap items-center gap-3 rounded-xl bg-emerald-950/40 px-4 py-3 text-emerald-100 ring-1 ring-emerald-800">
+          <Bike className={ic} aria-hidden />
+          <span className="mr-auto">
+            Llevas {plural(mine, 'pedido', 'pedidos')}: marca la salida y la entrega desde tus
+            entregas.
+          </span>
+          <Link to="/reparto" className="btn-secondary text-base">
+            Abrir mis entregas
+          </Link>
+        </p>
+      )}
       {d && d.toConfirm > 0 && (
         <p className="rounded-xl bg-sky-950/50 px-4 py-3 text-sky-100 ring-1 ring-sky-800">
           {d.toConfirm} pedido{d.toConfirm === 1 ? '' : 's'} con envío esperando confirmación en{' '}
@@ -190,7 +213,8 @@ export function DeliveryPage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTAURAN
         {d && d.drivers.length === 0 && (
           <p className="text-slate-400">
             Aún no tienes repartidores. Créalos en Usuarios con el rol «Repartidor»: entran con su
-            PIN en su celular y ven solo sus entregas.
+            PIN en su celular y ven solo sus entregas. Mientras tanto, elige «Lo llevo yo» en el
+            envío y llévalo tú.
           </p>
         )}
         <ul className="flex flex-col gap-2">
@@ -259,17 +283,20 @@ export function DeliveryPage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTAURAN
               </span>
               <Select
                 value=""
-                disabled={action.busy || (drivers.data ?? []).length === 0}
+                disabled={action.busy || !myId}
                 onChange={(e) => void assign(o.id, e.target.value)}
                 aria-label={`Repartidor del pedido #${o.number}`}
                 className="w-auto min-w-48"
               >
                 <option value="">Asignar repartidor…</option>
-                {(drivers.data ?? []).map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
+                {myId && <option value={myId}>Lo llevo yo</option>}
+                {(drivers.data ?? [])
+                  .filter((x) => x.id !== myId)
+                  .map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
               </Select>
             </li>
           ))}

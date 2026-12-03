@@ -200,8 +200,12 @@ export class WebOrdersController {
   @Roles('CAJERO', 'MESERO')
   @Post('web-orders/:id/driver')
   @HttpCode(200)
-  driver(@Param('id', UUID) id: string, @Body() dto: DriverDto): Promise<WebOrderDto> {
-    return this.svc.assignDriver(id, dto.driverId);
+  driver(
+    @Param('id', UUID) id: string,
+    @Body() dto: DriverDto,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<WebOrderDto> {
+    return this.svc.assignDriver(id, dto.driverId, actor);
   }
 }
 

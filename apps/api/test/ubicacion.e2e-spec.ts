@@ -131,7 +131,10 @@ describe('Delivery: ubicación del repartidor en vivo (e2e)', () => {
     expect(r.body).toEqual({ sharing: false });
     expect(await prisma.driverLocation.count({ where: { userId: driver.id } })).toBe(0);
     await send(token, { lat: 120, lng: 0 }).expect(400);
-    await send(sa.cashier, { lat: -2.17, lng: -79.9 }).expect(403);
+    // La caja puede llevar pedidos («Lo llevo yo»), pero sin uno en camino no se guarda nada.
+    expect((await send(sa.cashier, { lat: -2.17, lng: -79.9 }).expect(200)).body).toEqual({
+      sharing: false,
+    });
   });
 
   it('en camino: el cliente ve dónde va; otro repartidor no comparte nada', async () => {

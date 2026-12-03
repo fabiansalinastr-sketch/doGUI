@@ -532,14 +532,15 @@ export class TiendaOnlineService {
   }
 
   /** Asigna (o quita) el repartidor de un pedido con envío que sigue abierto. */
-  async assignDriver(id: string, driverId: string | null): Promise<StoreOrderDto> {
+  async assignDriver(id: string, driverId: string | null, actor: AuthUser): Promise<StoreOrderDto> {
     const o = await this.find(id);
     if (o.delivery !== 'ENVIO')
       throw new BadRequestException('Este pedido se retira en la tienda.');
     if (o.status === 'ENTREGADO' || o.status === 'CANCELADO') {
       throw new ConflictException('Este pedido ya está cerrado.');
     }
-    if (driverId) {
+    // Sin repartidor, quien atiende puede llevarlo él mismo («Lo llevo yo»).
+    if (driverId && driverId !== actor.id) {
       const d = await this.tp.db.user.findFirst({
         where: { id: driverId, role: 'REPARTIDOR', active: true, deletedAt: null },
       });

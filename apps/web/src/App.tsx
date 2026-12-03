@@ -409,7 +409,7 @@ export function App() {
             <Route
               path="/reparto"
               element={
-                <RequireAuth roles={['REPARTIDOR']}>
+                <RequireAuth roles={['REPARTIDOR', 'CAJERO', 'MESERO']}>
                   <RepartoPage />
                 </RequireAuth>
               }
