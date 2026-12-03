@@ -10,6 +10,7 @@ import {
   type AuthUser,
   type BillLine,
   calculateBill,
+  type CartaGameDto,
   type CartaRequestItem,
   type CreateWebOrderRequest,
   deliveryFee,
@@ -356,6 +357,27 @@ export class WebOrdersService {
         address: r.address,
         pagoInfo: r.tiendaPagoInfo,
       },
+      game: r.cartaGame ? await this.gameOf(r) : null,
+    };
+  }
+
+  /** Juego de la espera: fotos de los platos disponibles, con el estilo de la carta. */
+  private async gameOf(r: {
+    cartaStyle: string;
+    cartaColor: string | null;
+    logoUrl: string | null;
+  }): Promise<CartaGameDto> {
+    const dishes = await this.tp.db.dish.findMany({
+      where: { archivedAt: null, systemKind: null, available: true, photoUrl: { not: null } },
+      orderBy: { sortOrder: 'asc' },
+      select: { photoUrl: true },
+      take: 24,
+    });
+    return {
+      photos: dishes.map((d) => d.photoUrl!),
+      style: r.cartaStyle,
+      color: r.cartaColor,
+      logoUrl: r.logoUrl,
     };
   }
 

@@ -180,6 +180,8 @@ describe('Comprobante de transferencia en pedidos online (e2e)', () => {
         })
         .expect(200)
     ).body as PublicWebOrderDto;
+    // El seguimiento trae el juego de la espera con el estilo de la carta (sin fotos: dibujos).
+    expect(o.game).toMatchObject({ photos: [], style: expect.any(String) });
     const seen = (
       await subir(`/api/pedir-publico/pedido/${o.trackingToken}/comprobante`).expect(200)
     ).body as PublicWebOrderDto;

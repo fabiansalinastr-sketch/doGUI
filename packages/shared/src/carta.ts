@@ -103,6 +103,19 @@ export interface CartaDto {
   pricesIncludeIva: boolean;
   serviceRateBp: number;
   categories: { id: string; name: string; dishes: CartaDishDto[] }[];
+  /** Si el restaurante muestra el juego «Juega mientras esperas». */
+  game: boolean;
+}
+
+/**
+ * Juego de memoria para la espera: fotos de los platos (pueden ser menos de las necesarias; el
+ * juego completa con dibujos) y el estilo de la carta para pintarlo con los colores del negocio.
+ */
+export interface CartaGameDto {
+  photos: string[];
+  style: string;
+  color: string | null;
+  logoUrl: string | null;
 }
 
 export interface CartaRequestItem {

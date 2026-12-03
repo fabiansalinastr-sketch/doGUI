@@ -141,6 +141,26 @@ describe('Carta QR y pedidos para llevar (e2e)', () => {
     expect(((await http().get(`/api/carta/${token}`)).body as CartaDto).allowNotes).toBe(true);
   });
 
+  it('el juego «Juega mientras esperas» viene encendido y el dueño lo puede apagar', async () => {
+    expect(((await http().get(`/api/carta/${token}`)).body as CartaDto).game).toBe(true);
+    await http()
+      .patch('/api/restaurant/settings')
+      .set(bearer(sa.owner))
+      .send({ cartaGame: 'si' })
+      .expect(400);
+    await http()
+      .patch('/api/restaurant/settings')
+      .set(bearer(sa.owner))
+      .send({ cartaGame: false })
+      .expect(200);
+    expect(((await http().get(`/api/carta/${token}`)).body as CartaDto).game).toBe(false);
+    await http()
+      .patch('/api/restaurant/settings')
+      .set(bearer(sa.owner))
+      .send({ cartaGame: true })
+      .expect(200);
+  });
+
   let firstId = '';
   it('pide desde la mesa: queda «recibido» hasta que el mesero confirma', async () => {
     const r = (

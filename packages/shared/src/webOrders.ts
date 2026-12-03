@@ -2,7 +2,7 @@
  * Pedidos online del restaurante (domicilio y retiro): el cliente pide desde la carta online
  * (/pedir/<slug>); al aceptarlo pasa a cocina como un pedido «Para llevar».
  */
-import { type CartaDishDto, type CartaRequestItem } from './carta';
+import { type CartaDishDto, type CartaGameDto, type CartaRequestItem } from './carta';
 import { type GeoPoint, type LiveLocationDto, type PublicDeliveryZone } from './delivery';
 import { type OnlineStatus, type WeekHours } from './onlineHours';
 import { type OnlineOrdersSummaryDto } from './tiendaOnline';
@@ -133,6 +133,8 @@ export interface PublicWebOrderDto {
     address: string | null;
     pagoInfo: string | null;
   };
+  /** Juego «Juega mientras esperas» (null si el restaurante lo apagó). */
+  game: CartaGameDto | null;
 }
 
 // ─────────────────────────── Personal ───────────────────────────

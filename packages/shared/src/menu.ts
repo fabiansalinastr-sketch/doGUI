@@ -84,6 +84,8 @@ export interface RestaurantSettingsDto {
   qrMode: 'APAGADA' | 'VER' | 'PEDIR';
   /** Carta QR: el cliente puede escribir indicaciones libres (apagado por defecto). */
   cartaNotes: boolean;
+  /** Juego de memoria «Juega mientras esperas» en la carta QR y el seguimiento online. */
+  cartaGame: boolean;
   /** Carta QR: estilo, color de la marca (#rrggbb) y logo. */
   cartaStyle: string;
   cartaColor: string | null;

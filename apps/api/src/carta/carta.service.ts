@@ -124,6 +124,7 @@ export class CartaService {
         logoUrl: r.logoUrl,
         pricesIncludeIva: r.pricesIncludeIva,
         serviceRateBp: r.serviceEnabled ? r.serviceRateBp : 0,
+        game: r.cartaGame,
         categories: categories
           .filter((c) => c.dishes.length > 0)
           .map((c) => ({

@@ -1,4 +1,4 @@
-import { Check, MessageCircle, UtensilsCrossed } from 'lucide-react';
+import { Check, Gamepad2, MessageCircle, UtensilsCrossed } from 'lucide-react';
 import {
   formatCents,
   type PublicWebOrderDto,
@@ -11,12 +11,16 @@ import { OrderProofUpload } from '@/components/OrderProofUpload';
 
 // El mapa (y su librería) se descarga solo cuando el pedido va en camino.
 const LiveMap = lazy(() => import('@/components/LiveMap'));
+// El juego de la espera, solo si el cliente lo abre.
+const MemoryGame = lazy(() => import('./MemoryGame').then((m) => ({ default: m.MemoryGame })));
 
 /** Seguimiento de un pedido a domicilio o para retirar (enlace privado, sin cuenta). */
 export function PedidoWebPage() {
   const { slug = '', token = '' } = useParams<{ slug: string; token: string }>();
   const [o, setO] = useState<PublicWebOrderDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const closeGame = useCallback(() => setPlaying(false), []);
 
   const load = useCallback(() => {
     fetch(`/api/pedir-publico/pedido/${encodeURIComponent(token)}`)
@@ -133,6 +137,23 @@ export function PedidoWebPage() {
               />
             </section>
           )}
+        {o.game && !done && (
+          <button
+            type="button"
+            onClick={() => setPlaying(true)}
+            className="flex h-14 items-center gap-3 rounded-2xl bg-white px-4 text-left font-bold ring-1 ring-black/10 active:scale-[0.98]"
+          >
+            <Gamepad2 className="h-5 w-5 shrink-0 text-[#ef6210]" aria-hidden />
+            <span className="flex-1">Juega mientras esperas</span>
+            <span className="text-sm font-semibold text-slate-500">2 min</span>
+          </button>
+        )}
+        {playing && o.game && (
+          <Suspense fallback={null}>
+            <MemoryGame game={o.game} businessName={o.restaurant.name} onClose={closeGame} />
+          </Suspense>
+        )}
+
         {o.paid && (
           <p className="rounded-2xl bg-emerald-50 p-4 font-bold text-emerald-800 ring-1 ring-emerald-200">
             Pago recibido. ¡Gracias!

@@ -130,6 +130,10 @@ export class UpdateSettingsDto {
   cartaNotes?: boolean;
 
   @IsOptional()
+  @IsBoolean({ message: 'Indica si se muestra el juego en la carta (sí o no).' })
+  cartaGame?: boolean;
+
+  @IsOptional()
   @IsIn(Object.values(CartaStyle), { message: 'Estilo de la carta no válido.' })
   cartaStyle?: CartaStyle;
 
@@ -198,6 +202,7 @@ function toSettings(r: Restaurant): RestaurantSettingsDto {
     consumidorFinalLimitCents: r.consumidorFinalLimitCents,
     qrMode: r.qrMode as RestaurantSettingsDto['qrMode'],
     cartaNotes: r.cartaNotes,
+    cartaGame: r.cartaGame,
     cartaStyle: r.cartaStyle,
     cartaColor: r.cartaColor,
     logoUrl: r.logoUrl,

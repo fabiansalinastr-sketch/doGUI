@@ -45,6 +45,7 @@ interface Form {
   mainAddress: string;
   qrMode: QrMode;
   cartaNotes: boolean;
+  cartaGame: boolean;
   cartaStyle: string;
   cartaColor: string;
   logoUrl: string;
@@ -72,6 +73,7 @@ const toForm = (s: RestaurantSettingsDto): Form => ({
   mainAddress: s.mainAddress ?? '',
   qrMode: s.qrMode,
   cartaNotes: s.cartaNotes,
+  cartaGame: s.cartaGame,
   cartaStyle: s.cartaStyle,
   cartaColor: s.cartaColor ?? '',
   logoUrl: s.logoUrl ?? '',
@@ -124,6 +126,7 @@ export function AdminSettingsPage() {
           mainAddress: form.mainAddress.trim() || null,
           qrMode: form.qrMode,
           cartaNotes: form.cartaNotes,
+          cartaGame: form.cartaGame,
           cartaStyle: form.cartaStyle,
           cartaColor: form.cartaColor || null,
           logoUrl: form.logoUrl.trim() || null,
@@ -406,6 +409,20 @@ export function AdminSettingsPage() {
             <span className="text-sm text-slate-400">
               Si está en «No», la carta no muestra el campo «Indicaciones». Las notas rápidas de
               cada plato siguen saliendo.
+            </span>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="font-semibold">Juego mientras esperan</span>
+            <Toggle
+              checked={form.cartaGame}
+              onChange={(v) => set('cartaGame', v)}
+              label="Mostrar «Juega mientras esperas» en la carta y en los pedidos online"
+              onLabel="Visible"
+              offLabel="No"
+            />
+            <span className="text-sm text-slate-400">
+              Un juego de memoria con las fotos de tus platos y los colores de tu carta. Dura un par
+              de minutos y no pide datos al cliente.
             </span>
           </div>
           <Field

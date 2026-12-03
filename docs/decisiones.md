@@ -1185,3 +1185,16 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - El negocio ve el aviso «El cliente adjuntó el comprobante… Revisa en tu banco que llegó antes de
   confirmar» y el enlace «Ver comprobante». La foto no confirma el pago sola: una imagen se puede
   falsificar, así que la decisión sigue siendo del negocio.
+
+## «Juega mientras esperas»: juego de memoria en la carta
+
+- **2026-12-03** · La carta QR de la mesa y el seguimiento de los pedidos online del restaurante
+  muestran «Juega mientras esperas»: un juego de memoria de 12 cartas (6 parejas, 3 × 4, entra en
+  cualquier celular sin desplazar) con las fotos de los platos disponibles del negocio. Si hay menos
+  de 6 fotos, se completa con dibujos de comida. Se pinta con el estilo, el color y el logo de la
+  carta (el reverso de cada carta lleva el logo).
+- Todo pasa en el celular: no envía nada ni pide datos. El récord (movimientos y tiempo) se guarda
+  en el equipo por negocio. El código del juego se descarga solo si el cliente lo abre.
+- El dueño lo apaga en Ajustes → «Juego mientras esperan» (`restaurants.cartaGame`, encendido por
+  defecto). Se eligió memoria y no un juego de baraja (como el Cuarenta) porque se entiende sin
+  reglas, dura 1–2 minutos y se juega con una mano.

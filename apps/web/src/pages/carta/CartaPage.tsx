@@ -1,4 +1,4 @@
-import { BellRing, ClipboardList, Receipt, Search, ShoppingBag, X } from 'lucide-react';
+import { BellRing, ClipboardList, Gamepad2, Receipt, Search, ShoppingBag, X } from 'lucide-react';
 import {
   type CartaDto,
   type CartaRequestDto,
@@ -6,7 +6,7 @@ import {
   MAX_CARTA_UNITS,
   type TableRequestKind,
 } from '@dogui/shared';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CARTA_STYLES, cartaStyleKey, cartaStyleVars } from '@dogui/shared';
 import {
@@ -23,7 +23,11 @@ import { CartSheet, OrdersSheet } from './CartaSheets';
 import { DishViewer, type ViewerDish } from './DishViewer';
 import { CartaPhoto } from './CartaPhoto';
 
-type Sheet = { kind: 'dish'; index: number } | { kind: 'cart' } | { kind: 'orders' } | null;
+// El juego se descarga solo si el cliente lo abre.
+const MemoryGame = lazy(() => import('./MemoryGame').then((m) => ({ default: m.MemoryGame })));
+
+type Sheet =
+  { kind: 'dish'; index: number } | { kind: 'cart' } | { kind: 'orders' } | { kind: 'game' } | null;
 
 const isFinal = (r: CartaRequestDto) =>
   r.status === 'RECHAZADA' ||
@@ -87,6 +91,8 @@ export function CartaPage() {
       document.body.style.overflow = '';
     };
   }, [sheet]);
+
+  const closeSheet = useCallback(() => setSheet(null), []);
 
   const dishById = useMemo(
     () => new Map(carta?.categories.flatMap((c) => c.dishes.map((d) => [d.id, d] as const)) ?? []),
@@ -178,6 +184,9 @@ export function CartaPage() {
     c.dishes.map((d) => ({ ...d, categoryName: c.name })),
   );
   const compact = canOrder && units > 0;
+  const gamePhotos = carta.categories.flatMap((c) =>
+    c.dishes.flatMap((d) => (d.available && d.photoUrl ? [d.photoUrl] : [])),
+  );
   const inProgress = requests.filter((r) => r.kind === 'PEDIDO' && !isFinal(r)).length;
 
   return (
@@ -232,6 +241,17 @@ export function CartaPage() {
             className="carta-search h-12 w-full rounded-2xl bg-carta-line/[0.06] pl-12 pr-4 text-base text-carta-text ring-1 ring-inset ring-carta-line/10 placeholder:text-carta-faint focus:outline-none focus:ring-2 focus:ring-carta-accent"
           />
         </label>
+        {carta.game && (
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: 'game' })}
+            className="carta-pill mt-3 flex h-12 w-full items-center gap-3 rounded-2xl bg-carta-line/[0.06] px-4 text-left font-bold ring-1 ring-inset ring-carta-line/10 active:scale-[0.98]"
+          >
+            <Gamepad2 className="h-5 w-5 shrink-0 text-carta-accent-text" aria-hidden />
+            <span className="flex-1">Juega mientras esperas</span>
+            <span className="text-sm font-semibold text-carta-faint">2 min</span>
+          </button>
+        )}
       </header>
 
       <CategoryTabs categories={categories} />
@@ -380,6 +400,20 @@ export function CartaPage() {
       )}
       {sheet?.kind === 'orders' && (
         <OrdersSheet requests={requests} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.kind === 'game' && (
+        <Suspense fallback={null}>
+          <MemoryGame
+            game={{
+              photos: gamePhotos,
+              style: carta.style,
+              color: carta.color,
+              logoUrl: carta.logoUrl,
+            }}
+            businessName={carta.restaurantName}
+            onClose={closeSheet}
+          />
+        </Suspense>
       )}
     </Shell>
   );
