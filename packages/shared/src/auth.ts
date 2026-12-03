@@ -52,6 +52,9 @@ export interface RestaurantSummary {
   name: string;
   /** RESTAURANTE | TIENDA: decide qué pantallas ve el negocio. */
   businessType: 'RESTAURANTE' | 'TIENDA';
+  /** Estilo de las pantallas del personal y el color de la marca (null = naranja de doGui). */
+  appTheme: string;
+  brandColor: string | null;
   timezone: string;
   ivaRateBp: number;
   pricesIncludeIva: boolean;

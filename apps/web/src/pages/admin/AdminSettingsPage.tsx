@@ -9,6 +9,8 @@ import {
   TaxRegime,
 } from '@dogui/shared';
 import { type FormEvent, useEffect, useState } from 'react';
+import { AppThemePicker } from '@/components/AppThemePicker';
+import { useAuth } from '@/auth/useAuth';
 import { CartaStylePicker } from '@/components/CartaStylePicker';
 import { ErrorText, Field, Select, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
@@ -46,6 +48,8 @@ interface Form {
   cartaStyle: string;
   cartaColor: string;
   logoUrl: string;
+  appTheme: string;
+  appBrand: boolean;
 }
 
 const toForm = (s: RestaurantSettingsDto): Form => ({
@@ -71,12 +75,15 @@ const toForm = (s: RestaurantSettingsDto): Form => ({
   cartaStyle: s.cartaStyle,
   cartaColor: s.cartaColor ?? '',
   logoUrl: s.logoUrl ?? '',
+  appTheme: s.appTheme,
+  appBrand: s.appBrand,
 });
 
 export function AdminSettingsPage() {
   const settings = useApiGet<RestaurantSettingsDto>('/restaurant/settings');
   const action = useAction();
   const [form, setForm] = useState<Form | null>(null);
+  const store = useAuth().me?.restaurant.businessType === 'TIENDA';
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -120,6 +127,9 @@ export function AdminSettingsPage() {
           cartaStyle: form.cartaStyle,
           cartaColor: form.cartaColor || null,
           logoUrl: form.logoUrl.trim() || null,
+          appTheme: form.appTheme,
+          // Sin color de marca no hay nada que aplicar: queda el naranja de doGui.
+          appBrand: form.appBrand && !!form.cartaColor,
         },
       }),
     );
@@ -313,10 +323,14 @@ export function AdminSettingsPage() {
 
       <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
         <div>
-          <h2 className="text-xl font-bold">Estilo de la carta QR</h2>
+          <h2 className="text-xl font-bold">
+            {store ? 'Estilo de la tienda online' : 'Estilo de la carta QR'}
+          </h2>
           <p className="text-sm text-slate-400">
-            Cómo ven la carta tus clientes al escanear el QR de la mesa. Se aplica al guardar, sin
-            reimprimir los carteles.
+            {store
+              ? 'Cómo ven tus clientes la tienda online al escanear el QR o abrir el enlace.'
+              : 'Cómo ven la carta tus clientes al escanear el QR de la mesa.'}{' '}
+            Se aplica al guardar, sin reimprimir los carteles.
           </p>
         </div>
         <CartaStylePicker
@@ -331,6 +345,29 @@ export function AdminSettingsPage() {
               ...(patch.style !== undefined ? { cartaStyle: patch.style } : {}),
               ...(patch.color !== undefined ? { cartaColor: patch.color } : {}),
               ...(patch.logoUrl !== undefined ? { logoUrl: patch.logoUrl } : {}),
+            });
+          }}
+        />
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
+        <div>
+          <h2 className="text-xl font-bold">Estilo de las pantallas</h2>
+          <p className="text-sm text-slate-400">
+            Cómo se ve doGui para ti y tu personal (caja, ventas, administración
+            {store ? '' : ', meseros y cocina'}). Se aplica en todos los equipos al guardar.
+          </p>
+        </div>
+        <AppThemePicker
+          theme={form.appTheme}
+          useBrand={form.appBrand}
+          brandColor={form.cartaColor}
+          onChange={(patch) => {
+            setSaved(false);
+            setForm({
+              ...form,
+              ...(patch.theme !== undefined ? { appTheme: patch.theme } : {}),
+              ...(patch.useBrand !== undefined ? { appBrand: patch.useBrand } : {}),
             });
           }}
         />

@@ -14,6 +14,7 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  AppTheme,
   CartaStyle,
   HEX_COLOR_RE,
   QrMode,
@@ -138,6 +139,14 @@ export class UpdateSettingsDto {
   cartaColor?: string | null;
 
   @IsOptional()
+  @IsIn(Object.values(AppTheme), { message: 'Estilo de las pantallas no válido.' })
+  appTheme?: AppTheme;
+
+  @IsOptional()
+  @IsBoolean({ message: 'Indica si las pantallas usan el color de la marca (sí o no).' })
+  appBrand?: boolean;
+
+  @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsPhotoUrl()
   @MaxLength(500)
@@ -192,6 +201,8 @@ function toSettings(r: Restaurant): RestaurantSettingsDto {
     cartaStyle: r.cartaStyle,
     cartaColor: r.cartaColor,
     logoUrl: r.logoUrl,
+    appTheme: r.appTheme,
+    appBrand: r.appBrand,
     taxRegime: r.taxRegime as TaxRegime,
     keepsAccounting: r.keepsAccounting,
     specialTaxpayer: r.specialTaxpayer,

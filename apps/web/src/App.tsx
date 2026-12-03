@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
+import { AppThemeSync } from './components/AppThemeSync';
 import { AutoLock } from './auth/AutoLock';
 import { HomeRedirect, RequireAuth } from './auth/RequireAuth';
 import { useAuth } from './auth/useAuth';
@@ -178,6 +179,7 @@ export function App() {
   }
   return (
     <AuthProvider>
+      <AppThemeSync />
       <div className="flex min-h-screen flex-col">
         <ConnectionBanner />
         <WaiterAlerts />

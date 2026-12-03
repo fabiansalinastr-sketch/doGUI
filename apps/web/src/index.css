@@ -76,7 +76,7 @@
     text-wrap: pretty;
   }
   ::selection {
-    background: rgb(212 105 43 / 0.45);
+    background: rgb(var(--brand-600) / 0.45);
     color: #fff;
   }
   /* Foco visible solo con teclado, del color de la marca y fuera del borde. */
@@ -159,14 +159,40 @@
   }
 }
 
+/* Estilo de las pantallas del personal: Grafito y el naranja de doGui por defecto. El dueño
+   puede cambiarlos en Ajustes (AppThemeSync los reemplaza en <html>). */
+:root {
+  --gray-50: 248 247 245;
+  --gray-100: 239 237 234;
+  --gray-200: 222 219 214;
+  --gray-300: 196 192 185;
+  --gray-400: 168 163 155;
+  --gray-500: 146 141 133;
+  --gray-600: 102 98 92;
+  --gray-700: 69 66 62;
+  --gray-800: 44 42 40;
+  --gray-900: 29 28 26;
+  --gray-950: 19 18 17;
+  --brand-50: 253 243 236;
+  --brand-100: 251 227 210;
+  --brand-200: 248 203 169;
+  --brand-300: 244 179 131;
+  --brand-400: 241 154 91;
+  --brand-500: 229 130 63;
+  --brand-600: 212 105 43;
+  --brand-700: 185 82 27;
+  --brand-800: 154 68 22;
+  --brand-900: 124 55 20;
+}
+
 /* ───── Gráficos del panel (paleta validada contra la tarjeta #1d1c1a) ───── */
 :root {
   --viz-series-1: #3987e5;
   --viz-series-2: #d95926;
   --viz-series-3: #199e70;
-  --viz-grid: #2c2a28;
-  --viz-axis: #45423e;
-  --viz-muted: #a8a39b;
+  --viz-grid: rgb(var(--gray-800));
+  --viz-axis: rgb(var(--gray-700));
+  --viz-muted: rgb(var(--gray-400));
   --viz-good: #0ca30c;
   --viz-warning: #fab219;
   --viz-critical: #e66767;

@@ -236,6 +236,9 @@ model Restaurant {
   onlineEtaMax          Int?
   /// Estilo de la carta QR (NOCHE | CLARO | RUSTICO | ELEGANTE), color de la marca (#rrggbb) y logo.
   cartaStyle            String    @default("NOCHE")
+  /// Estilo de las pantallas del personal y si usan el color de la marca (cartaColor).
+  appTheme              String    @default("GRAFITO")
+  appBrand              Boolean   @default(false)
   cartaColor            String?
   logoUrl               String?
   orderSeq              Int       @default(0)

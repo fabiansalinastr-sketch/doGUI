@@ -165,6 +165,8 @@ export class AuthService {
         id: r.id,
         name: r.name,
         businessType: r.businessType === 'TIENDA' ? 'TIENDA' : 'RESTAURANTE',
+        appTheme: r.appTheme,
+        brandColor: r.appBrand ? r.cartaColor : null,
         timezone: r.timezone,
         ivaRateBp: r.ivaRateBp,
         pricesIncludeIva: r.pricesIncludeIva,

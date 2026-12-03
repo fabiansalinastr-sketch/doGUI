@@ -88,6 +88,9 @@ export interface RestaurantSettingsDto {
   cartaStyle: string;
   cartaColor: string | null;
   logoUrl: string | null;
+  /** Pantallas del personal: estilo y si usan el color de la marca (cartaColor). */
+  appTheme: string;
+  appBrand: boolean;
   taxRegime: TaxRegime;
   keepsAccounting: boolean;
   specialTaxpayer: string | null;

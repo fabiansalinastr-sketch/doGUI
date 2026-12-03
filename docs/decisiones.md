@@ -1146,3 +1146,20 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   `PublicStoreDto.style` y `PublicStoreOrderDto.store.style/color`.
 - Las casillas y opciones toman el color del estilo y los estilos claros usan controles claros del
   navegador. El aviso de privacidad dice «la tienda» en la tienda online.
+
+## Estilo de las pantallas del personal y color de la marca
+
+- **2026-12-03 · El dueño elige cómo se ve doGui para su equipo.** En Ajustes → «Estilo de las
+  pantallas» hay 7 estilos oscuros (Grafito, Noche, Pizarra, Bosque, Café, Vino, Morado) y la
+  opción «Usar el color de mi marca en botones y acentos» (toma el color elegido en el estilo de
+  la carta / tienda online). Se guarda en `restaurants.appTheme` y `appBrand` y llega a todo el
+  personal en la sesión (`RestaurantSummary.appTheme/brandColor`); al guardar se aplica en vivo
+  en todos los equipos.
+- **Cómo funciona**: los grises (`slate`) y el naranja (`brand`) de Tailwind pasan a variables CSS
+  (`--gray-*`, `--brand-*`); `appThemeVars` (shared) las calcula. Todos los estilos tienen la misma
+  luminancia por paso que Grafito, así el contraste no cambia (texto secundario > 5:1). Con el color
+  de la marca, `brandShades` aclara u oscurece lo justo: botones con texto blanco ≥ 4,6:1 y textos
+  de acento ≥ 5:1 sobre las tarjetas, aunque el color elegido sea muy claro u oscuro.
+- Solo estilos oscuros: un estilo claro exigiría revisar cada pantalla (avisos ámbar, verdes, rojos
+  pensados para fondo oscuro). El equipo recuerda el último estilo para que el ingreso con PIN ya
+  salga con los colores del negocio.

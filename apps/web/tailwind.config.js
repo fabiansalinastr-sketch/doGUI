@@ -10,19 +10,14 @@ export default {
       colors: {
         // Grafito cálido en lugar del gris azulado: más sobrio junto al naranja de la marca. El 500
         // (texto secundario) da 5:1 sobre las tarjetas (900) y 5,5:1 sobre el fondo (950).
-        slate: {
-          50: '#f8f7f5',
-          100: '#efedea',
-          200: '#dedbd6',
-          300: '#c4c0b9',
-          400: '#a8a39b',
-          500: '#928d85',
-          600: '#66625c',
-          700: '#45423e',
-          800: '#2c2a28',
-          900: '#1d1c1a',
-          950: '#131211',
-        },
+        // Los tonos salen de variables CSS: el dueño elige el estilo de las pantallas en Ajustes
+        // (packages/shared/src/appTheme.ts). Los valores por defecto están en index.css.
+        slate: Object.fromEntries(
+          [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((k) => [
+            k,
+            `rgb(var(--gray-${k}) / <alpha-value>)`,
+          ]),
+        ),
         // Verde de «Listo»/«Entregado» con texto blanco: 600 más profundo para llegar a 5,5:1.
         emerald: { ...colors.emerald, 600: '#047857', 700: '#065f46' },
         // Carta QR del cliente: colores del estilo elegido por el restaurante (variables CSS).
@@ -42,17 +37,13 @@ export default {
         },
         // Naranja del logo. 600 = cuerpo del logo; 700 = fondo de botones (blanco 4,9:1);
         // 500/400 = texto y acentos sobre fondo oscuro.
-        brand: {
-          50: '#fdf3ec',
-          100: '#fbe3d2',
-          300: '#f4b383',
-          400: '#f19a5b',
-          500: '#e5823f',
-          600: '#d4692b',
-          700: '#b9521b',
-          800: '#9a4416',
-          900: '#7c3714',
-        },
+        // Con «Usar el color de mi marca» estos tonos se calculan desde ese color.
+        brand: Object.fromEntries(
+          [50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((k) => [
+            k,
+            `rgb(var(--brand-${k}) / <alpha-value>)`,
+          ]),
+        ),
       },
       keyframes: {
         'pulse-once': {

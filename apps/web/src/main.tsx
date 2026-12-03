@@ -4,8 +4,10 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { UpdateBanner } from './components/UpdateBanner';
 import './index.css';
+import { applySavedAppTheme } from './lib/appTheme';
 import { startPwaUpdates } from './lib/pwaUpdate';
 
+applySavedAppTheme();
 startPwaUpdates();
 
 const root = document.getElementById('root');
