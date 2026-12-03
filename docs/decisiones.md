@@ -1198,3 +1198,11 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - El dueño lo apaga en Ajustes → «Juego mientras esperan» (`restaurants.cartaGame`, encendido por
   defecto). Se eligió memoria y no un juego de baraja (como el Cuarenta) porque se entiende sin
   reglas, dura 1–2 minutos y se juega con una mano.
+
+## Las páginas del cliente se actualizan enseguida
+
+- **2026-12-03** · Un celular que ya había abierto una carta QR seguía mostrando la versión
+  guardada (sin el juego) hasta pasar 90 s sin tocar la pantalla. En las páginas del cliente
+  (`/m/…`, `/t/…`, `/pedir/…`) la versión nueva ahora se aplica apenas llega, salvo mientras
+  escribe; el carrito queda guardado en el equipo. Las pantallas del personal siguen esperando un
+  momento sin uso para no recargar en medio de un pedido.

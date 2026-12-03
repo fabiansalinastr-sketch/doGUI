@@ -43,7 +43,10 @@ export function startPwaUpdates(): void {
     if (!ready) return;
     const hidden = document.visibilityState === 'hidden';
     const idle = Date.now() - lastTouch >= IDLE_MS && !typing();
-    if (hidden || idle) applyUpdate();
+    // El cliente que escanea un QR o abre la tienda debe ver la versión de hoy: ahí se aplica
+    // enseguida (su pedido en armado queda guardado en el equipo), salvo mientras escribe.
+    const customer = isCustomerPage() && !typing();
+    if (hidden || idle || customer) applyUpdate();
   };
 
   apply = registerSW({
@@ -73,6 +76,11 @@ export function startPwaUpdates(): void {
   });
   // Mientras haya una versión esperando, se revisa seguido si ya se puede aplicar sola.
   setInterval(applyIfQuiet, 30_000);
+}
+
+/** Páginas del cliente (carta QR, tienda y pedidos online, su seguimiento): sin personal. */
+function isCustomerPage(): boolean {
+  return /^\/(m|t|pedir)\//.test(location.pathname);
 }
 
 function typing(): boolean {
