@@ -6,10 +6,13 @@ export function PrivacyConsent({
   checked,
   onChange,
   className = '',
+  business = 'el restaurante',
 }: {
   checked: boolean;
   onChange(next: boolean): void;
   className?: string;
+  /** Quién usa los datos: «el restaurante» o «la tienda». */
+  business?: string;
 }) {
   return (
     <label className={`flex cursor-pointer items-start gap-3 text-sm leading-snug ${className}`}>
@@ -21,8 +24,8 @@ export function PrivacyConsent({
         className="mt-0.5 h-5 w-5 shrink-0"
       />
       <span>
-        Acepto que el restaurante use mi nombre, celular y dirección para preparar y entregar mi
-        pedido. Lee el{' '}
+        Acepto que {business} use mi nombre, celular y dirección para preparar y entregar mi pedido.
+        Lee el{' '}
         <a href="/privacidad" target="_blank" rel="noreferrer" className="font-bold underline">
           aviso de privacidad
         </a>

@@ -1136,3 +1136,13 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   entregado. Cada uno solo ve y mueve sus propias entregas; el dueño, todas.
 - En el resumen de Delivery aparece en la lista de repartidores mientras lleve pedidos, con su
   efectivo por rendir en caja como cualquier repartidor.
+
+## La tienda online usa el estilo de la carta QR
+
+- **2026-12-03 · Un solo estilo para lo que ve el cliente.** La tienda online (`/t/:slug`) y el
+  seguimiento del pedido ya no tienen colores fijos (blanco y azul): usan el estilo que el dueño
+  elige en Ajustes → Estilo de la carta QR (Noche, Claro, Rústico, Elegante, Dorado, Mármol, Cobre),
+  con el color de su marca y su logo, igual que la carta del restaurante. La API los envía en
+  `PublicStoreDto.style` y `PublicStoreOrderDto.store.style/color`.
+- Las casillas y opciones toman el color del estilo y los estilos claros usan controles claros del
+  navegador. El aviso de privacidad dice «la tienda» en la tienda online.

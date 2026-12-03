@@ -9,6 +9,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { errorMessage } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
+import { Shell } from '@/pages/carta/CartaPage';
 
 // El mapa (y su librería) se descarga solo cuando el pedido va en camino.
 const LiveMap = lazy(() => import('@/components/LiveMap'));
@@ -39,8 +40,18 @@ export function PedidoPublicoPage() {
     return () => window.clearInterval(t);
   }, [load, onRoad, closed]);
 
-  if (error) return <p className="p-8 text-center text-slate-600">{error}</p>;
-  if (!o) return <p className="p-8 text-center text-slate-500">Cargando tu pedido…</p>;
+  if (error)
+    return (
+      <Shell>
+        <p className="p-8 text-center text-carta-muted">{error}</p>
+      </Shell>
+    );
+  if (!o)
+    return (
+      <Shell>
+        <p className="p-8 text-center text-carta-muted">Cargando tu pedido…</p>
+      </Shell>
+    );
 
   const steps: StoreOrderStatus[] =
     o.delivery === 'ENVIO'
@@ -50,29 +61,29 @@ export function PedidoPublicoPage() {
   const waText = encodeURIComponent(`Hola, hice el pedido #${o.number} en ${o.store.name}.`);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] px-4 py-6 text-[#14213d]">
-      <main className="mx-auto flex max-w-xl flex-col gap-4">
+    <Shell carta={o.store}>
+      <main className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-6">
         <header className="text-center">
-          <p className="text-sm font-bold uppercase tracking-wider text-slate-500">
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-carta-accent-text">
             {o.store.name}
           </p>
-          <h1 className="text-3xl font-extrabold">Pedido #{o.number}</h1>
-          <p className="text-slate-500">
+          <h1 className="carta-heading text-3xl font-extrabold">Pedido #{o.number}</h1>
+          <p className="text-carta-muted">
             Hola, {o.customerName}. Guarda esta página para ver cómo va tu pedido.
           </p>
         </header>
 
         {o.status === 'CANCELADO' ? (
-          <section className="rounded-2xl bg-red-50 p-4 text-red-800 ring-1 ring-red-200">
+          <section className="rounded-2xl bg-red-500/15 p-4 text-red-400 ring-1 ring-inset ring-red-500/30">
             <p className="font-extrabold">Pedido cancelado</p>
             {o.cancelReason && <p>{o.cancelReason}</p>}
           </section>
         ) : (
-          <ol className="flex flex-col gap-0 rounded-2xl bg-white p-4 ring-1 ring-black/5">
+          <ol className="carta-card flex flex-col gap-0 rounded-2xl bg-carta-card p-4 ring-1 ring-inset ring-carta-line/[0.06]">
             {steps.map((s, i) => (
               <li key={s} className="flex items-center gap-3 py-2">
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-bold ${i <= at ? 'bg-[#ef6210] text-white' : 'bg-slate-100 text-slate-400'}`}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-bold ${i <= at ? 'bg-carta-accent text-carta-on-accent' : 'bg-carta-line/[0.08] text-carta-faint'}`}
                 >
                   {i < at || (i === at && s === 'ENTREGADO') ? (
                     <Check className="h-4 w-4" aria-hidden />
@@ -82,7 +93,7 @@ export function PedidoPublicoPage() {
                 </span>
                 <span
                   className={
-                    i === at ? 'font-extrabold' : i < at ? 'text-slate-600' : 'text-slate-400'
+                    i === at ? 'font-extrabold' : i < at ? 'text-carta-muted' : 'text-carta-faint'
                   }
                 >
                   {s === 'NUEVO'
@@ -95,13 +106,13 @@ export function PedidoPublicoPage() {
         )}
 
         {o.status === 'ENVIADO' && o.driverName && (
-          <p className="rounded-2xl bg-white p-4 font-semibold ring-1 ring-black/5">
+          <p className="carta-card rounded-2xl bg-carta-card p-4 font-semibold ring-1 ring-inset ring-carta-line/[0.06]">
             🛵 {o.driverName} va en camino con tu pedido.
           </p>
         )}
         {o.status === 'ENVIADO' && (o.driverLocation || o.destination) && (
           <Suspense
-            fallback={<div className="h-72 animate-pulse rounded-2xl bg-slate-200" aria-hidden />}
+            fallback={<div className="h-72 animate-pulse rounded-2xl bg-carta-photo" aria-hidden />}
           >
             <LiveMap driver={o.driverLocation} destination={o.destination} />
           </Suspense>
@@ -111,26 +122,26 @@ export function PedidoPublicoPage() {
           !o.paid &&
           o.status !== 'CANCELADO' &&
           o.store.pagoInfo && (
-            <section className="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+            <section className="rounded-2xl bg-amber-400/15 p-4 ring-1 ring-inset ring-amber-400/30">
               <p className="font-extrabold">Datos para transferir {formatCents(o.totalCents)}</p>
-              <p className="whitespace-pre-line text-slate-700">{o.store.pagoInfo}</p>
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="whitespace-pre-line text-carta-soft">{o.store.pagoInfo}</p>
+              <p className="mt-2 text-sm text-carta-muted">
                 Envía la foto del comprobante por WhatsApp con tu número de pedido.
               </p>
             </section>
           )}
         {o.paid && (
-          <p className="rounded-2xl bg-emerald-50 p-4 font-bold text-emerald-800 ring-1 ring-emerald-200">
+          <p className="rounded-2xl bg-emerald-500/15 p-4 font-bold text-emerald-500 ring-1 ring-inset ring-emerald-500/30">
             Pago recibido. ¡Gracias!
           </p>
         )}
 
-        <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 ring-1 ring-black/5">
+        <section className="carta-card flex flex-col gap-2 rounded-2xl bg-carta-card p-4 ring-1 ring-inset ring-carta-line/[0.06]">
           {o.items.map((i, k) => (
             <div key={k} className="flex justify-between gap-3">
               <span>
                 {i.quantity} × {i.productName}{' '}
-                <span className="text-slate-500">{i.variantLabel}</span>
+                <span className="text-carta-muted">{i.variantLabel}</span>
               </span>
               <span className="shrink-0 tabular-nums">
                 {formatCents(i.unitPriceCents * i.quantity)}
@@ -138,16 +149,16 @@ export function PedidoPublicoPage() {
             </div>
           ))}
           {o.shippingCents > 0 && (
-            <div className="flex justify-between text-slate-600">
+            <div className="flex justify-between text-carta-muted">
               <span>Envío{o.zoneName ? ` · ${o.zoneName}` : ''}</span>
               <span className="tabular-nums">{formatCents(o.shippingCents)}</span>
             </div>
           )}
-          <div className="flex justify-between border-t border-black/5 pt-2 text-lg font-extrabold">
+          <div className="flex justify-between border-t border-carta-line/10 pt-2 text-lg font-extrabold">
             <span>Total</span>
             <span className="tabular-nums">{formatCents(o.totalCents)}</span>
           </div>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-carta-muted">
             {o.delivery === 'ENVIO'
               ? 'Envío a domicilio'
               : `Retiro en la tienda${o.store.address ? ` · ${o.store.address}` : ''}`}
@@ -169,12 +180,12 @@ export function PedidoPublicoPage() {
           )}
           <Link
             to={`/t/${slug}`}
-            className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-white font-bold ring-1 ring-black/10"
+            className="carta-pill flex h-12 items-center justify-center gap-2 rounded-2xl bg-carta-line/[0.06] font-bold ring-1 ring-inset ring-carta-line/10"
           >
             <Store className="h-5 w-5" aria-hidden /> Seguir viendo la tienda
           </Link>
         </div>
       </main>
-    </div>
+    </Shell>
   );
 }

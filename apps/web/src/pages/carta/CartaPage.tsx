@@ -8,7 +8,7 @@ import {
 } from '@dogui/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { cartaStyleKey, cartaStyleVars } from '@dogui/shared';
+import { CARTA_STYLES, cartaStyleKey, cartaStyleVars } from '@dogui/shared';
 import {
   addToCart,
   type CartaLine,
@@ -396,7 +396,13 @@ export function Shell({
     <div
       data-carta-style={cartaStyleKey(carta?.style)}
       className="carta-page min-h-screen bg-carta-bg text-carta-text"
-      style={cartaStyleVars(carta?.style, carta?.color) as React.CSSProperties}
+      style={
+        {
+          ...cartaStyleVars(carta?.style, carta?.color),
+          // Los estilos claros usan controles claros del navegador (casillas, listas).
+          colorScheme: CARTA_STYLES[cartaStyleKey(carta?.style)].light ? 'light' : 'dark',
+        } as React.CSSProperties
+      }
     >
       {children}
     </div>

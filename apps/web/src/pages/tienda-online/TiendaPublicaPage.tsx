@@ -19,7 +19,7 @@ import {
   type PublicVariantDto,
   variantLabel,
 } from '@dogui/shared';
-import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { errorMessage } from '@/hooks/useApi';
 import { PrivacyConsent } from '@/components/PrivacyConsent';
@@ -28,6 +28,7 @@ import { normalize } from '@/lib/text';
 import { uuid } from '@/lib/uuid';
 import { ShareLocationButton } from '@/components/ShareLocationButton';
 import { ClosedNotice } from '@/components/ClosedNotice';
+import { Shell } from '@/pages/carta/CartaPage';
 
 interface CartLine {
   variantId: string;
@@ -105,9 +106,6 @@ export function TiendaPublicaPage() {
   if (error) return <Centered title="Tienda no disponible" text={error} />;
   if (!store) return <Centered title="Cargando la tienda…" />;
 
-  const accent = store.color ?? '#ef6210';
-  const style = { '--acc': accent } as CSSProperties;
-
   function add(p: PublicProductDto, v: PublicVariantDto, n: number) {
     setCart((c) => {
       const i = c.findIndex((l) => l.variantId === v.id);
@@ -119,199 +117,209 @@ export function TiendaPublicaPage() {
   }
 
   return (
-    <div style={style} className="min-h-screen bg-[#f7f7f5] pb-28 text-[#14213d]">
-      <header className="sticky top-0 z-20 border-b border-black/5 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
-          {view !== 'catalogo' && (
+    <Shell carta={store}>
+      <div className="pb-28">
+        <header className="carta-tabs sticky top-0 z-20 border-b border-carta-line/10 bg-carta-bg/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+            {view !== 'catalogo' && (
+              <button
+                type="button"
+                aria-label="Volver"
+                onClick={() => setView(view === 'datos' ? 'carrito' : 'catalogo')}
+                className="-ml-2 rounded-full p-2 hover:bg-carta-line/[0.06]"
+              >
+                <ArrowLeft className="h-6 w-6" aria-hidden />
+              </button>
+            )}
+            {store.logoUrl ? (
+              <img
+                src={store.logoUrl}
+                alt=""
+                className="h-11 w-11 rounded-xl object-cover ring-1 ring-carta-line/10"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-carta-accent text-xl font-extrabold text-carta-on-accent">
+                {store.name.slice(0, 1)}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <h1 className="carta-heading truncate text-lg font-extrabold leading-tight">
+                {store.name}
+              </h1>
+              <p className="truncate text-sm text-carta-muted">
+                {view === 'catalogo'
+                  ? store.eta && store.envio
+                    ? `Envío en ${store.eta}`
+                    : 'Tienda online'
+                  : view === 'carrito'
+                    ? 'Tu pedido'
+                    : 'Tus datos'}
+              </p>
+            </div>
+            {store.whatsapp && (
+              <a
+                href={`https://wa.me/${store.whatsapp}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Escribir por WhatsApp"
+                className="rounded-full bg-[#25d366] p-2.5 text-white"
+              >
+                <MessageCircle className="h-5 w-5" aria-hidden />
+              </a>
+            )}
+          </div>
+        </header>
+
+        {view === 'catalogo' && (
+          <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-4">
+            <ClosedNotice status={store.status} tone="carta" />
+            <label className="relative block">
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-carta-faint"
+                aria-hidden
+              />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Buscar prendas"
+                aria-label="Buscar prendas"
+                className="carta-search h-12 w-full rounded-2xl bg-carta-line/[0.06] pl-12 pr-4 text-base text-carta-text ring-1 ring-inset ring-carta-line/10 placeholder:text-carta-faint focus:outline-none focus:ring-2 focus:ring-carta-accent"
+              />
+            </label>
+            {store.categories.length > 1 && (
+              <nav
+                className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]"
+                aria-label="Categorías"
+              >
+                {[{ id: null, name: 'Todo' }, ...store.categories].map((c) => (
+                  <button
+                    key={c.id ?? 'todo'}
+                    type="button"
+                    onClick={() => setCat(c.id)}
+                    className={`carta-tab h-10 shrink-0 rounded-full px-4 font-bold ${
+                      cat === c.id
+                        ? 'carta-tab-on bg-carta-accent text-carta-on-accent'
+                        : 'text-carta-muted ring-1 ring-inset ring-carta-line/10'
+                    }`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </nav>
+            )}
+            {shown.length === 0 ? (
+              <p className="py-16 text-center text-carta-muted">
+                {store.products.length
+                  ? 'Nada coincide con la búsqueda.'
+                  : 'Pronto tendremos prendas aquí.'}
+              </p>
+            ) : (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {shown.map((p) => {
+                  const soldOut = p.variants.every((v) => !v.available);
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => setOpen(p)}
+                        className="carta-card group flex w-full flex-col overflow-hidden rounded-2xl bg-carta-card text-left ring-1 ring-inset ring-carta-line/[0.06] transition-transform active:scale-[0.98]"
+                      >
+                        <div className="relative aspect-square w-full bg-carta-photo">
+                          {p.photoUrl ? (
+                            <img
+                              src={p.photoUrl}
+                              alt=""
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              className={`h-full w-full object-cover ${soldOut ? 'opacity-50 grayscale' : ''}`}
+                            />
+                          ) : (
+                            <Shirt
+                              className="absolute inset-0 m-auto h-10 w-10 text-carta-faint/50"
+                              aria-hidden
+                            />
+                          )}
+                          {soldOut && (
+                            <span className="absolute left-2 top-2 rounded-full bg-slate-900/80 px-2.5 py-1 text-xs font-bold text-white">
+                              Agotado
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-0.5 p-3">
+                          <span className="carta-dish-name line-clamp-2 font-bold leading-snug">
+                            {p.name}
+                          </span>
+                          <span className="font-extrabold text-carta-accent-text">
+                            {priceText(p)}
+                          </span>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </main>
+        )}
+
+        {view === 'carrito' && (
+          <CartView
+            lines={lines}
+            variants={variants}
+            onQty={(id, n) =>
+              setCart((c) =>
+                c
+                  .map((l) => (l.variantId === id ? { ...l, quantity: n } : l))
+                  .filter((l) => l.quantity > 0),
+              )
+            }
+            subtotal={subtotal}
+            onNext={() => setView('datos')}
+          />
+        )}
+
+        {view === 'datos' && (
+          <CheckoutView
+            store={store}
+            lines={lines}
+            subtotal={subtotal}
+            onDone={(o) => {
+              setCart([]);
+              navigate(`/t/${slug}/pedido/${o.trackingToken}`, { replace: true });
+            }}
+          />
+        )}
+
+        {view === 'catalogo' && units > 0 && (
+          <div className="carta-bar fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-carta-bg via-carta-bg/95 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
             <button
               type="button"
-              aria-label="Volver"
-              onClick={() => setView(view === 'datos' ? 'carrito' : 'catalogo')}
-              className="-ml-2 rounded-full p-2 hover:bg-black/5"
+              onClick={() => setView('carrito')}
+              className="carta-cta mx-auto flex h-14 w-full max-w-xl items-center justify-between rounded-2xl bg-carta-accent px-5 text-lg font-extrabold text-carta-on-accent shadow-lg shadow-black/25 active:scale-[0.98]"
             >
-              <ArrowLeft className="h-6 w-6" aria-hidden />
+              <span className="flex items-center gap-2">
+                <ShoppingBag className="h-5 w-5" aria-hidden /> Ver pedido ({units})
+              </span>
+              <span>{formatCents(subtotal)}</span>
             </button>
-          )}
-          {store.logoUrl ? (
-            <img
-              src={store.logoUrl}
-              alt=""
-              className="h-11 w-11 rounded-xl object-cover"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--acc)] text-xl font-extrabold text-white">
-              {store.name.slice(0, 1)}
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-extrabold leading-tight">{store.name}</h1>
-            <p className="truncate text-sm text-slate-500">
-              {view === 'catalogo'
-                ? store.eta && store.envio
-                  ? `Envío en ${store.eta}`
-                  : 'Tienda online'
-                : view === 'carrito'
-                  ? 'Tu pedido'
-                  : 'Tus datos'}
-            </p>
           </div>
-          {store.whatsapp && (
-            <a
-              href={`https://wa.me/${store.whatsapp}`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Escribir por WhatsApp"
-              className="rounded-full bg-[#25d366] p-2.5 text-white"
-            >
-              <MessageCircle className="h-5 w-5" aria-hidden />
-            </a>
-          )}
-        </div>
-      </header>
+        )}
 
-      {view === 'catalogo' && (
-        <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-4">
-          <ClosedNotice status={store.status} />
-          <label className="relative block">
-            <Search
-              className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
-              aria-hidden
-            />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar prendas"
-              aria-label="Buscar prendas"
-              className="h-12 w-full rounded-2xl border border-black/10 bg-white pl-12 pr-4 text-base outline-none focus:border-[var(--acc)]"
-            />
-          </label>
-          {store.categories.length > 1 && (
-            <nav
-              className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]"
-              aria-label="Categorías"
-            >
-              {[{ id: null, name: 'Todo' }, ...store.categories].map((c) => (
-                <button
-                  key={c.id ?? 'todo'}
-                  type="button"
-                  onClick={() => setCat(c.id)}
-                  className={`h-10 shrink-0 rounded-full px-4 font-bold ${
-                    cat === c.id
-                      ? 'bg-[var(--acc)] text-white'
-                      : 'bg-white text-slate-600 ring-1 ring-black/10'
-                  }`}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </nav>
-          )}
-          {shown.length === 0 ? (
-            <p className="py-16 text-center text-slate-500">
-              {store.products.length
-                ? 'Nada coincide con la búsqueda.'
-                : 'Pronto tendremos prendas aquí.'}
-            </p>
-          ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {shown.map((p) => {
-                const soldOut = p.variants.every((v) => !v.available);
-                return (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      onClick={() => setOpen(p)}
-                      className="group flex w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-[0_2px_10px_rgba(20,33,61,0.06)] ring-1 ring-black/5 transition-transform active:scale-[0.98]"
-                    >
-                      <div className="relative aspect-square w-full bg-slate-100">
-                        {p.photoUrl ? (
-                          <img
-                            src={p.photoUrl}
-                            alt=""
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            className={`h-full w-full object-cover ${soldOut ? 'opacity-50 grayscale' : ''}`}
-                          />
-                        ) : (
-                          <Shirt
-                            className="absolute inset-0 m-auto h-10 w-10 text-slate-300"
-                            aria-hidden
-                          />
-                        )}
-                        {soldOut && (
-                          <span className="absolute left-2 top-2 rounded-full bg-slate-900/80 px-2.5 py-1 text-xs font-bold text-white">
-                            Agotado
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-col gap-0.5 p-3">
-                        <span className="line-clamp-2 font-bold leading-snug">{p.name}</span>
-                        <span className="font-extrabold text-[var(--acc)]">{priceText(p)}</span>
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </main>
-      )}
-
-      {view === 'carrito' && (
-        <CartView
-          lines={lines}
-          variants={variants}
-          onQty={(id, n) =>
-            setCart((c) =>
-              c
-                .map((l) => (l.variantId === id ? { ...l, quantity: n } : l))
-                .filter((l) => l.quantity > 0),
-            )
-          }
-          subtotal={subtotal}
-          onNext={() => setView('datos')}
-        />
-      )}
-
-      {view === 'datos' && (
-        <CheckoutView
-          store={store}
-          lines={lines}
-          subtotal={subtotal}
-          onDone={(o) => {
-            setCart([]);
-            navigate(`/t/${slug}/pedido/${o.trackingToken}`, { replace: true });
-          }}
-        />
-      )}
-
-      {view === 'catalogo' && units > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#f7f7f5] via-[#f7f7f5] to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
-          <button
-            type="button"
-            onClick={() => setView('carrito')}
-            className="mx-auto flex h-14 w-full max-w-xl items-center justify-between rounded-2xl bg-[var(--acc)] px-5 text-lg font-extrabold text-white shadow-lg active:scale-[0.98]"
-          >
-            <span className="flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5" aria-hidden /> Ver pedido ({units})
-            </span>
-            <span>{formatCents(subtotal)}</span>
-          </button>
-        </div>
-      )}
-
-      {open && <ProductSheet product={open} onClose={() => setOpen(null)} onAdd={add} />}
-    </div>
+        {open && <ProductSheet product={open} onClose={() => setOpen(null)} onAdd={add} />}
+      </div>
+    </Shell>
   );
 }
 
 function Centered({ title, text }: { title: string; text?: string }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-[#f7f7f5] px-6 text-center text-[#14213d]">
-      <p className="text-2xl font-extrabold">{title}</p>
-      {text && <p className="text-slate-500">{text}</p>}
-    </div>
+    <Shell>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-2 px-6 text-center">
+        <p className="carta-heading text-2xl font-extrabold">{title}</p>
+        {text && <p className="text-carta-muted">{text}</p>}
+      </div>
+    </Shell>
   );
 }
 
@@ -334,15 +342,15 @@ function ProductSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-label={p.name}
-        className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl"
+        className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-carta-sheet sm:rounded-3xl"
       >
-        <div className="relative aspect-[4/3] w-full shrink-0 bg-slate-100">
+        <div className="relative aspect-[4/3] w-full shrink-0 bg-carta-photo">
           {p.photoUrl ? (
             <img
               src={p.photoUrl}
@@ -351,25 +359,25 @@ function ProductSheet({
               className="h-full w-full object-cover"
             />
           ) : (
-            <Shirt className="absolute inset-0 m-auto h-14 w-14 text-slate-300" aria-hidden />
+            <Shirt className="absolute inset-0 m-auto h-14 w-14 text-carta-faint/50" aria-hidden />
           )}
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="absolute right-3 top-3 rounded-full bg-white/90 p-2 shadow"
+            className="absolute right-3 top-3 rounded-full bg-carta-bg/80 p-2 text-carta-text shadow backdrop-blur"
           >
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
         <div className="flex flex-col gap-4 overflow-y-auto p-5">
           <div>
-            <h2 className="text-2xl font-extrabold leading-tight">{p.name}</h2>
-            {p.brand && <p className="text-slate-500">{p.brand}</p>}
-            <p className="mt-1 text-xl font-extrabold text-[var(--acc)]">
+            <h2 className="carta-heading text-2xl font-extrabold leading-tight">{p.name}</h2>
+            {p.brand && <p className="text-carta-muted">{p.brand}</p>}
+            <p className="mt-1 text-xl font-extrabold text-carta-accent-text">
               {formatCents(chosen?.priceCents ?? p.minPriceCents)}
             </p>
-            {p.description && <p className="mt-2 text-slate-600">{p.description}</p>}
+            {p.description && <p className="mt-2 text-carta-soft">{p.description}</p>}
           </div>
 
           {p.colors.length > 0 && (
@@ -390,10 +398,10 @@ function ProductSheet({
                         setColor(c);
                         if (size && !find(size, c)?.available) setSize('');
                       }}
-                      className={`h-10 rounded-full px-4 font-bold ring-1 disabled:opacity-40 disabled:line-through ${
+                      className={`h-10 rounded-full px-4 font-bold ring-1 ring-inset disabled:opacity-40 disabled:line-through ${
                         color === c
-                          ? 'bg-[#14213d] text-white ring-[#14213d]'
-                          : 'bg-white ring-black/15'
+                          ? 'bg-carta-text text-carta-bg ring-carta-text'
+                          : 'ring-carta-line/20'
                       }`}
                     >
                       {c}
@@ -418,15 +426,15 @@ function ProductSheet({
                       disabled={!ok}
                       aria-pressed={size === s}
                       onClick={() => setSize(s)}
-                      className={`relative h-11 min-w-[3rem] rounded-xl px-3 font-extrabold ring-1 disabled:text-slate-300 disabled:line-through ${
+                      className={`relative h-11 min-w-[3rem] rounded-xl px-3 font-extrabold ring-1 ring-inset disabled:text-carta-faint/60 disabled:line-through ${
                         size === s
-                          ? 'bg-[var(--acc)] text-white ring-[var(--acc)]'
-                          : 'bg-white ring-black/15'
+                          ? 'bg-carta-accent text-carta-on-accent ring-carta-accent'
+                          : 'ring-carta-line/20'
                       }`}
                     >
                       {s}
                       {ok && v!.few && (
-                        <span className="absolute -right-1 -top-2 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-[#14213d]">
+                        <span className="absolute -right-1 -top-2 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-[#1d1c1a]">
                           ¡Últimas!
                         </span>
                       )}
@@ -445,7 +453,7 @@ function ProductSheet({
             type="button"
             disabled={!chosen?.available}
             onClick={() => chosen && onAdd(p, chosen, n)}
-            className="h-14 rounded-2xl bg-[var(--acc)] text-lg font-extrabold text-white disabled:opacity-40"
+            className="carta-cta h-14 rounded-2xl bg-carta-accent text-lg font-extrabold text-carta-on-accent disabled:opacity-40"
           >
             {!chosen && p.sizes.length
               ? 'Elige tu talla'
@@ -469,12 +477,12 @@ function Stepper({
   max?: number;
 }) {
   return (
-    <span className="flex items-center gap-1 rounded-full bg-slate-100 p-1">
+    <span className="flex items-center gap-1 rounded-full bg-carta-line/[0.06] p-1 ring-1 ring-inset ring-carta-line/10">
       <button
         type="button"
         aria-label="Menos"
         onClick={() => onChange(Math.max(1, value - 1))}
-        className="rounded-full p-2 hover:bg-white"
+        className="rounded-full p-2 hover:bg-carta-line/[0.08]"
       >
         <Minus className="h-4 w-4" aria-hidden />
       </button>
@@ -483,7 +491,7 @@ function Stepper({
         type="button"
         aria-label="Más"
         onClick={() => onChange(Math.min(max, value + 1))}
-        className="rounded-full p-2 hover:bg-white"
+        className="rounded-full p-2 hover:bg-carta-line/[0.08]"
       >
         <Plus className="h-4 w-4" aria-hidden />
       </button>
@@ -505,7 +513,7 @@ function CartView({
   onNext(): void;
 }) {
   if (lines.length === 0) {
-    return <p className="py-16 text-center text-slate-500">Tu pedido está vacío.</p>;
+    return <p className="py-16 text-center text-carta-muted">Tu pedido está vacío.</p>;
   }
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-3 px-4 py-4">
@@ -514,9 +522,9 @@ function CartView({
         return (
           <div
             key={l.variantId}
-            className="flex gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/5"
+            className="carta-card flex gap-3 rounded-2xl bg-carta-card p-3 ring-1 ring-inset ring-carta-line/[0.06]"
           >
-            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-carta-photo">
               {p.photoUrl ? (
                 <img
                   src={p.photoUrl}
@@ -525,13 +533,16 @@ function CartView({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <Shirt className="absolute inset-0 m-auto h-7 w-7 text-slate-300" aria-hidden />
+                <Shirt
+                  className="absolute inset-0 m-auto h-7 w-7 text-carta-faint/50"
+                  aria-hidden
+                />
               )}
             </div>
             <div className="flex min-w-0 flex-1 flex-col justify-between">
               <div>
                 <p className="truncate font-bold">{p.name}</p>
-                <p className="text-sm text-slate-500">{variantLabel(v)}</p>
+                <p className="text-sm text-carta-muted">{variantLabel(v)}</p>
               </div>
               <div className="flex items-center justify-between">
                 <Stepper value={l.quantity} onChange={(n) => onQty(l.variantId, n)} />
@@ -544,7 +555,7 @@ function CartView({
               type="button"
               aria-label={`Quitar ${p.name}`}
               onClick={() => onQty(l.variantId, 0)}
-              className="self-start rounded-full p-2 text-slate-400 hover:bg-slate-100"
+              className="self-start rounded-full p-2 text-carta-faint hover:bg-carta-line/[0.06]"
             >
               <Trash2 className="h-4 w-4" aria-hidden />
             </button>
@@ -558,7 +569,7 @@ function CartView({
       <button
         type="button"
         onClick={onNext}
-        className="h-14 rounded-2xl bg-[var(--acc)] text-lg font-extrabold text-white"
+        className="carta-cta h-14 rounded-2xl bg-carta-accent text-lg font-extrabold text-carta-on-accent"
       >
         Continuar
       </button>
@@ -645,9 +656,9 @@ function CheckoutView({
   }
 
   const input =
-    'h-12 w-full rounded-xl border border-black/15 bg-white px-4 text-base outline-none focus:border-[var(--acc)]';
+    'h-12 w-full rounded-2xl bg-carta-line/[0.06] px-4 text-base ring-1 ring-inset ring-carta-line/10 placeholder:text-carta-faint focus:outline-none focus:ring-2 focus:ring-carta-accent';
   const option = (on: boolean) =>
-    `flex cursor-pointer items-start gap-3 rounded-2xl bg-white p-4 ring-2 ${on ? 'ring-[var(--acc)]' : 'ring-black/10'}`;
+    `flex cursor-pointer items-start gap-3 rounded-2xl p-4 ring-2 ring-inset ${on ? 'ring-carta-accent bg-carta-line/[0.06]' : 'ring-carta-line/10'}`;
 
   return (
     <form onSubmit={submit} className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-4">
@@ -697,7 +708,7 @@ function CheckoutView({
             />
             <span>
               <span className="block font-bold">Retiro en la tienda (gratis)</span>
-              {store.address && <span className="text-sm text-slate-500">{store.address}</span>}
+              {store.address && <span className="text-sm text-carta-muted">{store.address}</span>}
             </span>
           </label>
         )}
@@ -712,16 +723,16 @@ function CheckoutView({
             />
             <span>
               <span className="block font-bold">Envío a domicilio ({envioLabel})</span>
-              <span className="block text-sm text-slate-500">
+              <span className="block text-sm text-carta-muted">
                 La tienda te confirma el tiempo de entrega.
               </span>
               {store.envioMinCents > 0 && (
-                <span className="block text-sm text-slate-500">
+                <span className="block text-sm text-carta-muted">
                   Compra mínima {formatCents(store.envioMinCents)}.
                 </span>
               )}
               {free !== null && free > 0 && !isFree && (
-                <span className="block text-sm font-semibold text-emerald-700">
+                <span className="block text-sm font-semibold text-emerald-500">
                   Envío gratis desde {formatCents(free)}: te faltan {formatCents(free - subtotal)}.
                 </span>
               )}
@@ -731,7 +742,7 @@ function CheckoutView({
         {delivery === 'ENVIO' && (
           <div className="flex flex-col gap-2">
             {blocked && (
-              <p className="rounded-xl bg-amber-50 px-4 py-3 font-semibold text-amber-900 ring-1 ring-amber-200">
+              <p className="rounded-2xl bg-amber-400/15 px-4 py-3 font-semibold ring-1 ring-inset ring-amber-400/30">
                 El envío es para compras desde {formatCents(store.envioMinCents)}. Te faltan{' '}
                 {formatCents(missing)}
                 {store.retiro ? ', o elige retiro en la tienda.' : '.'}
@@ -773,7 +784,7 @@ function CheckoutView({
               maxLength={200}
               className={input}
             />
-            <ShareLocationButton value={spot} onChange={setSpot} tone="claro" />
+            <ShareLocationButton value={spot} onChange={setSpot} tone="carta" />
           </div>
         )}
       </fieldset>
@@ -790,7 +801,7 @@ function CheckoutView({
           />
           <span>
             <span className="block font-bold">Transferencia</span>
-            <span className="text-sm text-slate-500">
+            <span className="text-sm text-carta-muted">
               Te mostramos los datos al hacer el pedido.
             </span>
           </span>
@@ -816,17 +827,17 @@ function CheckoutView({
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
           maxLength={300}
-          className="w-full rounded-xl border border-black/15 bg-white px-4 py-3 text-base outline-none focus:border-[var(--acc)]"
+          className="w-full rounded-2xl bg-carta-line/[0.06] px-4 py-3 text-base ring-1 ring-inset ring-carta-line/10 focus:outline-none focus:ring-2 focus:ring-carta-accent"
         />
       </label>
 
-      <div className="flex flex-col gap-1 rounded-2xl bg-white p-4 ring-1 ring-black/5 tabular-nums">
-        <div className="flex justify-between text-slate-600">
+      <div className="carta-card flex flex-col gap-1 rounded-2xl bg-carta-card p-4 ring-1 ring-inset ring-carta-line/[0.06] tabular-nums">
+        <div className="flex justify-between text-carta-muted">
           <span>Prendas</span>
           <span>{formatCents(subtotal)}</span>
         </div>
         {delivery === 'ENVIO' && (!hasZones || zone) && (
-          <div className="flex justify-between text-slate-600">
+          <div className="flex justify-between text-carta-muted">
             <span>Envío{zone ? ` · ${zone.name}` : ''}</span>
             <span>{shipping > 0 ? formatCents(shipping) : 'Gratis'}</span>
           </div>
@@ -836,21 +847,26 @@ function CheckoutView({
           <span>{formatCents(subtotal + shipping)}</span>
         </div>
       </div>
-      <ClosedNotice status={store.status} />
-      <PrivacyConsent checked={accepted} onChange={setAccepted} className="text-slate-600" />
+      <ClosedNotice status={store.status} tone="carta" />
+      <PrivacyConsent
+        checked={accepted}
+        onChange={setAccepted}
+        business="la tienda"
+        className="text-carta-muted"
+      />
       {error && (
-        <p className="font-semibold text-red-600" role="alert">
+        <p className="rounded-xl bg-red-500/15 px-3 py-2 font-bold text-red-400" role="alert">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={busy || lines.length === 0 || blocked || !store.status.open}
-        className="h-14 rounded-2xl bg-[var(--acc)] text-lg font-extrabold text-white disabled:opacity-50"
+        className="carta-cta h-14 rounded-2xl bg-carta-accent text-lg font-extrabold text-carta-on-accent disabled:opacity-50"
       >
         {busy ? 'Enviando…' : 'Hacer pedido'}
       </button>
-      <p className="text-center text-sm text-slate-500">
+      <p className="text-center text-sm text-carta-faint">
         La tienda revisa el pedido y te confirma por WhatsApp.
       </p>
     </form>

@@ -128,6 +128,7 @@ export class TiendaOnlineService {
         slug: r.slug,
         name: r.name,
         logoUrl: r.logoUrl,
+        style: r.cartaStyle,
         color: r.cartaColor,
         address: r.address,
         phone: r.phone,
@@ -325,6 +326,8 @@ export class TiendaOnlineService {
       store: {
         name: r.name,
         slug: r.slug,
+        style: r.cartaStyle,
+        color: r.cartaColor,
         whatsapp: whatsappNumber(r.tiendaWhatsapp),
         address: r.address,
         pagoInfo: r.tiendaPagoInfo,

@@ -76,6 +76,8 @@ export interface PublicStoreDto {
   slug: string;
   name: string;
   logoUrl: string | null;
+  /** Estilo de la carta QR elegido en Ajustes (la tienda online usa el mismo). */
+  style: string;
   color: string | null;
   address: string | null;
   phone: string | null;
@@ -152,6 +154,8 @@ export interface PublicStoreOrderDto {
   store: {
     name: string;
     slug: string;
+    style: string;
+    color: string | null;
     whatsapp: string | null;
     address: string | null;
     pagoInfo: string | null;
