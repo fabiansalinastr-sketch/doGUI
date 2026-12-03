@@ -1170,3 +1170,18 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   negocio (Ajustes) al centro, sobre un recuadro blanco (`QrWithLogo`). Para que se sigan leyendo,
   los QR pasan a corrección de errores alta (nivel H, recupera hasta 30 %) y el logo ocupa el 22 %
   del ancho (cerca del 7 % de los módulos). Sin logo, el QR sale igual que antes.
+
+## Comprobante de transferencia en los pedidos online
+
+- **2026-12-03** · Si el cliente eligió pagar por transferencia, en la página de seguimiento de su
+  pedido (tienda online y pedidos web del restaurante) ve los datos bancarios y el botón «Adjuntar
+  foto del comprobante». Sin cuenta: basta el enlace privado del pedido
+  (`POST …/pedido/:token/comprobante`, máx. 6 por minuto). Puede cambiar la foto mientras el pedido
+  siga abierto; no se adjunta si ya está pagado, entregado o cancelado (409) ni si paga al recibir (400).
+- La foto se achica en el celular, se revisa que sea una imagen de verdad y se guarda **privada**
+  (`MediaFile` tipo `COMPROBANTE`, igual que los comprobantes de cobro): solo caja y dueño la ven
+  (`/api/media/comprobantes/:id`, sin caché). Al cambiarla se borra la anterior; al anonimizar al
+  cliente también se borran.
+- El negocio ve el aviso «El cliente adjuntó el comprobante… Revisa en tu banco que llegó antes de
+  confirmar» y el enlace «Ver comprobante». La foto no confirma el pago sola: una imagen se puede
+  falsificar, así que la decisión sigue siendo del negocio.

@@ -1385,6 +1385,9 @@ model StoreOrder {
   paidAt        DateTime? @db.Timestamptz(3)
   /// El repartidor cobró al entregar: falta registrarlo en caja.
   collectedAt   DateTime? @db.Timestamptz(3)
+  /// Foto del comprobante de transferencia que subió el cliente (privada) y cuándo.
+  proofMediaId  String?   @db.Uuid
+  proofAt       DateTime? @db.Timestamptz(3)
   cancelReason  String?
   /// El stock se descontó al confirmar (para devolverlo si se cancela).
   stockTaken    Boolean   @default(false)
@@ -1484,6 +1487,9 @@ model WebOrder {
   shippingCents Int       @default(0)
   /// Lo que se cobrará (platos + envío, con IVA y servicio como en caja).
   totalCents    Int
+  /// Foto del comprobante de transferencia que subió el cliente (privada) y cuándo.
+  proofMediaId  String?   @db.Uuid
+  proofAt       DateTime? @db.Timestamptz(3)
   /// Pedido del restaurante creado al aceptar.
   orderId       String?   @unique @db.Uuid
   handledById   String?   @db.Uuid

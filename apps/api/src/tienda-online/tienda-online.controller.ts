@@ -8,6 +8,8 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  UploadedFile,
+  UseInterceptors,
   Query,
 } from '@nestjs/common';
 import {
@@ -22,6 +24,7 @@ import {
   type StoreOrderDto,
 } from '@dogui/shared';
 import { Throttle } from '@nestjs/throttler';
+import { photoUpload, type UploadedPhoto } from '../media/media.controller';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -254,6 +257,19 @@ export class TiendaOnlineController {
     @Body() dto: CreateOrderDto,
   ): Promise<PublicStoreOrderDto> {
     return this.svc.createOrder(slug, dto as CreateStoreOrderRequest);
+  }
+
+  /** El cliente adjunta la foto del comprobante de su transferencia (con el enlace privado). */
+  @Public()
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @Post('tienda-publica/pedido/:token/comprobante')
+  @HttpCode(200)
+  @UseInterceptors(photoUpload())
+  attachProof(
+    @Param('token') token: string,
+    @UploadedFile() file: UploadedPhoto | undefined,
+  ): Promise<PublicStoreOrderDto> {
+    return this.svc.attachProof(token, file);
   }
 
   @Public()

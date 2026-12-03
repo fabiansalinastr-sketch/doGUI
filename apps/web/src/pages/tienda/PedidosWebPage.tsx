@@ -10,6 +10,7 @@ import {
   whatsappNumber,
 } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
+import { ProofPhotoLink } from '@/components/ProofPhoto';
 import { Link } from 'react-router-dom';
 import { OnlinePauseControl } from '@/components/OnlinePauseControl';
 import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
@@ -49,6 +50,8 @@ export function PedidosWebPage() {
   const [cancelling, setCancelling] = useState<StoreOrderDto | null>(null);
   const [charging, setCharging] = useState<{ order: StoreOrderDto; clientId: string } | null>(null);
   const { me } = useAuth();
+  // La foto del comprobante es privada: la ven caja y dueño.
+  const canSeeProof = me?.user.role === 'CAJERO' || me?.user.role === 'DUENO';
   const summary = useApiGet<OnlineOrdersSummaryDto>('/store-orders/resumen');
   useLiveReload(LIVE, () => {
     void list.reload();
@@ -147,6 +150,20 @@ export function PedidosWebPage() {
                 <p className="rounded-xl bg-amber-950/40 px-3 py-2 text-amber-200">“{o.notes}”</p>
               )}
               {o.cancelReason && <p className="text-red-300">Cancelado: {o.cancelReason}</p>}
+              {o.payment === 'TRANSFERENCIA' && !o.paid && o.proofMediaId && (
+                <p className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-500/15 px-3 py-2 font-semibold text-emerald-200">
+                  <ReceiptText className={ic} aria-hidden /> El cliente adjuntó el comprobante
+                  {o.proofAt ? ` (${when(o.proofAt)})` : ''}. Revisa en tu banco que llegó antes de
+                  confirmar.
+                  {canSeeProof && (
+                    <ProofPhotoLink
+                      id={o.proofMediaId}
+                      label="Ver comprobante"
+                      className="font-bold text-emerald-100 underline"
+                    />
+                  )}
+                </p>
+              )}
               {o.collected && !o.paid && (
                 <p className="rounded-xl bg-amber-500/15 px-3 py-2 font-semibold text-amber-200">
                   {o.driverName ?? 'El repartidor'} cobró {formatCents(o.chargeTotalCents)}: recibe

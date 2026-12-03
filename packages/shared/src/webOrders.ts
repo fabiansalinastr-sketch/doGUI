@@ -117,6 +117,8 @@ export interface PublicWebOrderDto {
   /** Total a pagar (con IVA y servicio si el restaurante los suma). */
   totalCents: number;
   paid: boolean;
+  /** Cuándo subió el cliente la foto del comprobante de transferencia (null = aún no). */
+  proofAt: string | null;
   cancelReason: string | null;
   zoneName: string | null;
   driverName: string | null;
@@ -159,6 +161,9 @@ export interface WebOrderDto {
   paid: boolean;
   /** El repartidor cobró al entregar: falta registrarlo en caja. */
   collected: boolean;
+  /** Foto del comprobante que subió el cliente (privada: se abre con sesión de caja). */
+  proofMediaId: string | null;
+  proofAt: string | null;
   driverId: string | null;
   driverName: string | null;
   cancelReason: string | null;

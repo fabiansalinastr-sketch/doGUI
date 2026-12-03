@@ -101,7 +101,15 @@ export function ProofPhotoButton({
 }
 
 /** Abre la foto privada del comprobante (se pide con la sesión de caja o del dueño). */
-export function ProofPhotoLink({ id }: { id: string }) {
+export function ProofPhotoLink({
+  id,
+  label = 'Ver foto del comprobante',
+  className = 'ml-2 font-semibold text-sky-700 underline',
+}: {
+  id: string;
+  label?: string;
+  className?: string;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
@@ -122,8 +130,8 @@ export function ProofPhotoLink({ id }: { id: string }) {
 
   return (
     <span className="no-print">
-      <button type="button" className="ml-2 font-semibold text-sky-700 underline" onClick={open}>
-        Ver foto del comprobante
+      <button type="button" className={className} onClick={open}>
+        {label}
       </button>
       {error && <span className="ml-2 text-red-600">{error}</span>}
       {url && (

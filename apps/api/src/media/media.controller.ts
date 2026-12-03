@@ -23,9 +23,34 @@ import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
 /** Tamaño máximo de una foto ya achicada por la app (la foto original puede pesar más). */
 export const MAX_PHOTO_BYTES = 900 * 1024;
 
-interface UploadedPhoto {
+export interface UploadedPhoto {
   buffer: Buffer;
   size: number;
+}
+
+/** Interceptor para subir una foto (en memoria, un solo archivo, sin otros campos). */
+export const photoUpload = () =>
+  FileInterceptor('foto', { limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 0 } });
+
+/**
+ * Guarda la foto del comprobante que sube el cliente de un pedido online (privada) y borra la
+ * anterior si la reemplaza. Devuelve el id de la nueva. `db` es la base del negocio del pedido.
+ */
+export async function saveOrderProof(
+  db: TenantPrismaService['db'],
+  restaurantId: string,
+  file: UploadedPhoto | undefined,
+  previous: string | null,
+): Promise<string> {
+  if (!file?.buffer?.length) throw new BadRequestException('Elige la foto del comprobante.');
+  const mimeType = sniffImage(file.buffer);
+  if (!mimeType) throw new BadRequestException('La foto debe ser JPG, PNG o WebP.');
+  const m = await db.mediaFile.create({
+    data: { restaurantId, mimeType, size: file.size, bytes: file.buffer, kind: 'COMPROBANTE' },
+    select: { id: true },
+  });
+  if (previous) await db.mediaFile.deleteMany({ where: { id: previous, kind: 'COMPROBANTE' } });
+  return m.id;
 }
 
 /** Tipo real de la imagen según sus primeros bytes (no se confía en el nombre ni en el tipo declarado). */
@@ -87,11 +112,15 @@ export class MediaService {
       take: 200,
     });
     if (old.length === 0) return;
-    const used = await this.tp.db.payment.findMany({
-      where: { proofMediaId: { in: old.map((m) => m.id) } },
-      select: { proofMediaId: true },
-    });
-    const keep = new Set(used.map((p) => p.proofMediaId));
+    const ids = { proofMediaId: { in: old.map((m) => m.id) } };
+    const select = { proofMediaId: true } as const;
+    // También los que subieron los clientes en sus pedidos online.
+    const used = await Promise.all([
+      this.tp.db.payment.findMany({ where: ids, select }),
+      this.tp.db.storeOrder.findMany({ where: ids, select }),
+      this.tp.db.webOrder.findMany({ where: ids, select }),
+    ]);
+    const keep = new Set(used.flat().map((p) => p.proofMediaId));
     const orphans = old.map((m) => m.id).filter((id) => !keep.has(id));
     if (orphans.length) {
       await this.tp.db.mediaFile.deleteMany({

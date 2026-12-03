@@ -142,6 +142,8 @@ export interface PublicStoreOrderDto {
   shippingCents: number;
   totalCents: number;
   paid: boolean;
+  /** Cuándo subió el cliente la foto del comprobante de transferencia (null = aún no). */
+  proofAt: string | null;
   cancelReason: string | null;
   zoneName: string | null;
   /** Primer nombre del repartidor asignado. */
@@ -190,6 +192,9 @@ export interface StoreOrderDto {
   paid: boolean;
   /** El repartidor cobró al entregar: falta registrarlo en caja. */
   collected: boolean;
+  /** Foto del comprobante que subió el cliente (privada: se abre con sesión de caja). */
+  proofMediaId: string | null;
+  proofAt: string | null;
   /** Venta con la que se cobró en caja. */
   saleId: string | null;
   saleNumber: string | null;

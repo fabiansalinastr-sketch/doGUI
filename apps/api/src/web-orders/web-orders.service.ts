@@ -40,6 +40,7 @@ import { KdsService } from '../kds/kds.service';
 import { type CreateOrderDto } from '../orders/orders.dto';
 import { OrdersService, partClientId } from '../orders/orders.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { saveOrderProof, type UploadedPhoto } from '../media/media.controller';
 import { RealtimeService } from '../realtime/realtime.service';
 import { requireRestaurantId, runWithTenant } from '../tenancy/tenant-context';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
@@ -276,6 +277,51 @@ export class WebOrdersService {
     );
   }
 
+  /**
+   * El cliente sube (o cambia) la foto del comprobante de su transferencia desde el enlace
+   * privado del pedido. Solo mientras el pedido sigue abierto y sin cobrar.
+   */
+  async attachProof(token: string, file: UploadedPhoto | undefined): Promise<PublicWebOrderDto> {
+    if (token.length > 64) throw new NotFoundException('No encontramos ese pedido.');
+    const found = await this.prisma.webOrder.findUnique({
+      where: { trackingToken: token },
+      select: { restaurantId: true },
+    });
+    if (!found) throw new NotFoundException('No encontramos ese pedido.');
+    return runWithTenant(
+      {
+        restaurantId: found.restaurantId,
+        userId: CUSTOMER_USER_ID,
+        role: 'MESERO',
+        deviceId: null,
+      },
+      async () => {
+        const w = await this.tp.db.webOrder.findFirstOrThrow({
+          where: { trackingToken: token },
+          include: { order: { select: { status: true } } },
+        });
+        if (w.payment !== 'TRANSFERENCIA') {
+          throw new BadRequestException('Este pedido no se paga por transferencia.');
+        }
+        if (w.order?.status === 'CERRADO' || w.status === 'ENTREGADO' || w.status === 'CANCELADO') {
+          throw new ConflictException('Este pedido ya está cerrado: no hace falta el comprobante.');
+        }
+        const proofMediaId = await saveOrderProof(
+          this.tp.db,
+          found.restaurantId,
+          file,
+          w.proofMediaId,
+        );
+        await this.tp.db.webOrder.update({
+          where: { id: w.id },
+          data: { proofMediaId, proofAt: new Date() },
+        });
+        this.changed();
+        return this.publicDto(token);
+      },
+    );
+  }
+
   private async publicDto(token: string): Promise<PublicWebOrderDto> {
     const o = await this.tp.db.webOrder.findFirst({
       where: { trackingToken: token },
@@ -296,6 +342,7 @@ export class WebOrdersService {
       shippingCents: o.shippingCents,
       totalCents: o.totalCents,
       paid: o.order?.status === 'CERRADO',
+      proofAt: o.proofAt?.toISOString() ?? null,
       cancelReason: o.cancelReason,
       zoneName: o.zoneName,
       driverName: o.driver ? firstName(o.driver.name) : null,
@@ -572,6 +619,8 @@ export class WebOrdersService {
       tableName: o.order?.table.name ?? null,
       paid: o.order?.status === 'CERRADO',
       collected: !!o.collectedAt,
+      proofMediaId: o.proofMediaId,
+      proofAt: o.proofAt?.toISOString() ?? null,
       driverId: o.driverId,
       driverName: o.driver?.name ?? null,
       cancelReason: o.cancelReason,

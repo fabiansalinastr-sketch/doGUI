@@ -10,6 +10,7 @@ import { Link, useParams } from 'react-router-dom';
 import { errorMessage } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
 import { Shell } from '@/pages/carta/CartaPage';
+import { OrderProofUpload } from '@/components/OrderProofUpload';
 
 // El mapa (y su librería) se descarga solo cuando el pedido va en camino.
 const LiveMap = lazy(() => import('@/components/LiveMap'));
@@ -118,18 +119,23 @@ export function PedidoPublicoPage() {
           </Suspense>
         )}
 
-        {o.payment === 'TRANSFERENCIA' &&
-          !o.paid &&
-          o.status !== 'CANCELADO' &&
-          o.store.pagoInfo && (
-            <section className="rounded-2xl bg-amber-400/15 p-4 ring-1 ring-inset ring-amber-400/30">
-              <p className="font-extrabold">Datos para transferir {formatCents(o.totalCents)}</p>
+        {o.payment === 'TRANSFERENCIA' && !o.paid && !closed && (
+          <section className="flex flex-col gap-3 rounded-2xl bg-amber-400/15 p-4 ring-1 ring-inset ring-amber-400/30">
+            <p className="font-extrabold">Pago por transferencia: {formatCents(o.totalCents)}</p>
+            {o.store.pagoInfo && (
               <p className="whitespace-pre-line text-carta-soft">{o.store.pagoInfo}</p>
-              <p className="mt-2 text-sm text-carta-muted">
-                Envía la foto del comprobante por WhatsApp con tu número de pedido.
-              </p>
-            </section>
-          )}
+            )}
+            <p className="text-sm text-carta-muted">
+              Cuando transfieras, adjunta aquí la foto del comprobante.
+            </p>
+            <OrderProofUpload<PublicStoreOrderDto>
+              path={`/tienda-publica/pedido/${encodeURIComponent(token)}/comprobante`}
+              proofAt={o.proofAt}
+              onDone={setO}
+              tone="carta"
+            />
+          </section>
+        )}
         {o.paid && (
           <p className="rounded-2xl bg-emerald-500/15 p-4 font-bold text-emerald-500 ring-1 ring-inset ring-emerald-500/30">
             Pago recibido. ¡Gracias!

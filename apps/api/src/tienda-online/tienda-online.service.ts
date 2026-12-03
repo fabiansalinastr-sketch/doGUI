@@ -36,6 +36,7 @@ import { Prisma, type Restaurant } from '@prisma/client';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { assertOpen, etaOf, hoursOf, pauseOf, statusOf } from './online-status';
 import { destinationInput, destinationOf, liveLocationFor } from '../delivery/live-location';
+import { saveOrderProof, type UploadedPhoto } from '../media/media.controller';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { moveStock } from '../sales/sales.service';
@@ -293,6 +294,48 @@ export class TiendaOnlineService {
     );
   }
 
+  /**
+   * El cliente sube (o cambia) la foto del comprobante de su transferencia desde el enlace
+   * privado del pedido. Solo mientras el pedido sigue abierto y sin pagar.
+   */
+  async attachProof(token: string, file: UploadedPhoto | undefined): Promise<PublicStoreOrderDto> {
+    if (token.length > 64) throw new NotFoundException('No encontramos ese pedido.');
+    const found = await this.prisma.storeOrder.findUnique({
+      where: { trackingToken: token },
+      select: { restaurantId: true },
+    });
+    if (!found) throw new NotFoundException('No encontramos ese pedido.');
+    return runWithTenant(
+      {
+        restaurantId: found.restaurantId,
+        userId: CUSTOMER_USER_ID,
+        role: 'MESERO',
+        deviceId: null,
+      },
+      async () => {
+        const o = await this.tp.db.storeOrder.findFirstOrThrow({ where: { trackingToken: token } });
+        if (o.payment !== 'TRANSFERENCIA') {
+          throw new BadRequestException('Este pedido no se paga por transferencia.');
+        }
+        if (o.paidAt || o.status === 'ENTREGADO' || o.status === 'CANCELADO') {
+          throw new ConflictException('Este pedido ya está cerrado: no hace falta el comprobante.');
+        }
+        const proofMediaId = await saveOrderProof(
+          this.tp.db,
+          found.restaurantId,
+          file,
+          o.proofMediaId,
+        );
+        await this.tp.db.storeOrder.update({
+          where: { id: o.id },
+          data: { proofMediaId, proofAt: new Date() },
+        });
+        this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED, { kind: 'comprobante' });
+        return this.publicDto(token);
+      },
+    );
+  }
+
   private async publicDto(token: string): Promise<PublicStoreOrderDto> {
     const o = await this.tp.db.storeOrder.findFirst({
       where: { trackingToken: token },
@@ -317,6 +360,7 @@ export class TiendaOnlineService {
       shippingCents: o.shippingCents,
       totalCents: o.totalCents,
       paid: !!o.paidAt,
+      proofAt: o.proofAt?.toISOString() ?? null,
       cancelReason: o.cancelReason,
       zoneName: o.zoneName,
       driverName: o.driver ? firstName(o.driver.name) : null,
@@ -632,6 +676,8 @@ function toDto(o: OrderRow, r: Restaurant): StoreOrderDto {
     totalCents: o.totalCents,
     paid: !!o.paidAt,
     collected: !!o.collectedAt,
+    proofMediaId: o.proofMediaId,
+    proofAt: o.proofAt?.toISOString() ?? null,
     saleId: o.sale?.id ?? null,
     saleNumber: o.sale?.number ?? null,
     chargeTotalCents: chargeTotal(o, r),

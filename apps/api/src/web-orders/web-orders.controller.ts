@@ -7,6 +7,8 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  UploadedFile,
+  UseInterceptors,
   Query,
 } from '@nestjs/common';
 import {
@@ -20,6 +22,7 @@ import {
   type WebOrdersSummaryDto,
 } from '@dogui/shared';
 import { Throttle } from '@nestjs/throttler';
+import { photoUpload, type UploadedPhoto } from '../media/media.controller';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -158,6 +161,19 @@ export class WebOrdersController {
   @HttpCode(200)
   create(@Param('slug') slug: string, @Body() dto: CreateWebOrderDto): Promise<PublicWebOrderDto> {
     return this.svc.create(slug, dto as CreateWebOrderRequest);
+  }
+
+  /** El cliente adjunta la foto del comprobante de su transferencia (con el enlace privado). */
+  @Public()
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @Post('pedir-publico/pedido/:token/comprobante')
+  @HttpCode(200)
+  @UseInterceptors(photoUpload())
+  attachProof(
+    @Param('token') token: string,
+    @UploadedFile() file: UploadedPhoto | undefined,
+  ): Promise<PublicWebOrderDto> {
+    return this.svc.attachProof(token, file);
   }
 
   @Public()

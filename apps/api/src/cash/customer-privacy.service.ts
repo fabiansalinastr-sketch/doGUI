@@ -226,6 +226,18 @@ export class CustomerPrivacyService {
     }
     const result: AnonymizeOnlineResult = { webOrders: 0, storeOrders: 0, customers: 0 };
     await this.tp.db.$transaction(async (tx) => {
+      // Fotos de comprobante que subió el cliente: se borran con el resto de sus datos.
+      const proofs = await Promise.all([
+        tx.webOrder.findMany({
+          where: { phone, proofMediaId: { not: null } },
+          select: { proofMediaId: true },
+        }),
+        tx.storeOrder.findMany({
+          where: { phone, proofMediaId: { not: null } },
+          select: { proofMediaId: true },
+        }),
+      ]);
+      const proofIds = proofs.flat().map((p) => p.proofMediaId!);
       const webs = await tx.webOrder.findMany({
         where: { phone },
         select: { id: true, orderId: true },
@@ -241,6 +253,7 @@ export class CustomerPrivacyService {
             destLat: null,
             destLng: null,
             notes: null,
+            proofMediaId: null,
           },
         });
         result.webOrders = r.count;
@@ -264,9 +277,13 @@ export class CustomerPrivacyService {
           destLat: null,
           destLng: null,
           notes: null,
+          proofMediaId: null,
         },
       });
       result.storeOrders = rs.count;
+      if (proofIds.length > 0) {
+        await tx.mediaFile.deleteMany({ where: { id: { in: proofIds }, kind: 'COMPROBANTE' } });
+      }
       const customers = await tx.customer.findMany({ where: { phone }, select: { id: true } });
       for (const c of customers) await this.clearCustomer(tx, c.id);
       result.customers = customers.length;

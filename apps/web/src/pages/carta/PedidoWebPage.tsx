@@ -7,6 +7,7 @@ import {
 } from '@dogui/shared';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { OrderProofUpload } from '@/components/OrderProofUpload';
 
 // El mapa (y su librería) se descarga solo cuando el pedido va en camino.
 const LiveMap = lazy(() => import('@/components/LiveMap'));
@@ -115,13 +116,21 @@ export function PedidoWebPage() {
         {o.payment === 'TRANSFERENCIA' &&
           !o.paid &&
           o.stage !== 'CANCELADO' &&
-          o.restaurant.pagoInfo && (
-            <section className="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
-              <p className="font-extrabold">Datos para transferir {formatCents(o.totalCents)}</p>
-              <p className="whitespace-pre-line text-slate-700">{o.restaurant.pagoInfo}</p>
-              <p className="mt-2 text-sm text-slate-600">
-                Envía la foto del comprobante por WhatsApp con tu número de pedido.
+          o.stage !== 'ENTREGADO' && (
+            <section className="flex flex-col gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+              <p className="font-extrabold">Pago por transferencia: {formatCents(o.totalCents)}</p>
+              {o.restaurant.pagoInfo && (
+                <p className="whitespace-pre-line text-slate-700">{o.restaurant.pagoInfo}</p>
+              )}
+              <p className="text-sm text-slate-600">
+                Cuando transfieras, adjunta aquí la foto del comprobante.
               </p>
+              <OrderProofUpload<PublicWebOrderDto>
+                path={`/pedir-publico/pedido/${encodeURIComponent(token)}/comprobante`}
+                proofAt={o.proofAt}
+                onDone={setO}
+                tone="claro"
+              />
             </section>
           )}
         {o.paid && (
