@@ -4,7 +4,7 @@ import { APP_NAME } from '@dogui/shared';
 export function LogoMark({ className = 'h-10 w-10' }: { className?: string }) {
   return (
     <img
-      src="/brand/dogui-icono.svg"
+      src="/brand/dogui-icono-oscuro.svg"
       alt=""
       className={`shrink-0 ${className}`}
       draggable={false}

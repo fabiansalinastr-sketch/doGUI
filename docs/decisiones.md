@@ -1120,3 +1120,7 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   la emite después con los datos actuales del negocio.
 - La factura aparece en el historial de pagos (número, estado, PDF) y entre los comprobantes de la
   cuenta de doGui; al autorizarse, el PDF y el XML llegan al correo del dueño.
+- **Ícono del logo con fondo negro** en las pantallas oscuras (ingreso, encabezado, carga y
+  plataforma): `dogui-icono-oscuro.svg`, con la D y la G en gris claro (el azul marino no se vería
+  sobre negro) y el naranja intacto. El original de fondo blanco queda para los íconos de la app
+  y fondos claros.

@@ -80,7 +80,7 @@ export function LoginPage() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-8 px-5 py-10">
         <header className="login-rise flex flex-col items-center gap-4">
           <img
-            src="/brand/dogui-icono.svg"
+            src="/brand/dogui-icono-oscuro.svg"
             alt=""
             draggable={false}
             className={`rounded-[22.5%] shadow-[0_12px_32px_rgba(0,0,0,0.5)] transition-all duration-300 ease-out ${mode ? 'h-20 w-20' : 'h-32 w-32 sm:h-36 sm:w-36'}`}
