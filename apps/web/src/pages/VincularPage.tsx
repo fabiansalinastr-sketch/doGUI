@@ -55,7 +55,7 @@ export function VincularPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={60}
-              placeholder="Ej.: Tablet Cocina"
+              placeholder={store ? 'Ej.: Caja' : 'Ej.: Tablet Cocina'}
               className="min-h-touch rounded-xl border border-slate-700 bg-slate-900 px-4 text-lg outline-none focus:border-brand-500"
             />
           </label>

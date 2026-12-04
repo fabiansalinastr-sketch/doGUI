@@ -17,6 +17,8 @@ export type CartaStyle = (typeof CartaStyle)[keyof typeof CartaStyle];
 export interface CartaStyleInfo {
   label: string;
   description: string;
+  /** La misma idea, pensada para una tienda (tienda online por QR). */
+  storeDescription: string;
   /** Tonos del estilo (fondo, panel, tarjeta, foto vacía, texto, suave, apagado, tenue, líneas). */
   bg: string;
   sheet: string;
@@ -43,6 +45,7 @@ export const CARTA_STYLES: Record<CartaStyle, CartaStyleInfo> = {
   NOCHE: {
     label: 'Noche',
     description: 'Azul marino y naranja. Bares, hamburgueserías, lugares nocturnos.',
+    storeDescription: 'Azul marino y naranja. Tecnología, deportes, tiendas juveniles.',
     bg: rgb('#0b1020'),
     sheet: rgb('#111829'),
     card: rgb('#121a2e'),
@@ -59,6 +62,7 @@ export const CARTA_STYLES: Record<CartaStyle, CartaStyleInfo> = {
   CLARO: {
     label: 'Claro',
     description: 'Blanco y crema, limpio. Cafeterías, almuerzos, comida saludable.',
+    storeDescription: 'Blanco y crema, limpio. Ropa, calzado, minimarkets.',
     bg: rgb('#faf7f2'),
     sheet: rgb('#ffffff'),
     card: rgb('#ffffff'),
@@ -76,6 +80,7 @@ export const CARTA_STYLES: Record<CartaStyle, CartaStyleInfo> = {
   RUSTICO: {
     label: 'Rústico',
     description: 'Madera y terracota. Asaderos, comida típica, parrilladas.',
+    storeDescription: 'Madera y terracota. Artesanías, cuero, productos naturales.',
     bg: rgb('#1e1510'),
     sheet: rgb('#271b14'),
     card: rgb('#2c1f17'),
@@ -92,6 +97,7 @@ export const CARTA_STYLES: Record<CartaStyle, CartaStyleInfo> = {
   ELEGANTE: {
     label: 'Elegante',
     description: 'Negro y dorado, letras espaciadas. Restaurantes de mantel, mariscos, cócteles.',
+    storeDescription: 'Negro y dorado, letras espaciadas. Joyería, perfumes, ropa de gala.',
     bg: rgb('#0a0a0a'),
     sheet: rgb('#121212'),
     card: rgb('#141414'),
@@ -110,6 +116,7 @@ export const CARTA_STYLES: Record<CartaStyle, CartaStyleInfo> = {
   DORADO: {
     label: 'Dorado',
     description: 'Gris carbón y oro, tarjetas con filo y fotos redondas. Restaurantes de autor.',
+    storeDescription: 'Gris carbón y oro, tarjetas con filo y fotos redondas. Boutiques de autor.',
     bg: rgb('#2a2824'),
     sheet: rgb('#33302b'),
     card: rgb('#2a2824'),
@@ -126,6 +133,7 @@ export const CARTA_STYLES: Record<CartaStyle, CartaStyleInfo> = {
   MARMOL: {
     label: 'Mármol',
     description: 'Mármol crema y cobre, tarjetas suaves. Café de especialidad, parrillas finas.',
+    storeDescription: 'Mármol crema y cobre, tarjetas suaves. Cosméticos, decoración, regalos.',
     bg: rgb('#f1e7d6'),
     sheet: rgb('#fbf6ec'),
     card: rgb('#fbf6ec'),
@@ -143,6 +151,8 @@ export const CARTA_STYLES: Record<CartaStyle, CartaStyleInfo> = {
   COBRE: {
     label: 'Cobre',
     description: 'Negro profundo y cobre, tarjetas de cristal. Parrilladas, bares, cenas.',
+    storeDescription:
+      'Negro profundo y cobre, tarjetas de cristal. Calzado, accesorios, moda urbana.',
     bg: rgb('#0e0e10'),
     sheet: rgb('#1a1715'),
     card: rgb('#1b1816'),

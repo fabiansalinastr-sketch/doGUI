@@ -1,4 +1,4 @@
-import { Check, UtensilsCrossed } from 'lucide-react';
+import { Check, ShoppingBag, UtensilsCrossed } from 'lucide-react';
 import {
   CARTA_STYLES,
   type CartaStyle,
@@ -7,30 +7,57 @@ import {
   formatCents,
   HEX_COLOR_RE,
   type MenuResponse,
+  type ProductDto,
 } from '@dogui/shared';
 import { type CSSProperties } from 'react';
 import { PhotoPicker } from '@/components/PhotoPicker';
 import { useApiGet } from '@/hooks/useApi';
 
 /**
- * Ajustes → Estilo de la carta: los 7 estilos, el color de la marca, el logo y una vista previa
- * en un celular de muestra con los platos del restaurante.
+ * Ajustes → Estilo de la carta (o de la tienda online): los 7 estilos, el color de la marca, el
+ * logo y una vista previa en un celular de muestra con los platos del restaurante o los
+ * productos de la tienda.
  */
 export function CartaStylePicker({
   restaurantName,
+  store = false,
   style,
   color,
   logoUrl,
   onChange,
 }: {
   restaurantName: string;
+  /** Tienda: textos y vista previa con productos, sin mesas ni platos. */
+  store?: boolean;
   style: string;
   color: string;
   logoUrl: string;
   onChange(patch: { style?: string; color?: string; logoUrl?: string }): void;
 }) {
-  const menu = useApiGet<MenuResponse>('/menu');
+  const menu = useApiGet<MenuResponse>(store ? null : '/menu');
+  const products = useApiGet<ProductDto[]>(store ? '/products' : null);
   const brand = HEX_COLOR_RE.test(color) ? color : null;
+  // Lo que sale en la vista previa: platos del menú o productos activos de la tienda online.
+  const items = store
+    ? products.data
+        ?.filter((p) => !p.archived && p.online)
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          sub: p.brand ?? '',
+          priceCents: p.priceCents,
+          photoUrl: p.photoUrl,
+        }))
+    : menu.data?.categories
+        .flatMap((c) => c.dishes)
+        .map((d) => ({
+          id: d.id,
+          name: d.name,
+          sub: d.ingredients.join(' · '),
+          priceCents: d.priceCents,
+          photoUrl: d.photoUrl,
+        }));
+  const ItemIcon = store ? ShoppingBag : UtensilsCrossed;
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -56,7 +83,7 @@ export function CartaStylePicker({
                   className="flex h-20 flex-col justify-between rounded-xl bg-carta-bg p-2.5 ring-1 ring-carta-line/10"
                 >
                   <span className="carta-heading text-sm font-extrabold text-carta-text">
-                    Carta
+                    {store ? 'Tienda' : 'Carta'}
                   </span>
                   <span className="flex items-center justify-between">
                     <span className="h-2 w-12 rounded-full bg-carta-muted/60" />
@@ -69,7 +96,9 @@ export function CartaStylePicker({
                   {on && <Check className="h-4 w-4 text-brand-400" aria-hidden />}
                   {s.label}
                 </span>
-                <span className="px-1 text-xs leading-snug text-slate-400">{s.description}</span>
+                <span className="px-1 text-xs leading-snug text-slate-400">
+                  {store ? s.storeDescription : s.description}
+                </span>
               </button>
             );
           })}
@@ -101,9 +130,13 @@ export function CartaStylePicker({
         </div>
 
         <div className="flex flex-col gap-1">
-          <span className="font-semibold">Logo del restaurante (opcional)</span>
+          <span className="font-semibold">
+            {store ? 'Logo de la tienda (opcional)' : 'Logo del restaurante (opcional)'}
+          </span>
           <p className="text-sm text-slate-400">
-            Sale arriba en la carta y en los carteles QR. Mejor si es cuadrado.
+            {store
+              ? 'Sale arriba en la tienda online y al centro de su QR. Mejor si es cuadrado.'
+              : 'Sale arriba en la carta y en los carteles QR. Mejor si es cuadrado.'}
           </p>
           <PhotoPicker value={logoUrl} name="logo" onChange={(url) => onChange({ logoUrl: url })} />
         </div>
@@ -129,32 +162,32 @@ export function CartaStylePicker({
               )}
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-carta-accent-text">
-                  Mesa 4
+                  {store ? 'Tienda online' : 'Mesa 4'}
                 </p>
                 <p className="carta-heading truncate text-lg font-extrabold leading-tight">
-                  {restaurantName || 'Tu restaurante'}
+                  {restaurantName || (store ? 'Tu tienda' : 'Tu restaurante')}
                 </p>
               </div>
             </div>
             <div className="mt-3 h-8 rounded-xl bg-carta-line/[0.06] ring-1 ring-inset ring-carta-line/10" />
             <div className="mt-3 flex gap-1.5">
               <span className="rounded-full bg-carta-accent px-2.5 py-1 text-[11px] font-bold text-carta-on-accent">
-                {menu.data?.categories[0]?.name ?? 'Platos'}
+                {store ? 'Todo' : (menu.data?.categories[0]?.name ?? 'Platos')}
               </span>
-              <span className="px-2 py-1 text-[11px] font-bold text-carta-muted">Bebidas</span>
+              <span className="px-2 py-1 text-[11px] font-bold text-carta-muted">
+                {store ? 'Novedades' : 'Bebidas'}
+              </span>
             </div>
             <div className="mt-3 flex flex-col gap-2">
-              {(menu.data?.categories.flatMap((c) => c.dishes).slice(0, 4) ?? []).map((d) => (
+              {(items?.slice(0, 4) ?? []).map((d) => (
                 <div
                   key={d.id}
                   className="carta-card flex gap-2.5 rounded-2xl bg-carta-card p-2 pl-2.5 ring-1 ring-inset ring-carta-line/[0.06]"
                 >
                   <div className="min-w-0 flex-1 py-0.5">
                     <p className="carta-heading truncate text-[13px] font-extrabold">{d.name}</p>
-                    {d.ingredients.length > 0 && (
-                      <p className="truncate text-[10px] font-semibold text-carta-faint">
-                        {d.ingredients.join(' · ')}
-                      </p>
+                    {d.sub && (
+                      <p className="truncate text-[10px] font-semibold text-carta-faint">{d.sub}</p>
                     )}
                     <p className="mt-1 text-[13px] font-extrabold text-carta-accent-text">
                       {formatCents(d.priceCents)}
@@ -169,7 +202,7 @@ export function CartaStylePicker({
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <UtensilsCrossed
+                      <ItemIcon
                         className="absolute inset-0 m-auto h-5 w-5 text-carta-faint/50"
                         aria-hidden
                       />
@@ -177,9 +210,11 @@ export function CartaStylePicker({
                   </div>
                 </div>
               ))}
-              {menu.data && menu.data.categories.every((c) => c.dishes.length === 0) && (
+              {items && items.length === 0 && (
                 <p className="py-6 text-center text-xs text-carta-muted">
-                  Agrega platos en Menú para verlos aquí.
+                  {store
+                    ? 'Agrega productos para verlos aquí.'
+                    : 'Agrega platos en Menú para verlos aquí.'}
                 </p>
               )}
             </div>

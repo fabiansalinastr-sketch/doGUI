@@ -1206,3 +1206,15 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   (`/m/…`, `/t/…`, `/pedir/…`) la versión nueva ahora se aplica apenas llega, salvo mientras
   escribe; el carrito queda guardado en el equipo. Las pantallas del personal siguen esperando un
   momento sin uso para no recargar en medio de un pedido.
+
+## Tienda: sin opciones ni textos de cocina
+
+- **2026-12-03** · En una tienda, Ajustes ya no muestra lo que es solo de restaurante: cargo por
+  servicio (las ventas de tienda nunca lo cobran), carta QR de las mesas, indicaciones para la
+  cocina, juego de la espera ni alerta en cocina. Los textos dicen «Datos de la tienda», «Cada
+  producto puede tener otra tarifa», «Logo de la tienda».
+- El estilo de la tienda online se muestra como tienda: las muestras dicen «Tienda», cada estilo
+  tiene una descripción para comercios (`storeDescription`) y la vista previa del celular muestra
+  «Tienda online» con los productos publicados, no «Mesa 4» ni platos.
+- Al abrir el QR, la pantalla de carga dice «Cargando la tienda…» en la tienda online y «Abriendo
+  la carta…» en la carta del restaurante. También se ajustaron Clientes y Vincular dispositivo.

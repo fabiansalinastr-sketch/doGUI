@@ -11,6 +11,7 @@ import { ErrorText, Modal, TextInput } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
 import { customerExportToCsv, downloadText, onlineExportToCsv } from '@/lib/customerExport';
+import { useAuth } from '@/auth/useAuth';
 import { ic } from '@/lib/icon';
 
 const ID_LABEL: Record<string, string> = {
@@ -25,6 +26,7 @@ const ID_LABEL: Record<string, string> = {
  * (exportar sus datos) o de eliminación (borrar sus datos personales).
  */
 export function AdminCustomersPage() {
+  const store = useAuth().me?.restaurant.businessType === 'TIENDA';
   const [term, setTerm] = useState('');
   const [draft, setDraft] = useState('');
   const customers = useApiGet<CustomerPrivacyItemDto[]>(`/customers?q=${encodeURIComponent(term)}`);
@@ -189,9 +191,9 @@ export function AdminCustomersPage() {
       <div className="mt-4">
         <h3 className="text-xl font-bold">Pedidos online</h3>
         <p className="text-slate-400">
-          Personas que pidieron por la carta o la tienda en línea (se agrupan por celular). Eliminar
-          borra nombre, celular, correo, dirección, referencia y notas; se conservan fechas y
-          montos. No se puede si tienen un pedido en curso.
+          Personas que pidieron por {store ? 'la tienda online' : 'la carta o la tienda en línea'}{' '}
+          (se agrupan por celular). Eliminar borra nombre, celular, correo, dirección, referencia y
+          notas; se conservan fechas y montos. No se puede si tienen un pedido en curso.
         </p>
       </div>
       <ErrorText>{online.error}</ErrorText>

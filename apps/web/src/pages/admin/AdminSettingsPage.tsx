@@ -151,7 +151,9 @@ export function AdminSettingsPage() {
   return (
     <form onSubmit={save} className="flex flex-col gap-6">
       <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
-        <h2 className="text-xl font-bold">Datos del restaurante</h2>
+        <h2 className="text-xl font-bold">
+          {store ? 'Datos de la tienda' : 'Datos del restaurante'}
+        </h2>
         <Field label="Nombre comercial">
           {(id) => (
             <TextInput
@@ -266,9 +268,12 @@ export function AdminSettingsPage() {
       </section>
 
       <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
-        <h2 className="text-xl font-bold">Impuestos y cargos</h2>
+        <h2 className="text-xl font-bold">{store ? 'Impuestos' : 'Impuestos y cargos'}</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="IVA general (%)" hint="Cada plato puede tener otra tarifa (ej.: 0 %).">
+          <Field
+            label="IVA general (%)"
+            hint={`Cada ${store ? 'producto' : 'plato'} puede tener otra tarifa (ej.: 0 %).`}
+          >
             {(id) => (
               <TextInput
                 id={id}
@@ -280,7 +285,9 @@ export function AdminSettingsPage() {
             )}
           </Field>
           <div className="flex flex-col gap-1.5">
-            <span className="font-semibold">¿Los precios del menú incluyen IVA?</span>
+            <span className="font-semibold">
+              {store ? '¿Los precios incluyen IVA?' : '¿Los precios del menú incluyen IVA?'}
+            </span>
             <Toggle
               checked={form.pricesIncludeIva}
               onChange={(v) => set('pricesIncludeIva', v)}
@@ -289,38 +296,43 @@ export function AdminSettingsPage() {
               offLabel="No, se suma al cobrar"
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="font-semibold">Cargo por servicio</span>
-            <Toggle
-              checked={form.serviceEnabled}
-              onChange={(v) => set('serviceEnabled', v)}
-              label="Cobrar cargo por servicio"
-              onLabel="Activado"
-              offLabel="Desactivado"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="font-semibold">Servicio en llevar y domicilio</span>
-            <Toggle
-              checked={form.serviceOnTakeaway}
-              onChange={(v) => set('serviceOnTakeaway', v)}
-              label="Cobrar servicio en pedidos para llevar y a domicilio"
-              onLabel="También se cobra"
-              offLabel="No se cobra"
-              disabled={!form.serviceEnabled}
-            />
-          </div>
-          <Field label="Servicio (%)" hint="Se calcula sobre la base sin IVA.">
-            {(id) => (
-              <TextInput
-                id={id}
-                inputMode="decimal"
-                disabled={!form.serviceEnabled}
-                value={form.service}
-                onChange={(e) => set('service', e.target.value)}
-              />
-            )}
-          </Field>
+          {/* El cargo por servicio es de restaurante: las ventas de la tienda no lo cobran. */}
+          {!store && (
+            <>
+              <div className="flex flex-col gap-1.5">
+                <span className="font-semibold">Cargo por servicio</span>
+                <Toggle
+                  checked={form.serviceEnabled}
+                  onChange={(v) => set('serviceEnabled', v)}
+                  label="Cobrar cargo por servicio"
+                  onLabel="Activado"
+                  offLabel="Desactivado"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="font-semibold">Servicio en llevar y domicilio</span>
+                <Toggle
+                  checked={form.serviceOnTakeaway}
+                  onChange={(v) => set('serviceOnTakeaway', v)}
+                  label="Cobrar servicio en pedidos para llevar y a domicilio"
+                  onLabel="También se cobra"
+                  offLabel="No se cobra"
+                  disabled={!form.serviceEnabled}
+                />
+              </div>
+              <Field label="Servicio (%)" hint="Se calcula sobre la base sin IVA.">
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    inputMode="decimal"
+                    disabled={!form.serviceEnabled}
+                    value={form.service}
+                    onChange={(e) => set('service', e.target.value)}
+                  />
+                )}
+              </Field>
+            </>
+          )}
         </div>
       </section>
 
@@ -338,6 +350,7 @@ export function AdminSettingsPage() {
         </div>
         <CartaStylePicker
           restaurantName={form.name}
+          store={store}
           style={form.cartaStyle}
           color={form.cartaColor}
           logoUrl={form.logoUrl}
@@ -379,71 +392,76 @@ export function AdminSettingsPage() {
       <section className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5">
         <h2 className="text-xl font-bold">Operación</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field
-            label="Carta QR de las mesas"
-            hint="Los pedidos desde la carta llegan a los meseros para confirmar antes de ir a cocina."
-          >
-            {(id) => (
-              <Select
-                id={id}
-                value={form.qrMode}
-                onChange={(e) => set('qrMode', e.target.value as QrMode)}
+          {/* Mesas, carta QR y cocina son solo de restaurante. */}
+          {!store && (
+            <>
+              <Field
+                label="Carta QR de las mesas"
+                hint="Los pedidos desde la carta llegan a los meseros para confirmar antes de ir a cocina."
               >
-                {Object.values(QrMode).map((m) => (
-                  <option key={m} value={m}>
-                    {QR_MODE_LABELS[m]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <div className="flex flex-col gap-1.5">
-            <span className="font-semibold">Indicaciones del cliente en la carta QR</span>
-            <Toggle
-              checked={form.cartaNotes}
-              onChange={(v) => set('cartaNotes', v)}
-              label="El cliente puede escribir indicaciones para la cocina"
-              onLabel="Permitidas"
-              offLabel="No"
-            />
-            <span className="text-sm text-slate-400">
-              Si está en «No», la carta no muestra el campo «Indicaciones». Las notas rápidas de
-              cada plato siguen saliendo.
-            </span>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="font-semibold">Juego mientras esperan</span>
-            <Toggle
-              checked={form.cartaGame}
-              onChange={(v) => set('cartaGame', v)}
-              label="Mostrar «Juega mientras esperas» en la carta y en los pedidos online"
-              onLabel="Visible"
-              offLabel="No"
-            />
-            <span className="text-sm text-slate-400">
-              Un juego de memoria con las fotos de tus platos y los colores de tu carta. Dura un par
-              de minutos y no pide datos al cliente.
-            </span>
-          </div>
-          <Field
-            label="Alerta en cocina (minutos)"
-            hint="La tarjeta cambia de color al superarlos."
-          >
-            {(id) => (
-              <TextInput
-                id={id}
-                type="number"
-                min={1}
-                max={180}
-                required
-                value={form.kitchenAlertMinutes}
-                onChange={(e) => set('kitchenAlertMinutes', e.target.value)}
-              />
-            )}
-          </Field>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={form.qrMode}
+                    onChange={(e) => set('qrMode', e.target.value as QrMode)}
+                  >
+                    {Object.values(QrMode).map((m) => (
+                      <option key={m} value={m}>
+                        {QR_MODE_LABELS[m]}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <div className="flex flex-col gap-1.5">
+                <span className="font-semibold">Indicaciones del cliente en la carta QR</span>
+                <Toggle
+                  checked={form.cartaNotes}
+                  onChange={(v) => set('cartaNotes', v)}
+                  label="El cliente puede escribir indicaciones para la cocina"
+                  onLabel="Permitidas"
+                  offLabel="No"
+                />
+                <span className="text-sm text-slate-400">
+                  Si está en «No», la carta no muestra el campo «Indicaciones». Las notas rápidas de
+                  cada plato siguen saliendo.
+                </span>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="font-semibold">Juego mientras esperan</span>
+                <Toggle
+                  checked={form.cartaGame}
+                  onChange={(v) => set('cartaGame', v)}
+                  label="Mostrar «Juega mientras esperas» en la carta y en los pedidos online"
+                  onLabel="Visible"
+                  offLabel="No"
+                />
+                <span className="text-sm text-slate-400">
+                  Un juego de memoria con las fotos de tus platos y los colores de tu carta. Dura un
+                  par de minutos y no pide datos al cliente.
+                </span>
+              </div>
+              <Field
+                label="Alerta en cocina (minutos)"
+                hint="La tarjeta cambia de color al superarlos."
+              >
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    type="number"
+                    min={1}
+                    max={180}
+                    required
+                    value={form.kitchenAlertMinutes}
+                    onChange={(e) => set('kitchenAlertMinutes', e.target.value)}
+                  />
+                )}
+              </Field>
+            </>
+          )}
           <Field
             label="Volver al PIN sin uso (minutos)"
-            hint="En celulares y cajas vinculados: si nadie toca la pantalla, se cierra la sesión. 0 = nunca. La cocina no se cierra."
+            hint={`En celulares y cajas vinculados: si nadie toca la pantalla, se cierra la sesión. 0 = nunca.${store ? '' : ' La cocina no se cierra.'}`}
           >
             {(id) => (
               <TextInput

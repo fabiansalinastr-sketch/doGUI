@@ -156,7 +156,9 @@ export function App() {
   // sin sesión, sin avisos del personal ni bloqueo por inactividad.
   if (pathname.startsWith('/m/') || pathname === '/privacidad') {
     return (
-      <Suspense fallback={<Cargando />}>
+      <Suspense
+        fallback={<Cargando text={pathname.startsWith('/m/') ? 'Abriendo la carta…' : undefined} />}
+      >
         <Routes>
           <Route path="/privacidad" element={<PrivacidadPage />} />
           <Route path="/m/:token" element={<CartaPage />} />
@@ -167,7 +169,13 @@ export function App() {
   // Tienda online del cliente (QR de la tienda): tampoco usa sesión.
   if (pathname.startsWith('/t/') || pathname.startsWith('/pedir/')) {
     return (
-      <Suspense fallback={<Cargando />}>
+      <Suspense
+        fallback={
+          <Cargando
+            text={pathname.startsWith('/t/') ? 'Cargando la tienda…' : 'Abriendo la carta…'}
+          />
+        }
+      >
         <Routes>
           <Route path="/t/:slug" element={<TiendaPublicaPage />} />
           <Route path="/t/:slug/pedido/:token" element={<PedidoPublicoPage />} />
@@ -488,6 +496,6 @@ function WaiterAlerts() {
 }
 
 /** Mientras se descarga una pantalla (normalmente un instante). */
-function Cargando() {
-  return <p className="p-6 text-center text-slate-400">Cargando…</p>;
+function Cargando({ text = 'Cargando…' }: { text?: string }) {
+  return <p className="p-6 text-center text-slate-400">{text}</p>;
 }
