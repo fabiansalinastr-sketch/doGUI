@@ -1,6 +1,6 @@
 import { PackageCheck, Printer, ScanLine, Trash2 } from 'lucide-react';
 import { formatCents, parseToCents, type ProductDto, variantLabel } from '@dogui/shared';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorText, Field, TextInput } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
@@ -29,6 +29,10 @@ export function EntradaPage() {
   const [lines, setLines] = useState<Line[]>([]);
   const [note, setNote] = useState('');
   const [scanError, setScanError] = useState<string | null>(null);
+  // Qué pasó al tocar «Buscar» cuando no basta con un resultado (varios, o campo vacío).
+  const [searchHint, setSearchHint] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const [done, setDone] = useState<{ units: number; labels: string } | null>(null);
   // Todo el catálogo de una vez: la lista se filtra al escribir, sin tildes ni mayúsculas.
   const products = useApiGet<ProductDto[]>('/products');
@@ -58,12 +62,25 @@ export function EntradaPage() {
     });
   }
 
-  /** Enter (o el lector USB): un código exacto suma 1 de esa prenda; un solo resultado se abre. */
+  /**
+   * «Buscar», Enter o el lector USB: un código exacto suma 1 de esa prenda; un solo resultado se
+   * abre; con varios se muestra la lista para elegir. Siempre responde algo.
+   */
   function onSearch(e: FormEvent) {
     e.preventDefault();
     const code = q.trim();
-    if (!code) return;
     setScanError(null);
+    setSearchHint(null);
+    if (!code) {
+      setPicked(null);
+      setSearchHint('Escribe el nombre del producto o escanea su código, y toca «Buscar».');
+      form.current?.querySelector('input')?.focus();
+      return;
+    }
+    if (!products.data) {
+      setSearchHint('Cargando los productos… intenta en un momento.');
+      return;
+    }
     for (const p of products.data ?? []) {
       const v = p.variants.find((x) => x.active && x.barcode === code);
       if (v) {
@@ -84,7 +101,14 @@ export function EntradaPage() {
       setPicked(matches[0]!);
       return;
     }
-    if (matches.length === 0) setScanError('No hay ningún producto ni código así.');
+    // Varios o ninguno: se cierra el producto abierto para que se vea la lista.
+    setPicked(null);
+    if (matches.length === 0) {
+      setScanError('No hay ningún producto ni código así.');
+      return;
+    }
+    setSearchHint(`Encontramos ${matches.length} productos: toca el que vas a ingresar.`);
+    window.setTimeout(() => list.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   }
 
   async function save() {
@@ -133,10 +157,14 @@ export function EntradaPage() {
         </div>
       )}
 
-      <form onSubmit={onSearch} className="flex gap-2">
+      <form ref={form} onSubmit={onSearch} className="flex gap-2">
         <TextInput
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setSearchHint(null);
+            setScanError(null);
+          }}
           placeholder="Escanea el código o escribe el nombre del producto"
           aria-label="Código o nombre del producto"
           autoFocus
@@ -146,9 +174,14 @@ export function EntradaPage() {
         </button>
       </form>
       <ErrorText>{scanError ?? products.error}</ErrorText>
+      {searchHint && (
+        <p role="status" className="font-semibold text-brand-300">
+          {searchHint}
+        </p>
+      )}
 
       {!picked && products.data && (
-        <ul className="flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
+        <ul ref={list} className="flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
           {matches.length === 0 && (
             <li className="text-slate-400">
               {products.data.length === 0 ? 'Aún no hay productos. ' : 'Nada coincide. '}
@@ -162,7 +195,10 @@ export function EntradaPage() {
             <li key={p.id}>
               <button
                 type="button"
-                onClick={() => setPicked(p)}
+                onClick={() => {
+                  setPicked(p);
+                  setSearchHint(null);
+                }}
                 className="flex w-full items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-3 text-left ring-1 ring-slate-800 hover:ring-brand-500"
               >
                 <span className="font-semibold">{p.name}</span>

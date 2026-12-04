@@ -1218,3 +1218,10 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   «Tienda online» con los productos publicados, no «Mesa 4» ni platos.
 - Al abrir el QR, la pantalla de carga dice «Cargando la tienda…» en la tienda online y «Abriendo
   la carta…» en la carta del restaurante. También se ajustaron Clientes y Vincular dispositivo.
+
+## Entrada de mercadería: «Buscar» siempre responde
+
+- **2026-12-03** · El botón «Buscar» solo hacía algo con un código exacto o con un único
+  resultado; con el campo vacío, con varios productos o con otro producto abierto no pasaba nada.
+  Ahora siempre responde: vacío → pide escribir o escanear; varios → cierra el producto abierto,
+  muestra la lista y dice «Encontramos N productos: toca el que vas a ingresar»; ninguno → avisa.
