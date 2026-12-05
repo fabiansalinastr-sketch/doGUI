@@ -1225,3 +1225,16 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   resultado; con el campo vacío, con varios productos o con otro producto abierto no pasaba nada.
   Ahora siempre responde: vacío → pide escribir o escanear; varios → cierra el producto abierto,
   muestra la lista y dice «Encontramos N productos: toca el que vas a ingresar»; ninguno → avisa.
+
+## Tienda: escanear con la cámara del celular
+
+- **2026-12-04** · Vender y Entrada de mercadería tenían solo el campo para un lector USB (escribe
+  el código y presiona Enter): desde un celular no había cómo escanear. Ahora hay un botón
+  «Cámara» que abre la cámara trasera, lee el código de la etiqueta (EAN-13 o Code 128, y los
+  que traen las prendas) y lo agrega solo, como el lector USB.
+- Usa el lector de códigos del propio navegador (`BarcodeDetector`): funciona en Google Chrome
+  de Android. En iPhone (Safari no lo tiene) se explica que use un lector USB/Bluetooth o escriba
+  el código; para iPhone haría falta sumar una librería de lectura (zxing), pendiente de aprobar.
+- El servidor bloqueaba la cámara para toda la app (`Permissions-Policy: camera=()`): ahora
+  `camera=(self)`, solo doGui puede pedirla y el navegador pregunta al usuario.
+- En Vender, «Agregar» con el campo vacío o con varias prendas ahora explica qué hacer.

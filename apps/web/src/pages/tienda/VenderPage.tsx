@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Camera,
   Lock,
   Minus,
   Percent,
@@ -20,6 +21,7 @@ import {
   variantLabel,
 } from '@dogui/shared';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { CameraScanner } from '@/components/CameraScanner';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
@@ -71,6 +73,7 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
   const [discount, setDiscount] = useState<Discount | null>(null);
   const [choosing, setChoosing] = useState<ProductDto | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [camera, setCamera] = useState(false);
   const [paying, setPaying] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   // Un id por venta: si se corta la conexión y se reintenta, no se cobra dos veces.
@@ -159,13 +162,32 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
   function onScan(e: FormEvent) {
     e.preventDefault();
     const code = q.trim();
-    if (!code) return;
+    if (!code) {
+      setProblem('Escanea la prenda (o toca «Cámara») o escribe su nombre.');
+      document.getElementById('vender-scan')?.focus();
+      return;
+    }
     for (const p of products.data ?? []) {
       const v = p.variants.find((x) => x.active && x.barcode === code);
       if (v) return add(p, v);
     }
     if (matches.length === 1) return pick(matches[0]!);
-    setProblem(matches.length ? null : 'No hay ninguna prenda con ese código o nombre.');
+    setProblem(
+      matches.length
+        ? `Hay ${matches.length} prendas así: toca la que se lleva en la lista.`
+        : 'No hay ninguna prenda con ese código o nombre.',
+    );
+  }
+
+  /** Código leído con la cámara: solo vale el código exacto de una prenda. */
+  function onCameraCode(code: string) {
+    setCamera(false);
+    for (const p of products.data ?? []) {
+      const v = p.variants.find((x) => x.active && x.barcode === code);
+      if (v) return add(p, v);
+    }
+    setQ(code);
+    setProblem(`El código ${code} no es de ninguna prenda activa.`);
   }
 
   function pick(p: ProductDto) {
@@ -465,10 +487,23 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
               aria-label="Código o nombre de la prenda"
               autoFocus
             />
+            <button
+              type="button"
+              onClick={() => {
+                setProblem(null);
+                setCamera(true);
+              }}
+              className="btn-secondary shrink-0"
+              aria-label="Escanear con la cámara"
+            >
+              <Camera className="h-5 w-5" aria-hidden />
+              <span className="hidden sm:inline">Cámara</span>
+            </button>
             <button type="submit" className="btn-secondary shrink-0">
               <ScanLine className="h-5 w-5" aria-hidden /> Agregar
             </button>
           </form>
+          {camera && <CameraScanner onCode={onCameraCode} onClose={() => setCamera(false)} />}
           <ErrorText>{problem ?? products.error}</ErrorText>
 
           {choosing && (

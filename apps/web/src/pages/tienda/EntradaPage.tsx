@@ -1,7 +1,8 @@
-import { PackageCheck, Printer, ScanLine, Trash2 } from 'lucide-react';
+import { Camera, PackageCheck, Printer, ScanLine, Trash2 } from 'lucide-react';
 import { formatCents, parseToCents, type ProductDto, variantLabel } from '@dogui/shared';
 import { type FormEvent, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CameraScanner } from '@/components/CameraScanner';
 import { ErrorText, Field, TextInput } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
 import { apiFetch } from '@/lib/api';
@@ -32,6 +33,7 @@ export function EntradaPage() {
   // Qué pasó al tocar «Buscar» cuando no basta con un resultado (varios, o campo vacío).
   const [searchHint, setSearchHint] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const [camera, setCamera] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const [done, setDone] = useState<{ units: number; labels: string } | null>(null);
   // Todo el catálogo de una vez: la lista se filtra al escribir, sin tildes ni mayúsculas.
@@ -111,6 +113,31 @@ export function EntradaPage() {
     window.setTimeout(() => list.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   }
 
+  /** Código leído con la cámara: suma 1 de esa prenda, como el lector USB. */
+  function onCameraCode(code: string) {
+    setCamera(false);
+    setScanError(null);
+    setSearchHint(null);
+    for (const p of products.data ?? []) {
+      const v = p.variants.find((x) => x.active && x.barcode === code);
+      if (v) {
+        addLines([
+          {
+            variantId: v.id,
+            productName: p.name,
+            label: variantLabel(v),
+            quantity: 1,
+            unitCostCents: v.costCents,
+          },
+        ]);
+        setSearchHint(`Agregado: ${p.name} ${variantLabel(v)}.`);
+        return;
+      }
+    }
+    setQ(code);
+    setScanError(`El código ${code} no es de ningún producto. Créalo primero en Productos.`);
+  }
+
   async function save() {
     const r = await action.run(() =>
       apiFetch<{ units: number }>('/stock/entries', {
@@ -169,10 +196,20 @@ export function EntradaPage() {
           aria-label="Código o nombre del producto"
           autoFocus
         />
+        <button
+          type="button"
+          onClick={() => setCamera(true)}
+          className="btn-secondary shrink-0"
+          aria-label="Escanear con la cámara"
+        >
+          <Camera className="h-5 w-5" aria-hidden />
+          <span className="hidden sm:inline">Cámara</span>
+        </button>
         <button type="submit" className="btn-primary shrink-0">
           <ScanLine className="h-5 w-5" aria-hidden /> Buscar
         </button>
       </form>
+      {camera && <CameraScanner onCode={onCameraCode} onClose={() => setCamera(false)} />}
       <ErrorText>{scanError ?? products.error}</ErrorText>
       {searchHint && (
         <p role="status" className="font-semibold text-brand-300">
