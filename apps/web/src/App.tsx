@@ -146,6 +146,11 @@ const VentasPage = lazy(() =>
 const PedidoPublicoPage = lazy(() =>
   import('./pages/tienda-online/PedidoPublicoPage').then((m) => ({ default: m.PedidoPublicoPage })),
 );
+const ApartadoPublicoPage = lazy(() =>
+  import('./pages/tienda-online/ApartadoPublicoPage').then((m) => ({
+    default: m.ApartadoPublicoPage,
+  })),
+);
 const TiendaPublicaPage = lazy(() =>
   import('./pages/tienda-online/TiendaPublicaPage').then((m) => ({ default: m.TiendaPublicaPage })),
 );
@@ -179,6 +184,7 @@ export function App() {
         <Routes>
           <Route path="/t/:slug" element={<TiendaPublicaPage />} />
           <Route path="/t/:slug/pedido/:token" element={<PedidoPublicoPage />} />
+          <Route path="/t/:slug/apartado/:token" element={<ApartadoPublicoPage />} />
           <Route path="/pedir/:slug" element={<PedirPage />} />
           <Route path="/pedir/:slug/pedido/:token" element={<PedidoWebPage />} />
         </Routes>

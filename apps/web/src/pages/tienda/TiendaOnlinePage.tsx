@@ -63,6 +63,8 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
     etaMax: string;
     whatsapp: string;
     pagoInfo: string;
+    apartar: boolean;
+    apartarDias: string;
   } | null>(null);
   const [saved, setSaved] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
@@ -82,6 +84,8 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
       etaMax: s.data.etaMax ? String(s.data.etaMax) : '',
       whatsapp: s.data.whatsapp ?? '',
       pagoInfo: s.data.pagoInfo ?? '',
+      apartar: s.data.apartar,
+      apartarDias: String(s.data.apartarDias),
     });
   }, [s.data]);
 
@@ -114,6 +118,12 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
       );
       return;
     }
+    const store = kind === 'TIENDA';
+    const dias = Number(form.apartarDias);
+    if (store && form.apartar && !(Number.isInteger(dias) && dias >= 1 && dias <= 30)) {
+      action.setError('Escribe cuántos días guardas las prendas apartadas (de 1 a 30).');
+      return;
+    }
     setSaved(false);
     const r = await action.run(() =>
       apiFetch<StoreOnlineSettingsDto>('/store-online', {
@@ -130,6 +140,9 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
           etaMax: form.etaMax.trim() ? Number(form.etaMax) : null,
           whatsapp: form.whatsapp.trim() || null,
           pagoInfo: form.pagoInfo.trim() || null,
+          ...(store
+            ? { apartar: form.apartar, ...(form.apartar ? { apartarDias: dias } : {}) }
+            : {}),
         },
       }),
     );
@@ -177,6 +190,35 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
             />
           </div>
         </div>
+        {kind === 'TIENDA' && (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <span className="font-semibold">Apartar desde la tienda online</span>
+              <Toggle
+                checked={form.apartar}
+                onChange={(v) => set('apartar', v)}
+                label="Apartar desde la tienda online"
+              />
+              <span className="text-sm text-slate-400">
+                El cliente separa prendas sin pagar y te llega a «Apartados → Por confirmar». Al
+                confirmarlo salen del stock; paga al retirar.
+              </span>
+            </div>
+            {form.apartar && (
+              <Field label="Días que guardas las prendas" hint="De 1 a 30 días.">
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    inputMode="numeric"
+                    value={form.apartarDias}
+                    onChange={(e) => set('apartarDias', e.target.value.replace(/\D/g, ''))}
+                    className="max-w-[8rem]"
+                  />
+                )}
+              </Field>
+            )}
+          </div>
+        )}
         {form.envio && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Envío sin zonas (USD)" hint="Se cobra si no creas zonas abajo.">
@@ -222,7 +264,7 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
                 inputMode="numeric"
                 placeholder="35"
                 value={form.etaMin}
-                onChange={(e) => set('etaMin', e.target.value.replace(/D/g, ''))}
+                onChange={(e) => set('etaMin', e.target.value.replace(/\D/g, ''))}
               />
             )}
           </Field>
@@ -233,7 +275,7 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
                 inputMode="numeric"
                 placeholder="45"
                 value={form.etaMax}
-                onChange={(e) => set('etaMax', e.target.value.replace(/D/g, ''))}
+                onChange={(e) => set('etaMax', e.target.value.replace(/\D/g, ''))}
               />
             )}
           </Field>

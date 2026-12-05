@@ -66,3 +66,72 @@ export interface CancelLayawayRequest {
   refund: boolean;
   refundMethod?: PayMethod | null;
 }
+
+// ─────────────────────────── Apartar desde la tienda online ───────────────────────────
+
+/** Máximo de apartados sin confirmar que puede tener un mismo celular. */
+export const MAX_PENDING_LAYAWAY_REQUESTS = 2;
+
+export type LayawayRequestStatus = 'NUEVO' | 'CONFIRMADO' | 'RECHAZADO';
+
+export interface CreateStoreLayawayRequest {
+  clientId: string;
+  /** El cliente aceptó el aviso de privacidad (el servidor lo exige). */
+  privacyAccepted: boolean;
+  customerName: string;
+  phone: string;
+  notes?: string | null;
+  items: { variantId: string; quantity: number }[];
+}
+
+/**
+ * Lo que ve el cliente de su apartado (por el enlace privado): RECIBIDO (la tienda lo revisa),
+ * APARTADO (las prendas lo esperan), RETIRADO, RECHAZADO o CANCELADO.
+ */
+export type PublicLayawayStatus = 'RECIBIDO' | 'APARTADO' | 'RETIRADO' | 'RECHAZADO' | 'CANCELADO';
+
+export interface PublicStoreLayawayDto {
+  trackingToken: string;
+  status: PublicLayawayStatus;
+  /** Número del apartado en la tienda (cuando ya se confirmó). */
+  number: number | null;
+  customerName: string;
+  items: { productName: string; variantLabel: string; quantity: number; unitPriceCents: number }[];
+  totalCents: number;
+  /** Lo abonado y lo que falta (cuando ya es un apartado). */
+  paidCents: number;
+  /** Hasta cuándo se guardan las prendas (YYYY-MM-DD). */
+  dueDate: string | null;
+  /** Días que la tienda guarda las prendas (para explicarlo antes de confirmar). */
+  holdDays: number;
+  reason: string | null;
+  createdAt: string;
+  store: {
+    name: string;
+    slug: string;
+    style: string;
+    color: string | null;
+    whatsapp: string | null;
+    address: string | null;
+  };
+}
+
+/** Para el personal: apartados pedidos desde la tienda online que esperan confirmación. */
+export interface LayawayRequestDto {
+  id: string;
+  status: LayawayRequestStatus;
+  customerName: string;
+  phone: string;
+  notes: string | null;
+  items: {
+    variantId: string;
+    productName: string;
+    variantLabel: string;
+    quantity: number;
+    unitPriceCents: number;
+    /** Stock actual (para saber si alcanza antes de confirmar). */
+    stock: number;
+  }[];
+  totalCents: number;
+  createdAt: string;
+}

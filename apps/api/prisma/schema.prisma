@@ -225,6 +225,10 @@ model Restaurant {
   /// Datos para transferir (banco, tipo y número de cuenta, titular, cédula/RUC).
   tiendaPagoInfo        String?
   storeOrderSeq         Int       @default(0)
+  /// Apartar desde la tienda online: el cliente lo pide y la tienda lo confirma; días que se
+  /// guardan las prendas para retirar.
+  tiendaApartar         Boolean   @default(true)
+  tiendaApartarDias     Int       @default(3)
   /// Delivery: compra mínima para envío (0 = sin mínimo) y envío gratis desde (null = nunca).
   deliveryMinCents      Int       @default(0)
   deliveryFreeFromCents Int?
@@ -283,6 +287,7 @@ model Restaurant {
   webOrders            WebOrder[]
   driverLocations      DriverLocation[]
   layaways             Layaway[]
+  layawayRequests      LayawayRequest[]
   saleTickets          SaleTicket[]
   layawayItems         LayawayItem[]
   layawayPayments      LayawayPayment[]
@@ -315,37 +320,38 @@ model User {
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
 
-  devicesLinked       Device[]             @relation("DeviceLinkedBy")
-  refreshTokens       RefreshToken[]
-  ordersAsWaiter      Order[]              @relation("OrderWaiter")
-  roundsSent          OrderRound[]         @relation("RoundSentBy")
-  itemsCreated        OrderItem[]          @relation("ItemCreatedBy")
-  itemsPreparing      OrderItem[]          @relation("ItemPreparingBy")
-  itemsReady          OrderItem[]          @relation("ItemReadyBy")
-  itemsDelivered      OrderItem[]          @relation("ItemDeliveredBy")
-  itemsCancelled      OrderItem[]          @relation("ItemCancelledBy")
-  discountsApplied    Bill[]               @relation("BillDiscountBy")
-  billsPaid           Bill[]               @relation("BillPaidBy")
-  payments            Payment[]
-  cashOpened          CashSession[]        @relation("CashOpenedBy")
-  cashClosed          CashSession[]        @relation("CashClosedBy")
-  creditNotes         CreditNote[]
-  tableRequests       TableRequest[]
-  events              DomainEvent[]
-  stockMoves          StockMovement[]
-  salesCreated        Sale[]               @relation("SaleCreatedBy")
-  salesVoided         Sale[]               @relation("SaleVoidedBy")
-  salePayments        SalePayment[]
-  storeOrdersHandled  StoreOrder[]         @relation("StoreOrderHandledBy")
-  storeDeliveries     StoreOrder[]         @relation("StoreOrderDriver")
-  webOrdersHandled    WebOrder[]           @relation("WebOrderHandledBy")
-  location            DriverLocation?
-  webDeliveries       WebOrder[]           @relation("WebOrderDriver")
-  layawaysCreated     Layaway[]            @relation("LayawayCreatedBy")
-  salesAsSeller       Sale[]               @relation("SaleSeller")
-  saleTickets         SaleTicket[]         @relation("SaleTicketSeller")
-  layawayPayments     LayawayPayment[]     @relation("LayawayPaymentBy")
-  ingredientPurchases IngredientPurchase[] @relation("IngredientPurchaseBy")
+  devicesLinked          Device[]             @relation("DeviceLinkedBy")
+  refreshTokens          RefreshToken[]
+  ordersAsWaiter         Order[]              @relation("OrderWaiter")
+  roundsSent             OrderRound[]         @relation("RoundSentBy")
+  itemsCreated           OrderItem[]          @relation("ItemCreatedBy")
+  itemsPreparing         OrderItem[]          @relation("ItemPreparingBy")
+  itemsReady             OrderItem[]          @relation("ItemReadyBy")
+  itemsDelivered         OrderItem[]          @relation("ItemDeliveredBy")
+  itemsCancelled         OrderItem[]          @relation("ItemCancelledBy")
+  discountsApplied       Bill[]               @relation("BillDiscountBy")
+  billsPaid              Bill[]               @relation("BillPaidBy")
+  payments               Payment[]
+  cashOpened             CashSession[]        @relation("CashOpenedBy")
+  cashClosed             CashSession[]        @relation("CashClosedBy")
+  creditNotes            CreditNote[]
+  tableRequests          TableRequest[]
+  events                 DomainEvent[]
+  stockMoves             StockMovement[]
+  salesCreated           Sale[]               @relation("SaleCreatedBy")
+  salesVoided            Sale[]               @relation("SaleVoidedBy")
+  salePayments           SalePayment[]
+  storeOrdersHandled     StoreOrder[]         @relation("StoreOrderHandledBy")
+  storeDeliveries        StoreOrder[]         @relation("StoreOrderDriver")
+  webOrdersHandled       WebOrder[]           @relation("WebOrderHandledBy")
+  location               DriverLocation?
+  webDeliveries          WebOrder[]           @relation("WebOrderDriver")
+  layawaysCreated        Layaway[]            @relation("LayawayCreatedBy")
+  layawayRequestsHandled LayawayRequest[]     @relation("LayawayRequestHandledBy")
+  salesAsSeller          Sale[]               @relation("SaleSeller")
+  saleTickets            SaleTicket[]         @relation("SaleTicketSeller")
+  layawayPayments        LayawayPayment[]     @relation("LayawayPaymentBy")
+  ingredientPurchases    IngredientPurchase[] @relation("IngredientPurchaseBy")
 
   @@unique([restaurantId, pinLookup])
   @@index([restaurantId, role])
@@ -1575,11 +1581,45 @@ model Layaway {
   refundSession CashSession?     @relation("LayawayRefundSession", fields: [refundCashSessionId], references: [id])
   items         LayawayItem[]
   payments      LayawayPayment[]
+  request       LayawayRequest?
 
   @@unique([restaurantId, clientId])
   @@unique([restaurantId, number])
   @@index([restaurantId, status])
   @@map("layaways")
+}
+
+/// Apartado que pide un cliente desde la tienda online. Espera en «Apartados → Por confirmar»; al
+/// confirmarlo se crea el apartado (y las prendas salen del stock) con quien lo confirmó.
+model LayawayRequest {
+  id            String   @id @default(uuid()) @db.Uuid
+  restaurantId  String   @db.Uuid
+  /// Id que genera el celular del cliente: un reintento no crea otra solicitud.
+  clientId      String   @db.Uuid
+  /// Para que el cliente vea su apartado sin cuenta (enlace privado).
+  trackingToken String   @unique
+  /// NUEVO | CONFIRMADO | RECHAZADO
+  status        String   @default("NUEVO")
+  customerName  String
+  phone         String
+  notes         String?
+  /// [{ variantId, productName, variantLabel, quantity, unitPriceCents }]
+  items         Json
+  totalCents    Int
+  layawayId     String?  @unique @db.Uuid
+  rejectReason  String?
+  handledById   String?  @db.Uuid
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  layaway    Layaway?   @relation(fields: [layawayId], references: [id])
+  handledBy  User?      @relation("LayawayRequestHandledBy", fields: [handledById], references: [id])
+
+  @@unique([restaurantId, clientId])
+  @@index([restaurantId, status])
+  @@index([restaurantId, phone])
+  @@map("layaway_requests")
 }
 
 model LayawayItem {

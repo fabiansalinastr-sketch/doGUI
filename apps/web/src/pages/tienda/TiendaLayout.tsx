@@ -22,7 +22,7 @@ import { useApiGet } from '@/hooks/useApi';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { useNewOrderAlert } from '@/hooks/useNewOrderAlert';
 
-const LIVE = [SocketEvents.STORE_ORDERS_CHANGED] as const;
+const LIVE = [SocketEvents.STORE_ORDERS_CHANGED, SocketEvents.LAYAWAYS_CHANGED] as const;
 
 const TABS = [
   { to: '/tienda', label: 'Resumen', Icon: LayoutDashboard, end: true, ownerOnly: true },
@@ -51,7 +51,9 @@ export function TiendaLayout() {
   const summary = useApiGet<OnlineOrdersSummaryDto>(seller ? null : '/store-orders/resumen');
   useLiveReload(LIVE, () => summary.reload());
   const nuevos = summary.data?.nuevos ?? 0;
-  useNewOrderAlert(nuevos);
+  // Apartados pedidos desde la tienda online que esperan confirmación.
+  const apartados = summary.data?.apartados ?? 0;
+  useNewOrderAlert(nuevos + apartados);
   const measure = useCallback(() => {
     const n = nav.current;
     if (n) setMore(n.scrollLeft + n.clientWidth < n.scrollWidth - 8);
@@ -90,11 +92,9 @@ export function TiendaLayout() {
             >
               <Icon className={ic} aria-hidden />
               {label}
-              {to === '/tienda/pedidos' && nuevos > 0 && (
-                <span className="ml-1 flex h-6 min-w-6 animate-pulse items-center justify-center rounded-full bg-amber-400 px-1 text-sm font-extrabold text-slate-950">
-                  {nuevos}
-                </span>
-              )}
+              <Badge
+                n={to === '/tienda/pedidos' ? nuevos : to === '/tienda/apartados' ? apartados : 0}
+              />
             </NavLink>
           ))}
         </nav>
@@ -113,5 +113,15 @@ export function TiendaLayout() {
         <Outlet />
       </div>
     </AppShell>
+  );
+}
+
+/** Número de pendientes junto a la pestaña (pedidos web o apartados por confirmar). */
+function Badge({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <span className="ml-1 flex h-6 min-w-6 animate-pulse items-center justify-center rounded-full bg-amber-400 px-1 text-sm font-extrabold text-slate-950">
+      {n}
+    </span>
   );
 }

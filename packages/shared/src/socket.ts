@@ -27,6 +27,8 @@ export const SocketEvents = {
   TABLE_REQUESTS_CHANGED: 'tableRequests.changed',
   /** A la tienda: llegó o cambió un pedido de la tienda online. */
   STORE_ORDERS_CHANGED: 'storeOrders.changed',
+  /** Apartados: uno nuevo desde la tienda online o uno confirmado/rechazado. */
+  LAYAWAYS_CHANGED: 'layaways.changed',
   /** Al restaurante: llegó o cambió un pedido de la carta online (domicilio o retiro). */
   WEB_ORDERS_CHANGED: 'webOrders.changed',
   /** El servidor rechazó la conexión (token inválido o vencido). */

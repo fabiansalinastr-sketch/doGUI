@@ -47,6 +47,7 @@ export const TENANT_MODELS = new Set([
   'Layaway',
   'LayawayItem',
   'LayawayPayment',
+  'LayawayRequest',
   'SaleTicket',
   'SriSettings',
   'ElectronicDoc',

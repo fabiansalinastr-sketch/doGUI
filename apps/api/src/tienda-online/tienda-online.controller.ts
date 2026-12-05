@@ -234,6 +234,16 @@ class SettingsDto {
   @IsString()
   @MaxLength(500, { message: 'Los datos de pago admiten hasta 500 caracteres.' })
   pagoInfo?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  apartar?: boolean;
+
+  @IsOptional()
+  @IsInt({ message: 'Los días del apartado deben ser un número entero.' })
+  @Min(1, { message: 'Guarda las prendas al menos 1 día.' })
+  @Max(30, { message: 'Guarda las prendas hasta 30 días.' })
+  apartarDias?: number;
 }
 
 /** Tienda online: catálogo y pedidos del cliente (públicos) y su gestión (tienda). */

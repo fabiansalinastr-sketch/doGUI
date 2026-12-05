@@ -75,7 +75,12 @@ export class OnlineRetentionService implements OnApplicationBootstrap, OnApplica
           notes: null,
         },
       });
-      return { webOrders: w.count, storeOrders: s.count };
+      // Apartados pedidos desde la tienda online (el apartado que se creó es registro de la tienda).
+      const a = await tx.layawayRequest.updateMany({
+        where: old,
+        data: { customerName: ANON_NAME, phone: ANON_PHONE, notes: null },
+      });
+      return { webOrders: w.count, storeOrders: s.count + a.count };
     });
     if (result.webOrders + result.storeOrders > 0) {
       this.logger.log(

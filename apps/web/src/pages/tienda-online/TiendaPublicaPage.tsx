@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Bookmark,
   MessageCircle,
   Minus,
   Plus,
@@ -15,6 +16,7 @@ import {
   formatCents,
   type PublicProductDto,
   type PublicStoreDto,
+  type PublicStoreLayawayDto,
   type PublicStoreOrderDto,
   type PublicVariantDto,
   variantLabel,
@@ -71,7 +73,7 @@ export function TiendaPublicaPage() {
   const [cat, setCat] = useState<string | null>(null);
   const [open, setOpen] = useState<PublicProductDto | null>(null);
   const [cart, setCart] = useState<CartLine[]>(() => readCart(slug));
-  const [view, setView] = useState<'catalogo' | 'carrito' | 'datos'>('catalogo');
+  const [view, setView] = useState<'catalogo' | 'carrito' | 'datos' | 'apartar'>('catalogo');
 
   useEffect(() => {
     apiFetch<PublicStoreDto>(`/tienda-publica/${encodeURIComponent(slug)}`, { auth: false })
@@ -125,7 +127,7 @@ export function TiendaPublicaPage() {
               <button
                 type="button"
                 aria-label="Volver"
-                onClick={() => setView(view === 'datos' ? 'carrito' : 'catalogo')}
+                onClick={() => setView(view === 'carrito' ? 'catalogo' : 'carrito')}
                 className="-ml-2 rounded-full p-2 hover:bg-carta-line/[0.06]"
               >
                 <ArrowLeft className="h-6 w-6" aria-hidden />
@@ -154,7 +156,9 @@ export function TiendaPublicaPage() {
                     : 'Tienda online'
                   : view === 'carrito'
                     ? 'Tu pedido'
-                    : 'Tus datos'}
+                    : view === 'apartar'
+                      ? 'Apartar'
+                      : 'Tus datos'}
               </p>
             </div>
             {store.whatsapp && (
@@ -276,6 +280,8 @@ export function TiendaPublicaPage() {
             }
             subtotal={subtotal}
             onNext={() => setView('datos')}
+            onApartar={store.apartar ? () => setView('apartar') : null}
+            apartarDias={store.apartarDias}
           />
         )}
 
@@ -287,6 +293,18 @@ export function TiendaPublicaPage() {
             onDone={(o) => {
               setCart([]);
               navigate(`/t/${slug}/pedido/${o.trackingToken}`, { replace: true });
+            }}
+          />
+        )}
+
+        {view === 'apartar' && (
+          <ApartarView
+            store={store}
+            lines={lines}
+            variants={variants}
+            onDone={(a) => {
+              setCart([]);
+              navigate(`/t/${slug}/apartado/${a.trackingToken}`, { replace: true });
             }}
           />
         )}
@@ -505,12 +523,17 @@ function CartView({
   onQty,
   subtotal,
   onNext,
+  onApartar,
+  apartarDias,
 }: {
   lines: CartLine[];
   variants: Map<string, { p: PublicProductDto; v: PublicVariantDto }>;
   onQty(variantId: string, n: number): void;
   subtotal: number;
   onNext(): void;
+  /** La tienda deja apartar: separa las prendas y se pagan al retirar. */
+  onApartar: (() => void) | null;
+  apartarDias: number;
 }) {
   if (lines.length === 0) {
     return <p className="py-16 text-center text-carta-muted">Tu pedido está vacío.</p>;
@@ -573,7 +596,172 @@ function CartView({
       >
         Continuar
       </button>
+      {onApartar && (
+        <button
+          type="button"
+          onClick={onApartar}
+          className="carta-pill flex h-14 flex-col items-center justify-center rounded-2xl bg-carta-line/[0.06] ring-1 ring-inset ring-carta-line/10"
+        >
+          <span className="flex items-center gap-2 text-lg font-extrabold">
+            <Bookmark className="h-5 w-5" aria-hidden /> Apartar
+          </span>
+          <span className="text-sm text-carta-muted">
+            Te lo guardan {apartarDias} {apartarDias === 1 ? 'día' : 'días'} · pagas al retirar
+          </span>
+        </button>
+      )}
     </main>
+  );
+}
+
+/**
+ * Apartar: el cliente deja su nombre y celular; la tienda revisa y le guarda las prendas unos
+ * días. No paga nada ahora: paga al retirar en la tienda.
+ */
+function ApartarView({
+  store,
+  lines,
+  variants,
+  onDone,
+}: {
+  store: PublicStoreDto;
+  lines: CartLine[];
+  variants: Map<string, { p: PublicProductDto; v: PublicVariantDto }>;
+  onDone(a: PublicStoreLayawayDto): void;
+}) {
+  const [clientId] = useState(uuid);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [notes, setNotes] = useState('');
+  const [accepted, setAccepted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const subtotal = lines.reduce(
+    (s, l) => s + variants.get(l.variantId)!.v.priceCents * l.quantity,
+    0,
+  );
+  const days = `${store.apartarDias} ${store.apartarDias === 1 ? 'día' : 'días'}`;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const a = await apiFetch<PublicStoreLayawayDto>(
+        `/tienda-publica/${encodeURIComponent(store.slug)}/apartados`,
+        {
+          method: 'POST',
+          auth: false,
+          body: {
+            clientId,
+            privacyAccepted: accepted,
+            customerName: name,
+            phone,
+            notes: notes.trim() || null,
+            items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+          },
+        },
+      );
+      onDone(a);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const input =
+    'h-12 w-full rounded-2xl bg-carta-line/[0.06] px-4 text-base ring-1 ring-inset ring-carta-line/10 placeholder:text-carta-faint focus:outline-none focus:ring-2 focus:ring-carta-accent';
+
+  return (
+    <form onSubmit={submit} className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-4">
+      <div className="carta-card flex flex-col gap-1 rounded-2xl bg-carta-card p-4 ring-1 ring-inset ring-carta-line/[0.06]">
+        <p className="flex items-center gap-2 text-lg font-extrabold">
+          <Bookmark className="h-5 w-5 text-carta-accent-text" aria-hidden /> ¿Cómo funciona?
+        </p>
+        <p className="text-carta-muted">
+          La tienda revisa que tenga tus prendas y te las guarda <strong>{days}</strong>. No pagas
+          nada ahora: pagas al retirar
+          {store.address ? ` en ${store.address}` : ' en la tienda'}.
+        </p>
+      </div>
+
+      <section className="carta-card flex flex-col gap-1.5 rounded-2xl bg-carta-card p-4 ring-1 ring-inset ring-carta-line/[0.06]">
+        {lines.map((l) => {
+          const { p, v } = variants.get(l.variantId)!;
+          return (
+            <div key={l.variantId} className="flex justify-between gap-3">
+              <span>
+                {l.quantity} × {p.name} <span className="text-carta-muted">{variantLabel(v)}</span>
+              </span>
+              <span className="shrink-0 tabular-nums">
+                {formatCents(v.priceCents * l.quantity)}
+              </span>
+            </div>
+          );
+        })}
+        <div className="flex justify-between border-t border-carta-line/10 pt-2 text-lg font-extrabold">
+          <span>Total</span>
+          <span className="tabular-nums">{formatCents(subtotal)}</span>
+        </div>
+      </section>
+
+      <label className="flex flex-col gap-1.5">
+        <span className="font-bold">Tu nombre</span>
+        <input
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="name"
+          className={input}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className="font-bold">Celular (WhatsApp)</span>
+        <input
+          required
+          inputMode="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          autoComplete="tel"
+          placeholder="0991234567"
+          className={input}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className="font-bold">Nota para la tienda (opcional)</span>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={2}
+          maxLength={250}
+          placeholder="Ej.: paso el sábado en la tarde"
+          className="w-full rounded-2xl bg-carta-line/[0.06] px-4 py-3 text-base ring-1 ring-inset ring-carta-line/10 placeholder:text-carta-faint focus:outline-none focus:ring-2 focus:ring-carta-accent"
+        />
+      </label>
+      <ClosedNotice status={store.status} tone="carta" />
+      <PrivacyConsent
+        checked={accepted}
+        onChange={setAccepted}
+        business="la tienda"
+        className="text-carta-muted"
+      />
+      {error && (
+        <p className="rounded-xl bg-red-500/15 px-3 py-2 font-bold text-red-400" role="alert">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={busy || lines.length === 0 || !store.status.open}
+        className="carta-cta h-14 rounded-2xl bg-carta-accent text-lg font-extrabold text-carta-on-accent disabled:opacity-50"
+      >
+        {busy ? 'Enviando…' : 'Apartar'}
+      </button>
+      <p className="text-center text-sm text-carta-faint">
+        La tienda te confirma por WhatsApp y en el enlace que verás ahora.
+      </p>
+    </form>
   );
 }
 

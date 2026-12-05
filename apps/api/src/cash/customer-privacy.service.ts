@@ -280,7 +280,11 @@ export class CustomerPrivacyService {
           proofMediaId: null,
         },
       });
-      result.storeOrders = rs.count;
+      const ra = await tx.layawayRequest.updateMany({
+        where: { phone },
+        data: { customerName: ANON_NAME, phone: ANON_PHONE, notes: null },
+      });
+      result.storeOrders = rs.count + ra.count;
       if (proofIds.length > 0) {
         await tx.mediaFile.deleteMany({ where: { id: { in: proofIds }, kind: 'COMPROBANTE' } });
       }

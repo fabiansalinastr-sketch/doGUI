@@ -1,10 +1,12 @@
-import { Ban, Banknote, MessageCircle, PackagePlus, ReceiptText } from 'lucide-react';
+import { Ban, Banknote, Check, Globe, MessageCircle, PackagePlus, ReceiptText } from 'lucide-react';
 import {
   formatCents,
   LAYAWAY_STATUS_LABELS,
   type LayawayDto,
+  type LayawayRequestDto,
   PAY_METHOD_LABELS,
   PayMethod,
+  SocketEvents,
   whatsappNumber,
 } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
@@ -12,6 +14,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { ErrorText, Field, Modal, Select, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
+import { useLiveReload } from '@/hooks/useLiveReload';
 import { apiFetch } from '@/lib/api';
 import { ic } from '@/lib/icon';
 import { uuid } from '@/lib/uuid';
@@ -26,6 +29,8 @@ const day = (key: string) =>
     timeZone: 'UTC',
   });
 
+const LIVE = [SocketEvents.LAYAWAYS_CHANGED] as const;
+
 /** Apartados: prendas separadas con abono, saldo, abonar, liquidar o cancelar. */
 export function ApartadosPage() {
   const { me } = useAuth();
@@ -36,6 +41,12 @@ export function ApartadosPage() {
   const [completing, setCompleting] = useState<{ l: LayawayDto; clientId: string } | null>(null);
   const [cancelling, setCancelling] = useState<LayawayDto | null>(null);
   const rows = list.data ?? [];
+  // Apartados que pidieron los clientes desde la tienda online.
+  const requests = useApiGet<LayawayRequestDto[]>('/layaway-requests');
+  useLiveReload(LIVE, () => {
+    void requests.reload();
+    void list.reload();
+  });
 
   return (
     <>
@@ -49,6 +60,14 @@ export function ApartadosPage() {
         </Link>
       </div>
       <ErrorText>{list.error}</ErrorText>
+      {(requests.data?.length ?? 0) > 0 && (
+        <OnlineRequests
+          rows={requests.data!}
+          onChanged={async () => {
+            await Promise.all([requests.reload(), list.reload()]);
+          }}
+        />
+      )}
       {list.data && rows.length === 0 && (
         <p className="rounded-2xl bg-slate-900 p-6 text-center text-slate-400">
           {all
@@ -359,6 +378,175 @@ function CancelModal({
         <ErrorText>{action.error}</ErrorText>
         <button type="submit" className="btn-primary" disabled={action.busy}>
           Cancelar apartado
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('es-EC', { dateStyle: 'short', timeStyle: 'short' });
+
+/**
+ * «Por confirmar»: apartados que pidieron los clientes desde la tienda online. Al confirmar se
+ * crea el apartado y las prendas salen del stock; al rechazar, el cliente ve el motivo.
+ */
+function OnlineRequests({
+  rows,
+  onChanged,
+}: {
+  rows: LayawayRequestDto[];
+  onChanged(): Promise<void>;
+}) {
+  const action = useAction();
+  const [rejecting, setRejecting] = useState<LayawayRequestDto | null>(null);
+
+  async function confirm(r: LayawayRequestDto) {
+    const ok = await action.run(() =>
+      apiFetch(`/layaway-requests/${r.id}/confirm`, { method: 'POST' }),
+    );
+    if (ok) await onChanged();
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl bg-amber-400/10 p-4 ring-1 ring-amber-500/40">
+      <h3 className="flex items-center gap-2 text-xl font-bold">
+        <Globe className={ic} aria-hidden /> Por confirmar · tienda online ({rows.length})
+      </h3>
+      <p className="text-slate-300">
+        Revisa que tengas las prendas. Al confirmar se separan del stock y el cliente lo ve en su
+        enlace; paga al retirar.
+      </p>
+      <ErrorText>{action.error}</ErrorText>
+      <ul className="flex flex-col gap-3">
+        {rows.map((r) => {
+          const wa = whatsappNumber(r.phone);
+          const short = r.items.some((i) => i.stock < i.quantity);
+          return (
+            <li
+              key={r.id}
+              className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-4 ring-1 ring-slate-800"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-lg font-semibold">{r.customerName}</span>
+                <span className="text-slate-400">{r.phone}</span>
+                <span className="ml-auto text-sm text-slate-400">{when(r.createdAt)}</span>
+              </div>
+              <ul className="rounded-xl bg-slate-950/60 px-3 py-2 text-slate-300">
+                {r.items.map((i) => (
+                  <li key={i.variantId} className="flex justify-between gap-3">
+                    <span>
+                      {i.quantity} × {i.productName}{' '}
+                      <span className="text-slate-500">{i.variantLabel}</span>
+                      {i.stock < i.quantity && (
+                        <span className="ml-2 font-bold text-amber-300">
+                          (hay {Math.max(i.stock, 0)})
+                        </span>
+                      )}
+                    </span>
+                    <span className="tabular-nums">
+                      {formatCents(i.unitPriceCents * i.quantity)}
+                    </span>
+                  </li>
+                ))}
+                <li className="mt-1 flex justify-between border-t border-slate-800 pt-1 font-bold text-slate-100">
+                  <span>Total</span>
+                  <span className="tabular-nums">{formatCents(r.totalCents)}</span>
+                </li>
+              </ul>
+              {r.notes && <p className="text-slate-300">Nota: {r.notes}</p>}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-primary text-base"
+                  disabled={action.busy || short}
+                  onClick={() => void confirm(r)}
+                >
+                  <Check className={ic} aria-hidden /> Confirmar apartado
+                </button>
+                {wa && (
+                  <a
+                    href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hola ${r.customerName}, te escribimos por las prendas que apartaste en nuestra tienda online.`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary text-base"
+                  >
+                    <MessageCircle className={ic} aria-hidden /> WhatsApp
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="btn ml-auto px-3 text-base text-red-300 hover:bg-red-950"
+                  onClick={() => setRejecting(r)}
+                >
+                  <Ban className={ic} aria-hidden /> Rechazar
+                </button>
+              </div>
+              {short && (
+                <p className="text-sm text-amber-300">
+                  No alcanza el stock: registra la mercadería en Entrada o rechaza el apartado.
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {rejecting && (
+        <RejectModal
+          request={rejecting}
+          onClose={() => setRejecting(null)}
+          onDone={async () => {
+            setRejecting(null);
+            await onChanged();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function RejectModal({
+  request,
+  onClose,
+  onDone,
+}: {
+  request: LayawayRequestDto;
+  onClose(): void;
+  onDone(): Promise<void>;
+}) {
+  const action = useAction();
+  const [reason, setReason] = useState('');
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const r = await action.run(() =>
+      apiFetch(`/layaway-requests/${request.id}/reject`, {
+        method: 'POST',
+        body: { reason },
+      }).then(() => true),
+    );
+    if (r) await onDone();
+  }
+
+  return (
+    <Modal open title={`Rechazar el apartado de ${request.customerName}`} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <p className="text-slate-300">El cliente verá el motivo en su enlace.</p>
+        <Field label="Motivo" hint="Ej.: ya no queda en esa talla.">
+          {(id) => (
+            <TextInput
+              id={id}
+              required
+              minLength={3}
+              maxLength={200}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
+        </Field>
+        <ErrorText>{action.error}</ErrorText>
+        <button type="submit" className="btn-primary" disabled={action.busy}>
+          Rechazar apartado
         </button>
       </form>
     </Modal>

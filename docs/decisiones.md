@@ -1240,3 +1240,28 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
 - El servidor bloqueaba la cámara para toda la app (`Permissions-Policy: camera=()`): ahora
   `camera=(self)`, solo doGui puede pedirla y el navegador pregunta al usuario.
 - En Vender, «Agregar» con el campo vacío o con varias prendas ahora explica qué hacer.
+
+## Tienda online: apartar desde la web
+
+- **2026-12-04** · En la tienda online, el carrito tiene un segundo botón «Apartar · te lo guardan
+  N días · pagas al retirar». El cliente deja nombre, celular y una nota (sin dirección ni pago) y
+  ve su apartado en un enlace privado (`/t/<slug>/apartado/<token>`): recibido → apartado (hasta
+  tal fecha, saldo a pagar) → retirado, o rechazado con el motivo.
+- La solicitud llega al instante a la app: «Apartados → Por confirmar · tienda online», número en
+  la pestaña y el mismo aviso sonoro de los pedidos web (evento `layaways.changed`). Muestra el
+  stock actual de cada prenda; «Confirmar apartado» se bloquea si no alcanza.
+- **No se reserva stock desde internet**: la solicitud vive en su propia tabla
+  (`layaway_requests`, con las prendas copiadas en JSON) y no toca el inventario. Al confirmar se
+  crea el apartado normal con quien confirma (el apartado y los movimientos de stock exigen un
+  usuario del personal), sin abono, con fecha límite hoy + los días de la tienda. El `clientId`
+  del apartado es el id de la solicitud: confirmar dos veces no crea dos apartados. Así nadie
+  bloquea prendas sin que la tienda lo revise.
+- Límites como los pedidos web: tienda abierta (horario y pausa), hasta 60 prendas, 2 solicitudes
+  sin confirmar por celular, aceptar el aviso de privacidad, 8 por minuto por IP.
+- Ajuste del dueño en «Tienda online»: «Apartar desde la tienda online» (encendido por defecto) y
+  «Días que guardas las prendas» (1 a 30, por defecto 3).
+- Privacidad: las solicitudes se anonimizan con los pedidos online (por antigüedad y a pedido del
+  cliente por su celular). El apartado creado queda como registro de la tienda, igual que los
+  apartados hechos en caja.
+- De paso: los campos de minutos del tiempo estimado filtraban la letra «D» en lugar de los
+  caracteres que no son dígitos.

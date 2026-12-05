@@ -99,6 +99,9 @@ export interface PublicStoreDto {
   eta: string | null;
   /** Datos para transferir (se muestran al elegir transferencia). */
   pagoInfo: string | null;
+  /** El cliente puede apartar (paga al retirar) y cuántos días se guardan las prendas. */
+  apartar: boolean;
+  apartarDias: number;
   categories: { id: string; name: string }[];
   products: PublicProductDto[];
 }
@@ -222,6 +225,9 @@ export interface StoreOnlineSettingsDto {
   envioGratisDesdeCents: number | null;
   whatsapp: string | null;
   pagoInfo: string | null;
+  /** Apartar desde la tienda online y días que se guardan las prendas. */
+  apartar: boolean;
+  apartarDias: number;
   hours: WeekHours | null;
   etaMin: number | null;
   etaMax: number | null;
@@ -234,6 +240,8 @@ export interface OnlineOrdersSummaryDto {
   nuevos: number;
   abiertos: number;
   pause: OnlinePauseDto;
+  /** Tienda: apartados pedidos desde la tienda online que esperan confirmación. */
+  apartados?: number;
 }
 
 /** Normaliza un celular de Ecuador para WhatsApp: «0991234567» → «593991234567». */

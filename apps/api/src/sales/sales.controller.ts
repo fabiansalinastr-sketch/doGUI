@@ -39,6 +39,7 @@ import { CashModule, CustomerDtoIn, PaymentDto } from '../cash/cash.controller';
 import { trim } from '../common/dto';
 import { LayawaysController } from './layaways.controller';
 import { TicketsController, TicketsService } from './tickets';
+import { LayawayRequestsController, LayawayRequestsService } from './layaway-requests';
 import { LayawaysService } from './layaways.service';
 import { SalesService } from './sales.service';
 
@@ -242,7 +243,7 @@ export class SalesController {
 
 @Module({
   imports: [CashModule],
-  controllers: [SalesController, LayawaysController, TicketsController],
-  providers: [SalesService, LayawaysService, TicketsService],
+  controllers: [SalesController, LayawaysController, LayawayRequestsController, TicketsController],
+  providers: [SalesService, LayawaysService, LayawayRequestsService, TicketsService],
 })
 export class SalesModule {}

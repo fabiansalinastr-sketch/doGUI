@@ -206,6 +206,7 @@ export const TENANT_TABLES = [
   'electronic_docs',
   'sri_settings',
   'sale_tickets',
+  'layaway_requests',
   'layaway_payments',
   'layaway_items',
   'layaways',

@@ -144,6 +144,8 @@ export class TiendaOnlineService {
         hours: hoursOf(r),
         eta: etaOf(r),
         pagoInfo: r.tiendaPagoInfo,
+        apartar: r.tiendaApartar,
+        apartarDias: r.tiendaApartarDias,
         categories,
         products: shown,
       };
@@ -524,14 +526,15 @@ export class TiendaOnlineService {
 
   /** Para el personal de la tienda: abierta, pedidos nuevos y en curso, pausa. */
   async summary(): Promise<OnlineOrdersSummaryDto> {
-    const [r, nuevos, abiertos] = await Promise.all([
+    const [r, nuevos, abiertos, apartados] = await Promise.all([
       this.tp.db.restaurant.findFirstOrThrow(),
       this.tp.db.storeOrder.count({ where: { status: 'NUEVO' } }),
       this.tp.db.storeOrder.count({
         where: { status: { in: ['NUEVO', 'CONFIRMADO', 'LISTO', 'ENVIADO'] } },
       }),
+      this.tp.db.layawayRequest.count({ where: { status: 'NUEVO' } }),
     ]);
-    return { enabled: r.tiendaOnline, nuevos, abiertos, pause: pauseOf(r) };
+    return { enabled: r.tiendaOnline, nuevos, abiertos, pause: pauseOf(r), apartados };
   }
 
   async updateSettings(
@@ -573,6 +576,8 @@ export class TiendaOnlineService {
         onlineEtaMax: dto.etaMax,
         tiendaWhatsapp: dto.whatsapp === undefined ? undefined : dto.whatsapp?.trim() || null,
         tiendaPagoInfo: dto.pagoInfo === undefined ? undefined : dto.pagoInfo?.trim() || null,
+        tiendaApartar: dto.apartar,
+        tiendaApartarDias: dto.apartarDias,
       },
     });
     return toSettings(r);
@@ -631,6 +636,8 @@ function toSettings(r: Restaurant): StoreOnlineSettingsDto {
     pause: pauseOf(r),
     whatsapp: r.tiendaWhatsapp,
     pagoInfo: r.tiendaPagoInfo,
+    apartar: r.tiendaApartar,
+    apartarDias: r.tiendaApartarDias,
   };
 }
 
