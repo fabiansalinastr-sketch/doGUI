@@ -1232,9 +1232,11 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   el código y presiona Enter): desde un celular no había cómo escanear. Ahora hay un botón
   «Cámara» que abre la cámara trasera, lee el código de la etiqueta (EAN-13 o Code 128, y los
   que traen las prendas) y lo agrega solo, como el lector USB.
-- Usa el lector de códigos del propio navegador (`BarcodeDetector`): funciona en Google Chrome
-  de Android. En iPhone (Safari no lo tiene) se explica que use un lector USB/Bluetooth o escriba
-  el código; para iPhone haría falta sumar una librería de lectura (zxing), pendiente de aprobar.
+- Usa el lector de códigos del propio navegador (`BarcodeDetector`) si lo trae (Chrome de
+  Android). Si no (iPhone, computadores), usa la librería `barcode-detector` con el motor ZXing
+  en WebAssembly (`zxing-wasm`). El motor (~950 KB, 410 KB comprimido) se sirve desde doGui, no
+  desde un CDN, y solo se descarga al abrir la cámara. Para que corra, la política de seguridad
+  permite `'wasm-unsafe-eval'` (solo WebAssembly, no `eval` de JavaScript).
 - El servidor bloqueaba la cámara para toda la app (`Permissions-Policy: camera=()`): ahora
   `camera=(self)`, solo doGui puede pedirla y el navegador pregunta al usuario.
 - En Vender, «Agregar» con el campo vacío o con varias prendas ahora explica qué hacer.

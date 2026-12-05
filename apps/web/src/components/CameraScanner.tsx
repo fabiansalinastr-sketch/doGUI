@@ -1,4 +1,5 @@
 import { CameraOff, X } from 'lucide-react';
+import { type BarcodeFormat } from 'barcode-detector/ponyfill';
 import { useEffect, useRef, useState } from 'react';
 
 /** Lector de códigos del navegador (Chrome en Android). No está en los tipos de TypeScript. */
@@ -14,11 +15,43 @@ interface BarcodeDetectorCtor {
 }
 
 /** Formatos de las etiquetas de doGui (EAN-13 o Code 128) y de las que traen las prendas. */
-const WANTED = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'];
+const WANTED: BarcodeFormat[] = [
+  'ean_13',
+  'ean_8',
+  'upc_a',
+  'upc_e',
+  'code_128',
+  'code_39',
+  'qr_code',
+];
 
-function detectorClass(): BarcodeDetectorCtor | null {
+function nativeDetector(): BarcodeDetectorCtor | null {
   const c = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
   return c ?? null;
+}
+
+/**
+ * El lector del navegador si lo trae (Chrome en Android); si no (iPhone, computadores), el de la
+ * librería ZXing. Su motor (WebAssembly) se descarga de doGui solo al abrir la cámara.
+ */
+async function makeDetector(): Promise<BarcodeDetectorLike> {
+  const Native = nativeDetector();
+  if (Native) {
+    const supported = await Native.getSupportedFormats().catch(() => [] as string[]);
+    const formats = WANTED.filter((f) => supported.includes(f));
+    if (formats.length > 0) return new Native({ formats });
+  }
+  const [{ BarcodeDetector, prepareZXingModule }, { default: wasmUrl }] = await Promise.all([
+    import('barcode-detector/ponyfill'),
+    import('zxing-wasm/reader/zxing_reader.wasm?url'),
+  ]);
+  prepareZXingModule({
+    overrides: {
+      locateFile: (path: string, prefix: string) =>
+        path.endsWith('.wasm') ? wasmUrl : prefix + path,
+    },
+  });
+  return new BarcodeDetector({ formats: WANTED });
 }
 
 /**
@@ -40,10 +73,9 @@ export function CameraScanner({
   done.current = onCode;
 
   useEffect(() => {
-    const Detector = detectorClass();
-    if (!Detector || !navigator.mediaDevices?.getUserMedia) {
+    if (!navigator.mediaDevices?.getUserMedia) {
       setProblem(
-        'Este navegador no puede leer códigos con la cámara. Usa Google Chrome en un celular Android, un lector de códigos USB o Bluetooth, o escribe el código.',
+        'Este navegador no deja usar la cámara. Actualízalo, usa un lector de códigos USB o Bluetooth, o escribe el código.',
       );
       return;
     }
@@ -53,10 +85,10 @@ export function CameraScanner({
 
     void (async () => {
       try {
-        const supported = await Detector.getSupportedFormats();
-        const formats = WANTED.filter((f) => supported.includes(f));
-        if (formats.length === 0) throw new Error('formats');
-        const detector = new Detector({ formats });
+        // Cámara y lector a la vez: el lector de la librería tarda un poco en descargarse.
+        const detecting = makeDetector().catch(() => {
+          throw new Error('formats');
+        });
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
           audio: false,
@@ -64,6 +96,8 @@ export function CameraScanner({
         if (stopped || !video.current) return;
         video.current.srcObject = stream;
         await video.current.play();
+        const detector = await detecting;
+        if (stopped) return;
         setReady(true);
         const tick = async () => {
           if (stopped || !video.current) return;
@@ -90,7 +124,7 @@ export function CameraScanner({
             : name === 'NotFoundError' || name === 'OverconstrainedError'
               ? 'No encontramos una cámara en este equipo.'
               : (e as Error).message === 'formats'
-                ? 'Este navegador no lee códigos de barras de productos. Usa Google Chrome en Android o un lector USB.'
+                ? 'No se pudo cargar el lector de códigos. Revisa tu conexión y vuelve a intentar.'
                 : 'No se pudo abrir la cámara. Ciérrala en otras apps y vuelve a intentar.',
         );
       }
