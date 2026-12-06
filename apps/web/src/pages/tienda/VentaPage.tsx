@@ -61,7 +61,7 @@ export function VentaPage() {
   );
 
   return (
-    <div className="receipt-page flex min-h-screen flex-col items-center gap-4 bg-slate-300 py-6 print:bg-white print:py-0">
+    <div className="receipt-page flex min-h-dvh flex-col items-center gap-4 bg-slate-300 py-6 print:bg-white print:py-0">
       <div className="no-print flex flex-wrap justify-center gap-2">
         <button type="button" className="btn-primary" onClick={() => window.print()}>
           <Printer className={ic} aria-hidden /> Imprimir

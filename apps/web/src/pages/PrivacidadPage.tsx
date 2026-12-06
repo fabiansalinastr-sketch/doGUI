@@ -10,7 +10,7 @@ export function PrivacidadPage() {
     document.title = 'Aviso de privacidad · doGui';
   }, []);
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 bg-white px-5 py-8 text-slate-900">
+    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-5 bg-white px-5 py-8 text-slate-900">
       <h1 className="text-3xl font-extrabold">Aviso de privacidad</h1>
       <p>
         Cuando haces un pedido por internet, el restaurante o la tienda usa el sistema doGui. Esto

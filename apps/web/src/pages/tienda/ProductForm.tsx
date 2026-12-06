@@ -233,7 +233,7 @@ function AxisEditor({
             <button
               key={p.label}
               type="button"
-              className="btn-secondary min-h-0 px-3 py-1.5 text-sm"
+              className="btn-secondary min-h-11 px-3 text-sm"
               onClick={() => onChange(p.sizes)}
             >
               {p.label}
@@ -251,7 +251,7 @@ function AxisEditor({
             <button
               type="button"
               aria-label={`Quitar ${v}`}
-              className="rounded-full p-1 hover:bg-slate-600"
+              className="-my-2 flex h-11 w-11 items-center justify-center rounded-full hover:bg-slate-600"
               onClick={() => onChange(values.filter((x) => x !== v))}
             >
               <X className="h-4 w-4" aria-hidden />

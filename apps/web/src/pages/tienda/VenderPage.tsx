@@ -448,7 +448,7 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
                         </span>
                         <button
                           type="button"
-                          className="btn-secondary min-h-0 px-2 py-1"
+                          className="btn-secondary min-h-11 min-w-11 px-2"
                           aria-label={`Devolver uno menos de ${i.productName}`}
                           disabled={n === 0}
                           onClick={() => setReturns((r) => ({ ...r, [i.id]: n - 1 }))}
@@ -458,7 +458,7 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
                         <span className="w-8 text-center font-bold tabular-nums">{n}</span>
                         <button
                           type="button"
-                          className="btn-secondary min-h-0 px-2 py-1"
+                          className="btn-secondary min-h-11 min-w-11 px-2"
                           aria-label={`Devolver uno más de ${i.productName}`}
                           disabled={n >= max}
                           onClick={() => setReturns((r) => ({ ...r, [i.id]: n + 1 }))}
@@ -590,7 +590,7 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      className="btn-secondary min-h-0 px-2 py-1"
+                      className="btn-secondary min-h-11 min-w-11 px-2"
                       aria-label={`Quitar uno de ${l.productName}`}
                       onClick={() => setQty(l.variant.id, l.quantity - 1)}
                     >
@@ -599,7 +599,7 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
                     <span className="w-8 text-center font-bold tabular-nums">{l.quantity}</span>
                     <button
                       type="button"
-                      className="btn-secondary min-h-0 px-2 py-1"
+                      className="btn-secondary min-h-11 min-w-11 px-2"
                       aria-label={`Agregar uno de ${l.productName}`}
                       disabled={l.quantity >= l.variant.stock}
                       onClick={() => setQty(l.variant.id, l.quantity + 1)}
@@ -611,7 +611,7 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
                     </span>
                     <button
                       type="button"
-                      className="ml-auto rounded-lg p-2 text-slate-400 hover:bg-slate-800"
+                      className="ml-auto flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800"
                       aria-label={`Quitar ${l.productName}`}
                       onClick={() => setQty(l.variant.id, 0)}
                     >

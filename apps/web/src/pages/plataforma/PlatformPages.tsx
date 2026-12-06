@@ -772,7 +772,7 @@ function CreateRestaurantModal({
                 <code className="text-lg font-bold tracking-wide">{result.generatedPassword}</code>
                 <button
                   type="button"
-                  className="btn-secondary min-h-0 px-2 py-1 text-sm"
+                  className="btn-secondary min-h-11 px-3 text-sm"
                   onClick={() => {
                     void navigator.clipboard?.writeText(result.generatedPassword!).then(
                       () => setCopied(true),
@@ -986,7 +986,7 @@ function ResetPasswordModal({
               <code className="text-lg font-bold tracking-wide">{result.generatedPassword}</code>
               <button
                 type="button"
-                className="btn-secondary min-h-0 px-2 py-1 text-sm"
+                className="btn-secondary min-h-11 px-3 text-sm"
                 onClick={() => {
                   void navigator.clipboard?.writeText(result.generatedPassword).then(
                     () => setCopied(true),

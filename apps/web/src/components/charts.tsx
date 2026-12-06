@@ -108,7 +108,7 @@ export function ColumnChart({
                   y={y(t)}
                   dy="0.32em"
                   textAnchor="end"
-                  className="fill-[var(--viz-muted)] text-[11px] tabular-nums"
+                  className="fill-[var(--viz-muted)] text-xs tabular-nums"
                 >
                   {formatAxis(t)}
                 </text>
@@ -133,7 +133,7 @@ export function ColumnChart({
                       x={cx}
                       y={height - 8}
                       textAnchor="middle"
-                      className="fill-[var(--viz-muted)] text-[11px] tabular-nums"
+                      className="fill-[var(--viz-muted)] text-xs tabular-nums"
                     >
                       {d.label}
                     </text>

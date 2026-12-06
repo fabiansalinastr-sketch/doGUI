@@ -74,7 +74,7 @@ export function QrPostersPage() {
     settings.data?.cartaColor,
   ) as React.CSSProperties;
   return (
-    <div className="min-h-screen bg-slate-200 print:bg-white">
+    <div className="min-h-dvh bg-slate-200 print:bg-white">
       <div className="no-print mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6 text-slate-900">
         <div className="flex flex-wrap items-center gap-2">
           <Link to="/admin/mesas" className="btn bg-white text-slate-900 hover:bg-slate-100">

@@ -76,7 +76,7 @@ export function LoginPage() {
   const chosen = mode ? MODES[mode] : null;
 
   return (
-    <div className="flex min-h-screen flex-1 flex-col bg-slate-950 text-slate-100">
+    <div className="flex min-h-dvh flex-1 flex-col bg-slate-950 text-slate-100">
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-8 px-5 py-10">
         <header className="login-rise flex flex-col items-center gap-4">
           <img

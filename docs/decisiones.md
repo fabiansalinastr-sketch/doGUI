@@ -1284,3 +1284,21 @@ carta; solo cambian detalles que molestan en el celular:
 - **Texto de 12 px como mínimo**: la etiqueta «¡Últimas!» de las tallas subió de 10 a 12 px.
 - Ya cumplían: campos de 16 px y 48 px de alto (sin zoom en iPhone), iconos decorativos con
   `aria-hidden`, botones de solo icono con `aria-label`, foco visible y movimiento reducido.
+
+## Pantallas internas: repaso de usabilidad (UI UX Pro Max)
+
+Segunda pasada de la skill, ahora sobre las pantallas del personal (panel, administración,
+mesero, cocina, caja, reparto y tienda). Se recorrieron 37 pantallas a 375 px midiendo botones
+pequeños, botones sin nombre, campos sin etiqueta y texto de menos de 12 px. La base ya cumplía
+(`.btn` de 48 px, campos con etiqueta, iconos con `aria-hidden`); se corrigió lo que se salía:
+
+- **Botones achicados con `min-h-0`** subieron a 44 px: los − / + del carrito del vendedor y de
+  las devoluciones (medían unos 26 px y se usan en cada venta), los atajos de tallas del producto,
+  «Receta» en Cocina y «Copiar» la contraseña en la plataforma.
+- **Botones de solo icono** «Quitar talla/color» y «Quitar producto» del carrito: área de 44 px.
+- **Mapa en vivo**: el repartidor y la entrega son iconos SVG (moto y casa) en vez de emojis.
+- **Gráficos**: las cifras de los ejes pasaron de 11 a 12 px.
+- `min-h-dvh` en lugar de `min-h-screen` en el resto de la app.
+- Se dejan como están, a propósito: los comprobantes de 80 mm (letra de impresora térmica), las
+  miniaturas de los selectores de estilo (son una vista reducida) y los enlaces dentro de una
+  frase (la norma los exceptúa del tamaño mínimo).

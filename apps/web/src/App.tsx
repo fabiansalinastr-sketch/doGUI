@@ -194,7 +194,7 @@ export function App() {
   return (
     <AuthProvider>
       <AppThemeSync />
-      <div className="flex min-h-screen flex-col">
+      <div className="flex min-h-dvh flex-col">
         <ConnectionBanner />
         <WaiterAlerts />
         <AutoLock />

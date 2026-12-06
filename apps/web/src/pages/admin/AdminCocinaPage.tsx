@@ -252,7 +252,7 @@ function DishesTab({
                       </span>
                       <button
                         type="button"
-                        className="btn-secondary min-h-0 px-3 py-1.5 text-sm"
+                        className="btn-secondary min-h-11 px-3 text-sm"
                         disabled={ingredients.length === 0}
                         onClick={() => setEditing({ dish: d, option: o })}
                       >
