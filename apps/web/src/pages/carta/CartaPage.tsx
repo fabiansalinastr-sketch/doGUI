@@ -144,7 +144,7 @@ export function CartaPage() {
   if (error) {
     return (
       <Shell>
-        <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-8 text-center">
+        <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-8 text-center">
           <ClipboardList className="h-12 w-12 text-carta-accent-text" aria-hidden />
           <p className="text-xl font-extrabold">No pudimos abrir la carta</p>
           <p className="text-carta-muted">{error}</p>
@@ -158,7 +158,7 @@ export function CartaPage() {
   if (!carta) {
     return (
       <Shell>
-        <div className="flex min-h-screen items-center justify-center text-carta-muted">
+        <div className="flex min-h-dvh items-center justify-center text-carta-muted">
           Abriendo la carta…
         </div>
       </Shell>
@@ -429,7 +429,7 @@ export function Shell({
   return (
     <div
       data-carta-style={cartaStyleKey(carta?.style)}
-      className="carta-page min-h-screen bg-carta-bg text-carta-text"
+      className="carta-page min-h-dvh bg-carta-bg text-carta-text"
       style={
         {
           ...cartaStyleVars(carta?.style, carta?.color),
@@ -487,7 +487,7 @@ export function CategoryTabs({ categories }: { categories: { id: string; name: s
           onClick={() =>
             document.getElementById(`cat-${c.id}`)?.scrollIntoView({ behavior: 'smooth' })
           }
-          className={`carta-tab h-10 shrink-0 rounded-full px-4 text-[15px] font-bold transition-colors duration-150 ${
+          className={`carta-tab h-11 shrink-0 rounded-full px-4 text-[15px] font-bold transition-colors duration-150 ${
             current === c.id
               ? 'carta-tab-on bg-carta-accent text-carta-on-accent'
               : 'text-carta-muted'

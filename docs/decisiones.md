@@ -1265,3 +1265,22 @@ Registro breve de decisiones importantes. Formato: fecha · decisión · motivo.
   apartados hechos en caja.
 - De paso: los campos de minutos del tiempo estimado filtraban la letra «D» en lugar de los
   caracteres que no son dígitos.
+
+## Pantallas del cliente: repaso de usabilidad (UI UX Pro Max)
+
+Repaso de la carta QR, los pedidos online, la tienda online y sus seguimientos con las reglas de
+la skill UI UX Pro Max (accesibilidad, toque, tipografía, iconos). Se conservan los estilos de
+carta; solo cambian detalles que molestan en el celular:
+
+- **Toques de 44 px como mínimo**: las pestañas de categorías, las opciones del plato y las de
+  talla/color de la tienda pasaron de 40 a 44 px de alto.
+- **Respuesta inmediata al tocar**: `touch-action: manipulation` en botones, enlaces, etiquetas y
+  listas, para que el celular no espere un posible doble toque.
+- **Alto real de la pantalla**: `min-h-dvh` en lugar de `min-h-screen`, que en celulares queda
+  más alto que lo visible cuando aparece la barra del navegador.
+- **Sin emojis como iconos**: el aviso «va en camino» usa el icono de moto (lucide `Bike`) en lugar
+  de 🛵, que cambia de dibujo según el celular. Los dibujos del juego de memoria siguen siendo
+  emojis porque son el contenido del juego, no iconos.
+- **Texto de 12 px como mínimo**: la etiqueta «¡Últimas!» de las tallas subió de 10 a 12 px.
+- Ya cumplían: campos de 16 px y 48 px de alto (sin zoom en iPhone), iconos decorativos con
+  `aria-hidden`, botones de solo icono con `aria-label`, foco visible y movimiento reducido.

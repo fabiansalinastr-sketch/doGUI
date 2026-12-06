@@ -1,4 +1,4 @@
-import { Check, Gamepad2, MessageCircle, UtensilsCrossed } from 'lucide-react';
+import { Bike, Check, Gamepad2, MessageCircle, UtensilsCrossed } from 'lucide-react';
 import {
   formatCents,
   type PublicWebOrderDto,
@@ -62,7 +62,7 @@ export function PedidoWebPage() {
   const waText = encodeURIComponent(`Hola, hice el pedido #${o.number} en ${o.restaurant.name}.`);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] px-4 py-6 text-[#14213d]">
+    <div className="min-h-dvh bg-[#f7f7f5] px-4 py-6 text-[#14213d]">
       <main className="mx-auto flex max-w-xl flex-col gap-4">
         <header className="text-center">
           <p className="text-sm font-bold uppercase tracking-wider text-slate-500">
@@ -106,7 +106,7 @@ export function PedidoWebPage() {
 
         {o.stage === 'EN_CAMINO' && o.driverName && (
           <p className="rounded-2xl bg-white p-4 font-semibold ring-1 ring-black/5">
-            🛵 {o.driverName} va en camino con tu pedido.
+            <Bike className="mr-1.5 inline h-5 w-5 align-[-3px] text-[#ef6210]" aria-hidden /> {o.driverName} va en camino con tu pedido.
           </p>
         )}
         {o.stage === 'EN_CAMINO' && (o.driverLocation || o.destination) && (

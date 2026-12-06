@@ -107,7 +107,7 @@ export function PedirPage() {
   if (error) {
     return (
       <Shell>
-        <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-8 text-center">
+        <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-8 text-center">
           <ClipboardList className="h-12 w-12 text-carta-accent-text" aria-hidden />
           <p className="text-xl font-extrabold">No pudimos abrir la carta</p>
           <p className="text-carta-muted">{error}</p>
@@ -118,7 +118,7 @@ export function PedirPage() {
   if (!menu) {
     return (
       <Shell>
-        <div className="flex min-h-screen items-center justify-center text-carta-muted">
+        <div className="flex min-h-dvh items-center justify-center text-carta-muted">
           Abriendo la carta…
         </div>
       </Shell>

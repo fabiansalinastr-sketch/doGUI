@@ -242,7 +242,7 @@ export function DishViewer({
                           onClick={() =>
                             setChips((c) => (on ? c.filter((x) => x !== n) : [...c, n]))
                           }
-                          className={`flex h-10 items-center gap-1.5 rounded-full px-4 text-[15px] font-bold ring-1 ring-inset transition-colors duration-150 ${
+                          className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-bold ring-1 ring-inset transition-colors duration-150 ${
                             on
                               ? 'bg-carta-accent text-white ring-carta-accent'
                               : 'bg-black/35 text-white/85 ring-white/15 backdrop-blur'

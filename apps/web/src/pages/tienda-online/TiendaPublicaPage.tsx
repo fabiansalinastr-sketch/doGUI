@@ -201,7 +201,7 @@ export function TiendaPublicaPage() {
                     key={c.id ?? 'todo'}
                     type="button"
                     onClick={() => setCat(c.id)}
-                    className={`carta-tab h-10 shrink-0 rounded-full px-4 font-bold ${
+                    className={`carta-tab h-11 shrink-0 rounded-full px-4 font-bold ${
                       cat === c.id
                         ? 'carta-tab-on bg-carta-accent text-carta-on-accent'
                         : 'text-carta-muted ring-1 ring-inset ring-carta-line/10'
@@ -333,7 +333,7 @@ export function TiendaPublicaPage() {
 function Centered({ title, text }: { title: string; text?: string }) {
   return (
     <Shell>
-      <div className="flex min-h-screen flex-col items-center justify-center gap-2 px-6 text-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-2 px-6 text-center">
         <p className="carta-heading text-2xl font-extrabold">{title}</p>
         {text && <p className="text-carta-muted">{text}</p>}
       </div>
@@ -416,7 +416,7 @@ function ProductSheet({
                         setColor(c);
                         if (size && !find(size, c)?.available) setSize('');
                       }}
-                      className={`h-10 rounded-full px-4 font-bold ring-1 ring-inset disabled:opacity-40 disabled:line-through ${
+                      className={`h-11 rounded-full px-4 font-bold ring-1 ring-inset disabled:opacity-40 disabled:line-through ${
                         color === c
                           ? 'bg-carta-text text-carta-bg ring-carta-text'
                           : 'ring-carta-line/20'
@@ -452,7 +452,7 @@ function ProductSheet({
                     >
                       {s}
                       {ok && v!.few && (
-                        <span className="absolute -right-1 -top-2 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-[#1d1c1a]">
+                        <span className="absolute -right-1 -top-2 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-[#1d1c1a]">
                           ¡Últimas!
                         </span>
                       )}

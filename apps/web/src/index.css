@@ -84,6 +84,15 @@
     outline: 2px solid theme(colors.brand.400);
     outline-offset: 2px;
   }
+  /* Sin espera de doble toque en celulares: el toque responde al instante. */
+  a,
+  button,
+  [role='button'],
+  label,
+  summary,
+  select {
+    touch-action: manipulation;
+  }
   /* Cifras alineadas en montos y conteos. */
   .tabular-nums,
   td {
