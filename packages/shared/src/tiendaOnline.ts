@@ -62,6 +62,8 @@ export interface PublicProductDto {
   brand: string | null;
   description: string | null;
   photoUrl: string | null;
+  /** Más fotos para la ficha, después de la principal. */
+  extraPhotos: string[];
   categoryId: string | null;
   priceCents: number;
   /** Precio más bajo y más alto entre sus variantes (si tienen precios distintos). */

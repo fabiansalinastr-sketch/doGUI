@@ -24,6 +24,7 @@ import {
   MaxLength,
   Min,
   ValidateBy,
+  type ValidationOptions,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -32,8 +33,9 @@ import {
  * Foto del plato: subida a doGui (/api/media/<id>) o un enlace https. Solo https porque la app
  * se sirve por https y el navegador bloquea imágenes http (contenido mixto).
  */
-export function IsPhotoUrl() {
-  return ValidateBy({
+export function IsPhotoUrl(options?: ValidationOptions) {
+  return ValidateBy(
+    {
     name: 'isPhotoUrl',
     validator: {
       validate: (v: unknown) =>
@@ -42,7 +44,9 @@ export function IsPhotoUrl() {
       defaultMessage: () =>
         'La foto debe subirse desde la app o ser un enlace que empiece con https://.',
     },
-  });
+    },
+    options,
+  );
 }
 import { trim } from '../common/dto';
 

@@ -97,7 +97,9 @@ export class TiendaOnlineService {
             name: p.name,
             brand: p.brand,
             description: p.description,
-            photoUrl: p.photoUrl,
+            // Sin foto principal, la primera de las demás hace de portada.
+            photoUrl: p.photoUrl ?? p.extraPhotos[0] ?? null,
+            extraPhotos: p.photoUrl ? p.extraPhotos : p.extraPhotos.slice(1),
             categoryId: p.categoryId,
             priceCents: p.priceCents,
             minPriceCents: Math.min(...prices),

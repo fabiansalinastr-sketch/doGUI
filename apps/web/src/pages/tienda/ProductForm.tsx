@@ -4,11 +4,13 @@ import {
   DISH_IVA_RATES_BP,
   formatRate,
   MAX_AXIS_LABEL,
+  MAX_PRODUCT_EXTRA_PHOTOS,
   parseToCents,
   type ProductDto,
   SIZE_PRESETS,
 } from '@dogui/shared';
 import { type FormEvent, useState } from 'react';
+import { ExtraPhotosPicker } from '@/components/ExtraPhotosPicker';
 import { PhotoPicker } from '@/components/PhotoPicker';
 import { ErrorText, Field, Modal, Select, TextArea, TextInput, Toggle } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
@@ -41,6 +43,7 @@ export function ProductForm({
   const [newCategory, setNewCategory] = useState('');
   const [description, setDescription] = useState(product?.description ?? '');
   const [photoUrl, setPhotoUrl] = useState(product?.photoUrl ?? '');
+  const [extraPhotos, setExtraPhotos] = useState<string[]>(product?.extraPhotos ?? []);
   const [sizes, setSizes] = useState<string[]>(product?.sizes ?? []);
   const [colors, setColors] = useState<string[]>(product?.colors ?? []);
   const [online, setOnline] = useState(product?.online ?? true);
@@ -72,6 +75,7 @@ export function ProductForm({
       categoryId: category,
       description: description.trim() || null,
       photoUrl: photoUrl.trim() || null,
+      extraPhotos,
       sizes,
       colors,
       online,
@@ -180,10 +184,18 @@ export function ProductForm({
             />
           )}
         </Field>
-        <div className="flex flex-col gap-1.5">
-          <span className="font-semibold">Foto</span>
-          <PhotoPicker value={photoUrl} name={name || 'producto'} onChange={setPhotoUrl} />
-        </div>
+        <PhotoPicker value={photoUrl} name={name || 'producto'} onChange={setPhotoUrl} />
+        <ExtraPhotosPicker
+          value={extraPhotos}
+          max={MAX_PRODUCT_EXTRA_PHOTOS}
+          name={name || 'producto'}
+          onChange={setExtraPhotos}
+          onMakeMain={(url) => {
+            const main = photoUrl.trim();
+            setExtraPhotos(extraPhotos.map((u) => (u === url ? main : u)).filter(Boolean));
+            setPhotoUrl(url);
+          }}
+        />
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold">Mostrar en la tienda online</span>
           <Toggle

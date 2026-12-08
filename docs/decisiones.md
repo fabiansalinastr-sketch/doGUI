@@ -1302,3 +1302,21 @@ pequeños, botones sin nombre, campos sin etiqueta y texto de menos de 12 px. La
 - Se dejan como están, a propósito: los comprobantes de 80 mm (letra de impresora térmica), las
   miniaturas de los selectores de estilo (son una vista reducida) y los enlaces dentro de una
   frase (la norma los exceptúa del tamaño mínimo).
+
+## Tienda: varias fotos por producto
+
+El dueño puede subir hasta 6 fotos por producto: la principal y 5 más. La tienda online las
+muestra en la ficha como una galería que se desliza con el dedo.
+
+- **La principal sigue en `products.photoUrl`** y las demás van en `products.extraPhotos`
+  (`TEXT[]`, en orden). Así la lista de productos, la caja, las etiquetas y el resto de la app
+  siguen usando una sola foto sin cambios; solo la ficha de la tienda online usa todas.
+- En el formulario: «Más fotos» permite elegir varias a la vez de la galería (se achican y suben
+  una por una, como la principal), quitarlas o pasar una a principal con la estrella (la principal
+  anterior queda entre las demás).
+- La API valida cada foto igual que la principal (subida a doGui o enlace https) y acepta hasta
+  `MAX_PRODUCT_EXTRA_PHOTOS` = 5. Si un producto no tiene principal, la tienda online usa la
+  primera de las demás como portada.
+- Galería de la ficha: scroll horizontal con imán (`snap-x`), flechas de 44 px, puntos que indican
+  la foto y un aviso «Foto N de M» para lectores de pantalla; respeta el movimiento reducido. De
+  paso, el botón «Cerrar» de la ficha pasó de 36 a 44 px.

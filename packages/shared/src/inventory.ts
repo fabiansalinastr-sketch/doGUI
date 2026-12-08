@@ -26,6 +26,8 @@ export const SIZE_PRESETS: { label: string; sizes: string[] }[] = [
 export const MAX_SIZES = 20;
 export const MAX_COLORS = 20;
 export const MAX_AXIS_LABEL = 24;
+/** Fotos de un producto además de la principal (la ficha de la tienda online muestra hasta 6). */
+export const MAX_PRODUCT_EXTRA_PHOTOS = 5;
 
 export const StockMoveKind = {
   ENTRADA: 'ENTRADA',
@@ -128,6 +130,8 @@ export interface ProductDto {
   description: string | null;
   brand: string | null;
   photoUrl: string | null;
+  /** Más fotos, en orden, después de la principal. */
+  extraPhotos: string[];
   categoryId: string | null;
   categoryName: string | null;
   priceCents: number;
@@ -149,6 +153,7 @@ export interface ProductInput {
   description?: string | null;
   brand?: string | null;
   photoUrl?: string | null;
+  extraPhotos?: string[];
   categoryId?: string | null;
   priceCents: number;
   ivaRateBp?: number | null;

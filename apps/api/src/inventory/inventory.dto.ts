@@ -4,6 +4,7 @@ import {
   MAX_AXIS_LABEL,
   MAX_COLORS,
   MAX_PRICE_CENTS,
+  MAX_PRODUCT_EXTRA_PHOTOS,
   MAX_SIZES,
 } from '@dogui/shared';
 import { Transform, Type } from 'class-transformer';
@@ -53,6 +54,15 @@ class ProductFields {
   @IsPhotoUrl()
   @MaxLength(500)
   photoUrl?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_PRODUCT_EXTRA_PHOTOS, {
+    message: `Puedes agregar hasta ${MAX_PRODUCT_EXTRA_PHOTOS} fotos más.`,
+  })
+  @IsPhotoUrl({ each: true })
+  @MaxLength(500, { each: true })
+  extraPhotos?: string[];
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null)

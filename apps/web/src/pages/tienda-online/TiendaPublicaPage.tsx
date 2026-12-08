@@ -1,6 +1,8 @@
 import {
   ArrowLeft,
   Bookmark,
+  ChevronLeft,
+  ChevronRight,
   MessageCircle,
   Minus,
   Plus,
@@ -21,7 +23,7 @@ import {
   type PublicVariantDto,
   variantLabel,
 } from '@dogui/shared';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { errorMessage } from '@/hooks/useApi';
 import { PrivacyConsent } from '@/components/PrivacyConsent';
@@ -342,6 +344,96 @@ function Centered({ title, text }: { title: string; text?: string }) {
 }
 
 /** Ficha de la prenda: foto, color, talla (las agotadas tachadas), cantidad y agregar. */
+
+/**
+ * Fotos del producto en la ficha: se deslizan con el dedo (scroll con imán) y, si hay más de una,
+ * flechas de 44 px y puntos que indican cuál se ve.
+ */
+function ProductGallery({ product: p }: { product: PublicProductDto }) {
+  const photos = [p.photoUrl, ...p.extraPhotos].filter((u): u is string => !!u);
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+
+  if (photos.length === 0) {
+    return (
+      <Shirt className="absolute inset-0 m-auto h-14 w-14 text-carta-faint/50" aria-hidden />
+    );
+  }
+  const go = (i: number) => {
+    const el = track.current;
+    if (!el) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left: i * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+  };
+  const arrow =
+    'absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-carta-bg/80 text-carta-text shadow backdrop-blur disabled:opacity-0';
+
+  return (
+    <>
+      <div
+        ref={track}
+        className="flex h-full w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setAt(Math.round(el.scrollLeft / Math.max(el.clientWidth, 1)));
+        }}
+        aria-roledescription={photos.length > 1 ? 'carrusel' : undefined}
+        aria-label={photos.length > 1 ? `Fotos de ${p.name}` : undefined}
+      >
+        {photos.map((url, i) => (
+          <img
+            key={url}
+            src={url}
+            alt={photos.length > 1 ? `${p.name}, foto ${i + 1} de ${photos.length}` : p.name}
+            referrerPolicy="no-referrer"
+            loading={i === 0 ? 'eager' : 'lazy'}
+            draggable={false}
+            className="h-full w-full shrink-0 snap-center object-cover"
+          />
+        ))}
+      </div>
+      {photos.length > 1 && (
+        <>
+          <button
+            type="button"
+            className={`${arrow} left-3`}
+            aria-label="Foto anterior"
+            disabled={at === 0}
+            onClick={() => go(at - 1)}
+          >
+            <ChevronLeft className="h-6 w-6" aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={`${arrow} right-3`}
+            aria-label="Foto siguiente"
+            disabled={at >= photos.length - 1}
+            onClick={() => go(at + 1)}
+          >
+            <ChevronRight className="h-6 w-6" aria-hidden />
+          </button>
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-1.5"
+            aria-hidden
+          >
+            {photos.map((url, i) => (
+              <span
+                key={url}
+                className={`h-2 rounded-full bg-white shadow transition-[width,opacity] duration-200 ${
+                  i === at ? 'w-5 opacity-100' : 'w-2 opacity-60'
+                }`}
+              />
+            ))}
+          </div>
+          <span className="sr-only" aria-live="polite">
+            Foto {at + 1} de {photos.length}
+          </span>
+        </>
+      )}
+    </>
+  );
+}
+
 function ProductSheet({
   product: p,
   onClose,
@@ -369,21 +461,12 @@ function ProductSheet({
         className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-carta-sheet sm:rounded-3xl"
       >
         <div className="relative aspect-[4/3] w-full shrink-0 bg-carta-photo">
-          {p.photoUrl ? (
-            <img
-              src={p.photoUrl}
-              alt={p.name}
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <Shirt className="absolute inset-0 m-auto h-14 w-14 text-carta-faint/50" aria-hidden />
-          )}
+          <ProductGallery product={p} />
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="absolute right-3 top-3 rounded-full bg-carta-bg/80 p-2 text-carta-text shadow backdrop-blur"
+            className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-carta-bg/80 text-carta-text shadow backdrop-blur"
           >
             <X className="h-5 w-5" aria-hidden />
           </button>

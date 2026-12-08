@@ -1149,7 +1149,10 @@ model Product {
   name         String
   description  String?
   brand        String?
+  /// Foto principal (portada en listas, caja y tienda online).
   photoUrl     String?
+  /// Más fotos para la ficha de la tienda online, en orden (hasta MAX_PRODUCT_EXTRA_PHOTOS).
+  extraPhotos  String[]  @default([])
   /// Precio de venta por defecto (cada variante puede tener otro).
   priceCents   Int
   /// IVA propio del producto (null = el general del negocio).
