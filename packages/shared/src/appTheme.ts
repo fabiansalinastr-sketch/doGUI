@@ -1,7 +1,8 @@
 /**
  * Estilo de las pantallas del personal (caja, mesero, cocina, tienda, administración). El dueño
- * elige uno en Ajustes y, si quiere, que los botones y acentos usen el color de su marca. Todos
- * son oscuros: cambian el tono de los grises (fondo, tarjetas, texto) sin perder contraste.
+ * elige uno en Ajustes y, si quiere, que los botones y acentos usen el color de su marca. Casi
+ * todos son oscuros y cambian el tono de los grises (fondo, tarjetas, texto) sin perder contraste;
+ * «Blanco» da vuelta la escala (fondo claro, tarjetas blancas, texto oscuro).
  */
 import { HEX_COLOR_RE } from './cartaStyle';
 
@@ -13,6 +14,7 @@ export const AppTheme = {
   CAFE: 'CAFE',
   VINO: 'VINO',
   MORADO: 'MORADO',
+  BLANCO: 'BLANCO',
 } as const;
 export type AppTheme = (typeof AppTheme)[keyof typeof AppTheme];
 
@@ -24,8 +26,13 @@ type Scale = Record<
 export interface AppThemeInfo {
   label: string;
   description: string;
-  /** Grises del estilo, del más claro (50) al fondo (950). */
+  /**
+   * Grises del estilo. En los oscuros van del más claro (50) al fondo (950); en uno claro la
+   * escala se da vuelta: 100 es el texto, 900 las tarjetas y 950 el fondo, igual que en los oscuros.
+   */
   gray: Scale;
+  /** Estilo claro (fondo blanco): la app ajusta los colores de estado y el de la marca. */
+  light?: boolean;
 }
 
 const scale = (hex: string[]): Scale => {
@@ -167,6 +174,25 @@ export const APP_THEMES: Record<AppTheme, AppThemeInfo> = {
       '#14101c',
     ]),
   },
+  BLANCO: {
+    label: 'Blanco',
+    description: 'Claro, tarjetas blancas. Ideal con mucha luz.',
+    light: true,
+    // Escala al revés: texto secundario (500) a más de 5:1 sobre las tarjetas (900) y el fondo.
+    gray: scale([
+      '#141311',
+      '#1d1c1a',
+      '#2c2a28',
+      '#45423e',
+      '#57534d',
+      '#68635c',
+      '#a8a39b',
+      '#d3cfc8',
+      '#e8e5e0',
+      '#ffffff',
+      '#f3f2ef',
+    ]),
+  },
 };
 
 export function appThemeKey(theme: string | null | undefined): AppTheme {
@@ -221,9 +247,26 @@ function reach(base: Rgb, to: Rgb, against: Rgb, ratio: number): Rgb {
  * Tonos 50–900 a partir del color de la marca, con contraste asegurado: 700 lleva texto blanco
  * (4,6:1) en los botones; 400–200 se leen sobre las tarjetas oscuras; 800–900 más profundos.
  */
-export function brandShades(hex: string, card = '#1d1c1a'): Record<string, string> {
+export function brandShades(hex: string, card = '#1d1c1a', light = false): Record<string, string> {
   const base = toRgb(hex);
   const bg = toRgb(card);
+  if (light) {
+    // Estilo claro: la app usa los tonos 50–500 como texto o borde (pensados para fondo oscuro),
+    // así que aquí se oscurecen hasta leerse sobre las tarjetas blancas.
+    const s700 = reach(base, BLACK, WHITE, 4.6);
+    return {
+      '50': toHex(reach(base, BLACK, bg, 13)),
+      '100': toHex(reach(base, BLACK, bg, 11.5)),
+      '200': toHex(reach(base, BLACK, bg, 10)),
+      '300': toHex(reach(base, BLACK, bg, 7.5)),
+      '400': toHex(reach(base, BLACK, bg, 5.5)),
+      '500': toHex(reach(base, BLACK, bg, 4.5)),
+      '600': toHex(reach(base, BLACK, WHITE, 3.6)),
+      '700': toHex(s700),
+      '800': toHex(mix(s700, BLACK, 0.18)),
+      '900': toHex(mix(s700, BLACK, 0.34)),
+    };
+  }
   const s700 = reach(base, BLACK, WHITE, 4.6);
   const s600 = reach(base, BLACK, WHITE, 3.6);
   const s500 = reach(base, WHITE, bg, 5);
@@ -256,8 +299,10 @@ export function appThemeVars(
   const t = APP_THEMES[appThemeKey(theme)];
   const brand =
     brandColor && HEX_COLOR_RE.test(brandColor)
-      ? brandShades(brandColor, t.gray['900'])
-      : DOGUI_BRAND;
+      ? brandShades(brandColor, t.gray['900'], t.light)
+      : t.light
+        ? brandShades(DOGUI_BRAND['500']!, t.gray['900'], true)
+        : DOGUI_BRAND;
   const vars: Record<string, string> = {};
   for (const [k, v] of Object.entries(t.gray)) vars[`--gray-${k}`] = triplet(v);
   for (const [k, v] of Object.entries(brand)) vars[`--brand-${k}`] = triplet(v);

@@ -247,7 +247,7 @@ export function TiendaPublicaPage() {
                             />
                           )}
                           {soldOut && (
-                            <span className="absolute left-2 top-2 rounded-full bg-slate-900/80 px-2.5 py-1 text-xs font-bold text-white">
+                            <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2.5 py-1 text-xs font-bold text-white">
                               Agotado
                             </span>
                           )}
@@ -355,9 +355,7 @@ function ProductGallery({ product: p }: { product: PublicProductDto }) {
   const [at, setAt] = useState(0);
 
   if (photos.length === 0) {
-    return (
-      <Shirt className="absolute inset-0 m-auto h-14 w-14 text-carta-faint/50" aria-hidden />
-    );
+    return <Shirt className="absolute inset-0 m-auto h-14 w-14 text-carta-faint/50" aria-hidden />;
   }
   const go = (i: number) => {
     const el = track.current;

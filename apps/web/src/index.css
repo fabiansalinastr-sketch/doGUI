@@ -1,3 +1,6 @@
+/* Estilo de pantallas «Blanco»: colores de estado para fondo claro (generado). */
+@import './tema-claro.css';
+
 /* Geist, la letra de la app: variable 100–900, dos archivos (latín y latín extendido, 46 KB) que
    viajan con la app y funcionan sin conexión. Licencia SIL OFL en assets/fonts/GEIST-LICENSE.txt. */
 @font-face {

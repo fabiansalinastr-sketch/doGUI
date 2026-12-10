@@ -14,7 +14,11 @@ interface Saved {
 export function applyAppTheme(theme: string | null | undefined, brand: string | null): void {
   const root = document.documentElement;
   for (const [k, v] of Object.entries(appThemeVars(theme, brand))) root.style.setProperty(k, v);
-  const bg = APP_THEMES[appThemeKey(theme)].gray['950'];
+  const info = APP_THEMES[appThemeKey(theme)];
+  const bg = info.gray['950'];
+  // Estilo claro: tema-claro.css ajusta los colores de estado y los controles nativos.
+  root.dataset.tema = info.light ? 'claro' : 'oscuro';
+  root.style.colorScheme = info.light ? 'light' : 'dark';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
   try {
     localStorage.setItem(KEY, JSON.stringify({ theme: appThemeKey(theme), brand } satisfies Saved));

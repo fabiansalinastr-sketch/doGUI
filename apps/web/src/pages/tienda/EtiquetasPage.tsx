@@ -74,7 +74,7 @@ export function EtiquetasPage() {
         {labels.map((l) => (
           <div
             key={l.key}
-            className="price-label flex flex-col items-center gap-0.5 rounded-lg bg-white p-2 text-center text-slate-900"
+            className="price-label flex flex-col items-center gap-0.5 rounded-lg bg-white p-2 text-center text-zinc-900"
           >
             <p className="w-full truncate text-sm font-bold leading-tight">{l.name}</p>
             <p className="text-xs leading-tight">{l.label}</p>

@@ -1334,3 +1334,25 @@ eran una fila de botones que se deslizaba de lado y en el celular casi todas que
   volver a la cuadrícula, y se desliza sola para dejar a la vista la sección abierta.
 - «Administrar» del panel del dueño ahora lleva a la cuadrícula. Los enlaces directos a una
   sección (por ejemplo `/admin/cocina` desde la alerta de existencias) no cambian.
+
+## Estilo de pantallas «Blanco»
+
+Nuevo estilo claro para las pantallas del personal (restaurante y tienda): fondo claro, tarjetas
+blancas y texto oscuro. Se elige en Ajustes → Estilo de las pantallas, junto a los 7 oscuros.
+
+- **Escala de grises al revés**: la app pinta todo con `slate-*`, que sale de variables por
+  estilo. En «Blanco» la escala se da vuelta (100 = texto, 900 = tarjetas, 950 = fondo), así casi
+  toda la app queda clara sin tocar cada pantalla. `html[data-tema]` y `color-scheme` indican si
+  el estilo es claro, para los controles nativos (listas, calendario).
+- **Color de la marca**: en claro, los tonos que la app usa como texto o borde (50–500) se
+  oscurecen hasta leerse sobre blanco; el naranja de doGui se calcula igual.
+- **Colores de estado** (rojo, verde, ámbar…): estaban pensados para fondo oscuro (texto rojo-300,
+  fondos rojo-950). `scripts/tema-claro.mjs` lee las clases que usa la app y genera
+  `src/tema-claro.css` con sus equivalentes para fondo claro (texto 700/800, fondos 50/100,
+  bordes 300). Al agregar colores nuevos hay que volver a correrlo. El texto claro sobre un botón
+  sólido de su mismo color no se toca, y la carta y la tienda online (`.carta-page`) tampoco.
+- Lo que tenía blanco o negro fijo y se invertía: carteles QR, etiquetas de precio, QR de la
+  tienda, política de privacidad y seguimiento del pedido usan grises fijos (`zinc`); «Agotado»
+  en la tienda online usa negro translúcido; los avisos de cocina usan el texto del estilo.
+- Revisado con un control automático de contraste (4,5:1) en todas las pantallas del
+  restaurante y de la tienda.

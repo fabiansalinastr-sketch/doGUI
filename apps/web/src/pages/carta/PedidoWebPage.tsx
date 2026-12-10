@@ -43,8 +43,8 @@ export function PedidoWebPage() {
     return () => window.clearInterval(t);
   }, [load, done, onRoad]);
 
-  if (error && !o) return <p className="p-8 text-center text-slate-600">{error}</p>;
-  if (!o) return <p className="p-8 text-center text-slate-500">Cargando tu pedido…</p>;
+  if (error && !o) return <p className="p-8 text-center text-zinc-600">{error}</p>;
+  if (!o) return <p className="p-8 text-center text-zinc-500">Cargando tu pedido…</p>;
 
   const steps: WebOrderStage[] =
     o.delivery === 'ENVIO'
@@ -65,11 +65,11 @@ export function PedidoWebPage() {
     <div className="min-h-dvh bg-[#f7f7f5] px-4 py-6 text-[#14213d]">
       <main className="mx-auto flex max-w-xl flex-col gap-4">
         <header className="text-center">
-          <p className="text-sm font-bold uppercase tracking-wider text-slate-500">
+          <p className="text-sm font-bold uppercase tracking-wider text-zinc-500">
             {o.restaurant.name}
           </p>
           <h1 className="text-3xl font-extrabold">Pedido #{o.number}</h1>
-          <p className="text-slate-500">
+          <p className="text-zinc-500">
             Hola, {o.customerName}. Guarda esta página para ver cómo va tu pedido.
           </p>
         </header>
@@ -84,7 +84,7 @@ export function PedidoWebPage() {
             {steps.map((s, i) => (
               <li key={s} className="flex items-center gap-3 py-2">
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-bold ${i <= at ? 'bg-[#ef6210] text-white' : 'bg-slate-100 text-slate-400'}`}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-bold ${i <= at ? 'bg-[#ef6210] text-white' : 'bg-zinc-100 text-zinc-400'}`}
                 >
                   {i < at || (i === at && s === 'ENTREGADO') ? (
                     <Check className="h-4 w-4" aria-hidden />
@@ -94,7 +94,7 @@ export function PedidoWebPage() {
                 </span>
                 <span
                   className={
-                    i === at ? 'font-extrabold' : i < at ? 'text-slate-600' : 'text-slate-400'
+                    i === at ? 'font-extrabold' : i < at ? 'text-zinc-600' : 'text-zinc-400'
                   }
                 >
                   {label(s)}
@@ -106,12 +106,13 @@ export function PedidoWebPage() {
 
         {o.stage === 'EN_CAMINO' && o.driverName && (
           <p className="rounded-2xl bg-white p-4 font-semibold ring-1 ring-black/5">
-            <Bike className="mr-1.5 inline h-5 w-5 align-[-3px] text-[#ef6210]" aria-hidden /> {o.driverName} va en camino con tu pedido.
+            <Bike className="mr-1.5 inline h-5 w-5 align-[-3px] text-[#ef6210]" aria-hidden />{' '}
+            {o.driverName} va en camino con tu pedido.
           </p>
         )}
         {o.stage === 'EN_CAMINO' && (o.driverLocation || o.destination) && (
           <Suspense
-            fallback={<div className="h-72 animate-pulse rounded-2xl bg-slate-200" aria-hidden />}
+            fallback={<div className="h-72 animate-pulse rounded-2xl bg-zinc-200" aria-hidden />}
           >
             <LiveMap driver={o.driverLocation} destination={o.destination} />
           </Suspense>
@@ -124,9 +125,9 @@ export function PedidoWebPage() {
             <section className="flex flex-col gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
               <p className="font-extrabold">Pago por transferencia: {formatCents(o.totalCents)}</p>
               {o.restaurant.pagoInfo && (
-                <p className="whitespace-pre-line text-slate-700">{o.restaurant.pagoInfo}</p>
+                <p className="whitespace-pre-line text-zinc-700">{o.restaurant.pagoInfo}</p>
               )}
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-zinc-600">
                 Cuando transfieras, adjunta aquí la foto del comprobante.
               </p>
               <OrderProofUpload<PublicWebOrderDto>
@@ -145,7 +146,7 @@ export function PedidoWebPage() {
           >
             <Gamepad2 className="h-5 w-5 shrink-0 text-[#ef6210]" aria-hidden />
             <span className="flex-1">Juega mientras esperas</span>
-            <span className="text-sm font-semibold text-slate-500">2 min</span>
+            <span className="text-sm font-semibold text-zinc-500">2 min</span>
           </button>
         )}
         {playing && o.game && (
@@ -165,8 +166,8 @@ export function PedidoWebPage() {
             <div key={k} className="flex justify-between gap-3">
               <span>
                 {i.quantity} × {i.dishName}
-                {i.options && <span className="text-slate-500"> ({i.options})</span>}
-                {i.notes && <span className="block text-sm text-slate-500">{i.notes}</span>}
+                {i.options && <span className="text-zinc-500"> ({i.options})</span>}
+                {i.notes && <span className="block text-sm text-zinc-500">{i.notes}</span>}
               </span>
               <span className="shrink-0 tabular-nums">
                 {formatCents(i.unitPriceCents * i.quantity)}
@@ -174,7 +175,7 @@ export function PedidoWebPage() {
             </div>
           ))}
           {o.shippingCents > 0 && (
-            <div className="flex justify-between text-slate-600">
+            <div className="flex justify-between text-zinc-600">
               <span>Envío{o.zoneName ? ` · ${o.zoneName}` : ''}</span>
               <span className="tabular-nums">{formatCents(o.shippingCents)}</span>
             </div>
@@ -184,9 +185,9 @@ export function PedidoWebPage() {
             <span className="tabular-nums">{formatCents(o.totalCents)}</span>
           </div>
           {o.totalCents > o.subtotalCents + o.shippingCents && (
-            <p className="text-right text-sm text-slate-500">Incluye impuestos y servicio.</p>
+            <p className="text-right text-sm text-zinc-500">Incluye impuestos y servicio.</p>
           )}
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-zinc-500">
             {o.delivery === 'ENVIO'
               ? 'A domicilio'
               : `Retiro en el local${o.restaurant.address ? ` · ${o.restaurant.address}` : ''}`}

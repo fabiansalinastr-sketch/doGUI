@@ -83,7 +83,7 @@ export function ReadyNotifier() {
           </button>
           <button
             type="button"
-            className="btn bg-slate-950/90 text-base text-white"
+            className="btn bg-slate-950/90 text-base text-slate-100"
             onClick={() => dismiss(t.key)}
             aria-label="Cerrar aviso"
           >

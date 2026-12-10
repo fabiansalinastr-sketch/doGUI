@@ -9,3 +9,4 @@ apps/api/prisma/migrations
 .agents
 .codex
 skills-lock.json
+apps/web/src/tema-claro.css

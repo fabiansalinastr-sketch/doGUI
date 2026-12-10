@@ -108,7 +108,11 @@ export function PedidoPublicoPage() {
 
         {o.status === 'ENVIADO' && o.driverName && (
           <p className="carta-card rounded-2xl bg-carta-card p-4 font-semibold ring-1 ring-inset ring-carta-line/[0.06]">
-            <Bike className="mr-1.5 inline h-5 w-5 align-[-3px] text-carta-accent-text" aria-hidden /> {o.driverName} va en camino con tu pedido.
+            <Bike
+              className="mr-1.5 inline h-5 w-5 align-[-3px] text-carta-accent-text"
+              aria-hidden
+            />{' '}
+            {o.driverName} va en camino con tu pedido.
           </p>
         )}
         {o.status === 'ENVIADO' && (o.driverLocation || o.destination) && (

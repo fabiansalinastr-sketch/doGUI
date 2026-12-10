@@ -108,8 +108,8 @@ export default function LiveMap({
 
   return (
     <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-black/5">
-      <div ref={box} className="h-72 w-full bg-slate-100" role="img" aria-label="Mapa del pedido" />
-      <p className="px-4 py-3 text-sm text-slate-600">
+      <div ref={box} className="h-72 w-full bg-zinc-100" role="img" aria-label="Mapa del pedido" />
+      <p className="px-4 py-3 text-sm text-zinc-600">
         {driver ? (
           <>
             {stale ? 'Última ubicación ' : 'Ubicación actualizada '}

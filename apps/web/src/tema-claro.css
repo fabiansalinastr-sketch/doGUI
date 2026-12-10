@@ -1,0 +1,143 @@
+/* Generado por scripts/tema-claro.mjs: no editar a mano. */
+
+html[data-tema='claro'] .bg-amber-950\/40:not(.carta-page *) {
+  background-color: rgb(255 251 235);
+}
+html[data-tema='claro'] .bg-amber-950\/50:not(.carta-page *) {
+  background-color: rgb(255 251 235);
+}
+html[data-tema='claro'] .bg-amber-950\/60:not(.carta-page *) {
+  background-color: rgb(255 251 235);
+}
+html[data-tema='claro'] .bg-emerald-900\/50:not(.carta-page *) {
+  background-color: rgb(209 250 229);
+}
+html[data-tema='claro'] .bg-emerald-950\/40:not(.carta-page *) {
+  background-color: rgb(236 253 245);
+}
+html[data-tema='claro'] .bg-emerald-950\/50:not(.carta-page *) {
+  background-color: rgb(236 253 245);
+}
+html[data-tema='claro'] .bg-emerald-950\/60:not(.carta-page *) {
+  background-color: rgb(236 253 245);
+}
+html[data-tema='claro'] .bg-red-900\/60:not(.carta-page *) {
+  background-color: rgb(254 226 226);
+}
+html[data-tema='claro'] .bg-red-950:not(.carta-page *) {
+  background-color: rgb(254 242 242);
+}
+html[data-tema='claro'] .bg-red-950\/40:not(.carta-page *) {
+  background-color: rgb(254 242 242);
+}
+html[data-tema='claro'] .bg-red-950\/50:not(.carta-page *) {
+  background-color: rgb(254 242 242);
+}
+html[data-tema='claro'] .bg-red-950\/60:not(.carta-page *) {
+  background-color: rgb(254 242 242);
+}
+html[data-tema='claro'] .bg-sky-950\/30:not(.carta-page *) {
+  background-color: rgb(240 249 255);
+}
+html[data-tema='claro'] .bg-sky-950\/50:not(.carta-page *) {
+  background-color: rgb(240 249 255);
+}
+html[data-tema='claro'] .bg-sky-950\/60:not(.carta-page *) {
+  background-color: rgb(240 249 255);
+}
+html[data-tema='claro'] .bg-violet-950\/60:not(.carta-page *) {
+  background-color: rgb(245 243 255);
+}
+html[data-tema='claro'] .ring-amber-700:not(.carta-page *) {
+  --tw-ring-color: rgb(252 211 77);
+}
+html[data-tema='claro'] .ring-emerald-700:not(.carta-page *) {
+  --tw-ring-color: rgb(110 231 183);
+}
+html[data-tema='claro'] .ring-emerald-800:not(.carta-page *) {
+  --tw-ring-color: rgb(110 231 183);
+}
+html[data-tema='claro'] .ring-red-700:not(.carta-page *) {
+  --tw-ring-color: rgb(252 165 165);
+}
+html[data-tema='claro'] .ring-red-800:not(.carta-page *) {
+  --tw-ring-color: rgb(252 165 165);
+}
+html[data-tema='claro'] .ring-sky-700:not(.carta-page *) {
+  --tw-ring-color: rgb(125 211 252);
+}
+html[data-tema='claro'] .ring-sky-800:not(.carta-page *) {
+  --tw-ring-color: rgb(125 211 252);
+}
+html[data-tema='claro'] .ring-violet-800:not(.carta-page *) {
+  --tw-ring-color: rgb(196 181 253);
+}
+html[data-tema='claro'] .text-amber-100:not(.carta-page *):not([class*='bg-amber-600 ']):not([class$='bg-amber-600']):not([class*='bg-amber-700 ']):not([class$='bg-amber-700']):not([class*='bg-amber-800 ']):not([class$='bg-amber-800']) {
+  color: rgb(146 64 14);
+}
+html[data-tema='claro'] .text-amber-100\/80:not(.carta-page *):not([class*='bg-amber-600 ']):not([class$='bg-amber-600']):not([class*='bg-amber-700 ']):not([class$='bg-amber-700']):not([class*='bg-amber-800 ']):not([class$='bg-amber-800']) {
+  color: rgb(146 64 14 / 0.8);
+}
+html[data-tema='claro'] .text-amber-200:not(.carta-page *):not([class*='bg-amber-600 ']):not([class$='bg-amber-600']):not([class*='bg-amber-700 ']):not([class$='bg-amber-700']):not([class*='bg-amber-800 ']):not([class$='bg-amber-800']) {
+  color: rgb(146 64 14);
+}
+html[data-tema='claro'] .text-amber-300:not(.carta-page *):not([class*='bg-amber-600 ']):not([class$='bg-amber-600']):not([class*='bg-amber-700 ']):not([class$='bg-amber-700']):not([class*='bg-amber-800 ']):not([class$='bg-amber-800']) {
+  color: rgb(146 64 14);
+}
+html[data-tema='claro'] .text-amber-400:not(.carta-page *):not([class*='bg-amber-600 ']):not([class$='bg-amber-600']):not([class*='bg-amber-700 ']):not([class$='bg-amber-700']):not([class*='bg-amber-800 ']):not([class$='bg-amber-800']) {
+  color: rgb(146 64 14);
+}
+html[data-tema='claro'] .text-amber-50:not(.carta-page *):not([class*='bg-amber-600 ']):not([class$='bg-amber-600']):not([class*='bg-amber-700 ']):not([class$='bg-amber-700']):not([class*='bg-amber-800 ']):not([class$='bg-amber-800']) {
+  color: rgb(146 64 14);
+}
+html[data-tema='claro'] .text-emerald-100:not(.carta-page *):not([class*='bg-emerald-600 ']):not([class$='bg-emerald-600']):not([class*='bg-emerald-700 ']):not([class$='bg-emerald-700']):not([class*='bg-emerald-800 ']):not([class$='bg-emerald-800']) {
+  color: rgb(6 95 70);
+}
+html[data-tema='claro'] .text-emerald-200:not(.carta-page *):not([class*='bg-emerald-600 ']):not([class$='bg-emerald-600']):not([class*='bg-emerald-700 ']):not([class$='bg-emerald-700']):not([class*='bg-emerald-800 ']):not([class$='bg-emerald-800']) {
+  color: rgb(6 95 70);
+}
+html[data-tema='claro'] .text-emerald-300:not(.carta-page *):not([class*='bg-emerald-600 ']):not([class$='bg-emerald-600']):not([class*='bg-emerald-700 ']):not([class$='bg-emerald-700']):not([class*='bg-emerald-800 ']):not([class$='bg-emerald-800']) {
+  color: rgb(4 120 87);
+}
+html[data-tema='claro'] .text-emerald-400:not(.carta-page *):not([class*='bg-emerald-600 ']):not([class$='bg-emerald-600']):not([class*='bg-emerald-700 ']):not([class$='bg-emerald-700']):not([class*='bg-emerald-800 ']):not([class$='bg-emerald-800']) {
+  color: rgb(4 120 87);
+}
+html[data-tema='claro'] .text-emerald-500:not(.carta-page *):not([class*='bg-emerald-600 ']):not([class$='bg-emerald-600']):not([class*='bg-emerald-700 ']):not([class$='bg-emerald-700']):not([class*='bg-emerald-800 ']):not([class$='bg-emerald-800']) {
+  color: rgb(4 120 87);
+}
+html[data-tema='claro'] .text-red-100:not(.carta-page *):not([class*='bg-red-600 ']):not([class$='bg-red-600']):not([class*='bg-red-700 ']):not([class$='bg-red-700']):not([class*='bg-red-800 ']):not([class$='bg-red-800']) {
+  color: rgb(153 27 27);
+}
+html[data-tema='claro'] .text-red-200:not(.carta-page *):not([class*='bg-red-600 ']):not([class$='bg-red-600']):not([class*='bg-red-700 ']):not([class$='bg-red-700']):not([class*='bg-red-800 ']):not([class$='bg-red-800']) {
+  color: rgb(153 27 27);
+}
+html[data-tema='claro'] .text-red-300:not(.carta-page *):not([class*='bg-red-600 ']):not([class$='bg-red-600']):not([class*='bg-red-700 ']):not([class$='bg-red-700']):not([class*='bg-red-800 ']):not([class$='bg-red-800']) {
+  color: rgb(185 28 28);
+}
+html[data-tema='claro'] .text-red-400:not(.carta-page *):not([class*='bg-red-600 ']):not([class$='bg-red-600']):not([class*='bg-red-700 ']):not([class$='bg-red-700']):not([class*='bg-red-800 ']):not([class$='bg-red-800']) {
+  color: rgb(185 28 28);
+}
+html[data-tema='claro'] .text-red-500:not(.carta-page *):not([class*='bg-red-600 ']):not([class$='bg-red-600']):not([class*='bg-red-700 ']):not([class$='bg-red-700']):not([class*='bg-red-800 ']):not([class$='bg-red-800']) {
+  color: rgb(185 28 28);
+}
+html[data-tema='claro'] .text-rose-200:not(.carta-page *):not([class*='bg-rose-600 ']):not([class$='bg-rose-600']):not([class*='bg-rose-700 ']):not([class$='bg-rose-700']):not([class*='bg-rose-800 ']):not([class$='bg-rose-800']) {
+  color: rgb(159 18 57);
+}
+html[data-tema='claro'] .text-sky-100:not(.carta-page *):not([class*='bg-sky-600 ']):not([class$='bg-sky-600']):not([class*='bg-sky-700 ']):not([class$='bg-sky-700']):not([class*='bg-sky-800 ']):not([class$='bg-sky-800']) {
+  color: rgb(7 89 133);
+}
+html[data-tema='claro'] .text-sky-200:not(.carta-page *):not([class*='bg-sky-600 ']):not([class$='bg-sky-600']):not([class*='bg-sky-700 ']):not([class$='bg-sky-700']):not([class*='bg-sky-800 ']):not([class$='bg-sky-800']) {
+  color: rgb(7 89 133);
+}
+html[data-tema='claro'] .text-sky-300:not(.carta-page *):not([class*='bg-sky-600 ']):not([class$='bg-sky-600']):not([class*='bg-sky-700 ']):not([class$='bg-sky-700']):not([class*='bg-sky-800 ']):not([class$='bg-sky-800']) {
+  color: rgb(3 105 161);
+}
+html[data-tema='claro'] .text-sky-50:not(.carta-page *):not([class*='bg-sky-600 ']):not([class$='bg-sky-600']):not([class*='bg-sky-700 ']):not([class$='bg-sky-700']):not([class*='bg-sky-800 ']):not([class$='bg-sky-800']) {
+  color: rgb(7 89 133);
+}
+html[data-tema='claro'] .text-violet-100:not(.carta-page *):not([class*='bg-violet-600 ']):not([class$='bg-violet-600']):not([class*='bg-violet-700 ']):not([class$='bg-violet-700']):not([class*='bg-violet-800 ']):not([class$='bg-violet-800']) {
+  color: rgb(91 33 182);
+}
+html[data-tema='claro'] .text-violet-200:not(.carta-page *):not([class*='bg-violet-600 ']):not([class$='bg-violet-600']):not([class*='bg-violet-700 ']):not([class$='bg-violet-700']):not([class*='bg-violet-800 ']):not([class$='bg-violet-800']) {
+  color: rgb(91 33 182);
+}

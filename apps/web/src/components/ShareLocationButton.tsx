@@ -18,7 +18,7 @@ export function ShareLocationButton({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const muted = tone === 'claro' ? 'text-slate-500' : 'text-carta-muted';
+  const muted = tone === 'claro' ? 'text-zinc-500' : 'text-carta-muted';
   const box =
     tone === 'claro'
       ? 'bg-white ring-1 ring-black/15'

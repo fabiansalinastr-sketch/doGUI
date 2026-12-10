@@ -338,7 +338,7 @@ export function TiendaOnlinePage({ kind = 'TIENDA' }: { kind?: 'TIENDA' | 'RESTA
           </a>
         </div>
         {qr && (
-          <div className="tienda-qr flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-center text-slate-900">
+          <div className="tienda-qr flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-center text-zinc-900">
             <p className="text-lg font-extrabold">{t.qrTitle}</p>
             <QrWithLogo
               src={qr}

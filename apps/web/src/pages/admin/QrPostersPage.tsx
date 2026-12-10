@@ -74,10 +74,10 @@ export function QrPostersPage() {
     settings.data?.cartaColor,
   ) as React.CSSProperties;
   return (
-    <div className="min-h-dvh bg-slate-200 print:bg-white">
-      <div className="no-print mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6 text-slate-900">
+    <div className="min-h-dvh bg-zinc-200 print:bg-white">
+      <div className="no-print mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6 text-zinc-900">
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/admin/mesas" className="btn bg-white text-slate-900 hover:bg-slate-100">
+          <Link to="/admin/mesas" className="btn bg-white text-zinc-900 hover:bg-zinc-100">
             <ArrowLeft className={ic} aria-hidden /> Mesas
           </Link>
           <h1 className="mr-auto text-2xl font-extrabold">Carteles QR de las mesas</h1>
@@ -93,11 +93,11 @@ export function QrPostersPage() {
         <label className="flex flex-col gap-1">
           <span className="font-bold">Dirección que abren los celulares</span>
           <input
-            className="h-12 rounded-xl border border-slate-300 bg-white px-3 text-base"
+            className="h-12 rounded-xl border border-zinc-300 bg-white px-3 text-base"
             value={base}
             onChange={(e) => setBase(e.target.value)}
           />
-          <span className="text-sm text-slate-600">
+          <span className="text-sm text-zinc-600">
             Es la IP de la computadora de doGui en el Wi-Fi del local (la muestra configurar.ps1).
             Si cambias de red o de IP, vuelve a imprimir.
           </span>
@@ -109,7 +109,7 @@ export function QrPostersPage() {
             la IP, por ejemplo https://192.168.1.25
           </p>
         )}
-        <p className="text-slate-700">
+        <p className="text-zinc-700">
           Cada mesa tiene su propio código. Si alguien se lleva una foto del QR y lo usa desde
           fuera, cámbialo con <RefreshCw className="inline h-4 w-4" aria-hidden /> y vuelve a
           imprimir solo ese cartel.

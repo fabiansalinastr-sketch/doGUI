@@ -285,7 +285,7 @@ function Tickets({ station }: { station: StationDto }) {
               <p className="min-w-0 flex-1 truncate text-lg font-semibold">{u.label}</p>
               <button
                 type="button"
-                className="btn bg-slate-900 text-white"
+                className="btn bg-slate-900 text-slate-100"
                 onClick={() => void undo(u)}
               >
                 Deshacer ({Math.max(0, Math.ceil((u.expiresAt - now) / 1000))})
