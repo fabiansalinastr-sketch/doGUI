@@ -1320,3 +1320,17 @@ muestra en la ficha como una galería que se desliza con el dedo.
 - Galería de la ficha: scroll horizontal con imán (`snap-x`), flechas de 44 px, puntos que indican
   la foto y un aviso «Foto N de M» para lectores de pantalla; respeta el movimiento reducido. De
   paso, el botón «Cerrar» de la ficha pasó de 36 a 44 px.
+
+## Administración: portada en cuadrícula de tarjetas
+
+Al entrar a «Administración» (`/admin`) ya no se abre directo el Menú: se ve una cuadrícula con
+una tarjeta por sección (ícono, nombre y una línea de qué hay adentro). Antes las 10 secciones
+eran una fila de botones que se deslizaba de lado y en el celular casi todas quedaban ocultas.
+
+- Celular: 2 columnas con la tarjeta en vertical. Tablet: 2 columnas y computadora: 3, con el
+  ícono al lado del texto y una flecha.
+- La tienda ve solo sus 5 secciones (sin Menú, Estaciones, Mesas, Cocina ni Pedidos online).
+- Dentro de una sección sigue la fila de botones para saltar entre secciones, con «Todo» para
+  volver a la cuadrícula, y se desliza sola para dejar a la vista la sección abierta.
+- «Administrar» del panel del dueño ahora lleva a la cuadrícula. Los enlaces directos a una
+  sección (por ejemplo `/admin/cocina` desde la alerta de existencias) no cambian.

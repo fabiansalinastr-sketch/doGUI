@@ -10,7 +10,7 @@ import { DevicesSection } from '@/components/DevicesSection';
 import { KitchenLowAlert } from '@/components/KitchenLowAlert';
 
 const VIEWS = [
-  { to: '/admin/menu', label: 'Administrar', Icon: Settings2 },
+  { to: '/admin', label: 'Administrar', Icon: Settings2 },
   { to: '/mesero', label: 'Mesero', Icon: NotebookPen },
   { to: '/cocina', label: 'Cocina', Icon: ChefHat },
   { to: '/caja', label: 'Caja', Icon: Wallet },

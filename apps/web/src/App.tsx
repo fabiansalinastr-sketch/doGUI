@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
 import { AppThemeSync } from './components/AppThemeSync';
 import { AutoLock } from './auth/AutoLock';
@@ -24,6 +24,9 @@ const AdminCustomersPage = lazy(() =>
 );
 const AdminLayout = lazy(() =>
   import('./pages/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })),
+);
+const AdminHome = lazy(() =>
+  import('./pages/admin/AdminLayout').then((m) => ({ default: m.AdminHome })),
 );
 const AdminMenuPage = lazy(() =>
   import('./pages/admin/AdminMenuPage').then((m) => ({ default: m.AdminMenuPage })),
@@ -354,7 +357,7 @@ export function App() {
                 </RequireAuth>
               }
             >
-              <Route index element={<Navigate to="menu" replace />} />
+              <Route index element={<AdminHome />} />
               <Route path="menu" element={<AdminMenuPage />} />
               <Route path="estaciones" element={<AdminStationsPage />} />
               <Route path="mesas" element={<AdminTablesPage />} />
