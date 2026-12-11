@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
 import { AppThemeSync } from './components/AppThemeSync';
@@ -7,6 +7,7 @@ import { HomeRedirect, RequireAuth } from './auth/RequireAuth';
 import { useAuth } from './auth/useAuth';
 import { ConnectionBanner } from './components/ConnectionBanner';
 import { ReadyNotifier } from './components/ReadyNotifier';
+import { enablePush } from './lib/push';
 import { LoginPage } from './pages/LoginPage';
 import { NoEncontradoPage } from './pages/NoEncontradoPage';
 import { PinPage } from './pages/PinPage';
@@ -497,9 +498,17 @@ export function App() {
   );
 }
 
-/** Avisos de "plato listo" para meseros (y el dueño), en cualquier pantalla. */
+/**
+ * Avisos de "plato listo" para meseros (y el dueño), en cualquier pantalla, y registro de los
+ * avisos al celular de quien tenga la sesión abierta.
+ */
 function WaiterAlerts() {
   const { me } = useAuth();
+  const userId = me?.user.id;
+  // Avisos al celular: si este navegador ya dio permiso, queda a nombre de quien entró.
+  useEffect(() => {
+    if (userId) void enablePush().catch(() => undefined);
+  }, [userId]);
   const role = me?.user.role;
   return role === 'MESERO' || role === 'DUENO' || role === 'SUPERVISOR' ? <ReadyNotifier /> : null;
 }

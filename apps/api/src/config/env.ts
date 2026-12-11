@@ -73,6 +73,16 @@ export class Env {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : ''))
   @IsString()
   MAIL_FROM = '';
+
+  /** Avisos push al celular (Web Push). Vacías = no se envían. scripts/configurar-avisos.sh
+   *  las genera; si cambian, cada dispositivo debe volver a activar los avisos. */
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : ''))
+  @IsString()
+  VAPID_PUBLIC_KEY = '';
+
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : ''))
+  @IsString()
+  VAPID_PRIVATE_KEY = '';
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {

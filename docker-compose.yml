@@ -42,6 +42,9 @@ services:
       # Facturas por correo al cliente (Brevo). Vacías = no se envían.
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      # Avisos push al celular (Web Push). Vacías = no se envían. scripts/configurar-avisos.sh.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
       interval: 10s

@@ -1356,3 +1356,30 @@ blancas y texto oscuro. Se elige en Ajustes → Estilo de las pantallas, junto a
   en la tienda online usa negro translúcido; los avisos de cocina usan el texto del estilo.
 - Revisado con un control automático de contraste (4,5:1) en todas las pantallas del
   restaurante y de la tienda.
+
+## Avisos push al celular
+
+Los avisos llegan al celular aunque doGui esté cerrado o la pantalla bloqueada (Web Push con
+claves VAPID; librería `web-push` en la API).
+
+- **Qué se avisa**: pedido nuevo o ronda nueva → personal de cocina; plato listo → el mesero
+  que tomó el pedido; pedido online nuevo (carta y tienda online) → dueño y caja. Al tocar el
+  aviso se abre la pantalla correspondiente.
+- **Una suscripción por navegador** (`push_subscriptions`, por `endpoint`), a nombre de quien
+  tiene la sesión abierta y con su rol. En un dispositivo compartido pasa a la persona que entra
+  con su PIN; al cerrar sesión se borra la fila de esa persona. Desvincular el dispositivo,
+  desactivar al usuario o detectar un token robado borra sus suscripciones.
+- **Se activa con «Activar avisos»** (meseros, cocina, pedidos online y la portada de
+  Administración): pide el permiso, desbloquea el sonido y suscribe el celular. Con el permiso
+  ya dado, la suscripción se renueva sola al iniciar sesión.
+- **Sin aviso doble**: si doGui está abierto y a la vista, el service worker no muestra la
+  notificación (ya hay aviso en pantalla con sonido). El aviso de plato listo usa la misma
+  etiqueta que la notificación local, así que si llegan los dos se ve uno solo.
+- **Envíos en segundo plano**: no frenan la operación; un navegador que ya no existe
+  (404/410) se borra. Los avisos caducan a los 10 minutos.
+- **iPhone**: solo con la app instalada en la pantalla de inicio (iOS 16.4 o más nuevo).
+- **Servidor**: `scripts/configurar-avisos.sh` genera las claves una vez y las guarda en `.env`.
+  Sin claves, la función queda apagada. Si las claves cambian, cada celular debe volver a
+  activar los avisos.
+- El manejador está en `public/push-sw.js`, cargado por el service worker de Workbox con
+  `importScripts`. Caddy no lo guarda en caché, igual que `sw.js`.

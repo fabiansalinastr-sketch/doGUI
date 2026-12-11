@@ -255,6 +255,7 @@ model Restaurant {
   users                User[]
   devices              Device[]
   refreshTokens        RefreshToken[]
+  pushSubscriptions    PushSubscription[]
   stations             Station[]
   categories           Category[]
   dishes               Dish[]
@@ -322,6 +323,7 @@ model User {
 
   devicesLinked          Device[]             @relation("DeviceLinkedBy")
   refreshTokens          RefreshToken[]
+  pushSubscriptions      PushSubscription[]
   ordersAsWaiter         Order[]              @relation("OrderWaiter")
   roundsSent             OrderRound[]         @relation("RoundSentBy")
   itemsCreated           OrderItem[]          @relation("ItemCreatedBy")
@@ -377,9 +379,33 @@ model Device {
   restaurant    Restaurant     @relation(fields: [restaurantId], references: [id])
   linkedBy      User           @relation("DeviceLinkedBy", fields: [linkedById], references: [id])
   refreshTokens RefreshToken[]
+  pushSubscriptions PushSubscription[]
 
   @@index([restaurantId])
   @@map("devices")
+}
+
+/// Notificaciones push (Web Push) de un navegador. Una fila por navegador (endpoint): en un
+/// dispositivo compartido queda a nombre de la última persona que entró, con su rol.
+model PushSubscription {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  userId       String   @db.Uuid
+  role         Role
+  deviceId     String?  @db.Uuid
+  endpoint     String   @unique
+  p256dh       String
+  auth         String
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device     Device?    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, role])
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 
 model RefreshToken {

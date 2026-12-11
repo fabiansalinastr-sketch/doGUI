@@ -112,17 +112,21 @@ export class TokensService {
     });
   }
 
+  /** Cierra todas sus sesiones y deja de enviarle avisos push. */
   async revokeAllForUser(userId: string): Promise<void> {
     await this.prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    await this.prisma.pushSubscription.deleteMany({ where: { userId } });
   }
 
+  /** Cierra las sesiones del dispositivo y deja de enviarle avisos push. */
   async revokeAllForDevice(deviceId: string): Promise<void> {
     await this.prisma.refreshToken.updateMany({
       where: { deviceId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    await this.prisma.pushSubscription.deleteMany({ where: { deviceId } });
   }
 }

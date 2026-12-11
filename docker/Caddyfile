@@ -65,7 +65,7 @@
 		# Lo que decide si hay versión nueva (service worker, manifiesto, íconos y logo): sin
 		# guardar en ninguna parte. Cloudflare guarda los .js/.png 4 horas aunque diga «no-cache»;
 		# «no-store» sí lo respeta (y la cabecera de Cloudflare evita que lo guarde en su red).
-		@update path /sw.js /registerSW.js /workbox-*.js /manifest.webmanifest /brand/* /icon-*.png /apple-touch-icon.png /favicon-*.png
+		@update path /sw.js /push-sw.js /registerSW.js /workbox-*.js /manifest.webmanifest /brand/* /icon-*.png /apple-touch-icon.png /favicon-*.png
 		header @update {
 			Cache-Control "no-store, max-age=0"
 			Cloudflare-CDN-Cache-Control "no-store"

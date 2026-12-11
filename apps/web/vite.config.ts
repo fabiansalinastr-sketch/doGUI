@@ -52,6 +52,8 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp3}'],
+        // Avisos push al celular: los muestra este archivo (public/push-sw.js).
+        importScripts: ['/push-sw.js'],
         // Fotos de los platos (de otros sitios): la primera vez que se ven quedan guardadas en el
         // dispositivo, así el menú sigue mostrándolas sin conexión. Pocas, porque una imagen de
         // otro dominio ocupa bastante espacio de almacenamiento.

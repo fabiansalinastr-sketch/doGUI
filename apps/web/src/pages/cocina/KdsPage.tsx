@@ -16,13 +16,13 @@ import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { ErrorText } from '@/components/ui';
 import { errorMessage, useApiGet } from '@/hooks/useApi';
-import { useAudioUnlocked } from '@/hooks/useAudioUnlocked';
+import { useAlerts } from '@/hooks/useAlerts';
 import { useLiveReload } from '@/hooks/useLiveReload';
 import { useNow } from '@/hooks/useNow';
 import { useStationRoom } from '@/hooks/useStationRoom';
 import { apiFetch } from '@/lib/api';
 import { useSocketConnected, useSocketEvent } from '@/lib/socket';
-import { playSound, unlockAudio } from '@/lib/sound';
+import { playSound } from '@/lib/sound';
 import { AvailabilityPanel } from '../RolePages';
 import { ic } from '@/lib/icon';
 
@@ -133,7 +133,7 @@ function Tickets({ station }: { station: StationDto }) {
   const alertMs = (me?.restaurant.kitchenAlertMinutes ?? 15) * 60_000;
   const now = useNow(1000);
   const connected = useSocketConnected();
-  const audioOn = useAudioUnlocked();
+  const alerts = useAlerts();
   const room = useStationRoom(station.id);
 
   const [tickets, setTickets] = useState<KdsTicketDto[] | null>(null);
@@ -226,20 +226,20 @@ function Tickets({ station }: { station: StationDto }) {
 
   return (
     <div className="flex flex-1 flex-col">
-      {(!connected || !room.joined || !audioOn) && (
+      {(!connected || !room.joined || alerts.pending) && (
         <div className="flex flex-wrap items-center gap-3 bg-slate-900 px-4 py-2">
           {(!connected || !room.joined) && (
             <p className="font-bold text-amber-300">
               {room.error ?? 'Reconectando… los pedidos nuevos aparecerán al volver la conexión.'}
             </p>
           )}
-          {!audioOn && (
+          {alerts.pending && (
             <button
               type="button"
               className="btn-primary ml-auto"
-              onClick={() => void unlockAudio()}
+              onClick={() => void alerts.enable()}
             >
-              <BellRing className={ic} aria-hidden /> Activar sonido
+              <BellRing className={ic} aria-hidden /> Activar avisos
             </button>
           )}
         </div>

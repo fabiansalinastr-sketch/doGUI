@@ -14,6 +14,7 @@ import { ProofPhotoLink } from '@/components/ProofPhoto';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
+import { EnableAlerts } from '@/components/EnableAlerts';
 import { OnlinePauseControl } from '@/components/OnlinePauseControl';
 import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
 import { useAction, useApiGet } from '@/hooks/useApi';
@@ -68,6 +69,7 @@ export function PedidosOnlinePage() {
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-5">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="mr-auto text-2xl font-bold">Domicilio y retiro</h2>
+          <EnableAlerts />
           <Link to="/delivery" className="btn-secondary text-base">
             <Bike className={ic} aria-hidden /> Delivery
           </Link>

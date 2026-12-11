@@ -43,6 +43,7 @@ import { OrdersService, partClientId } from '../orders/orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { saveOrderProof, type UploadedPhoto } from '../media/media.controller';
 import { RealtimeService } from '../realtime/realtime.service';
+import { PushService } from '../push/push.module';
 import { requireRestaurantId, runWithTenant } from '../tenancy/tenant-context';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
 
@@ -79,6 +80,7 @@ export class WebOrdersService {
     private readonly prisma: PrismaService,
     private readonly tp: TenantPrismaService,
     private readonly realtime: RealtimeService,
+    private readonly push: PushService,
     private readonly carta: CartaService,
     private readonly orders: OrdersService,
     private readonly kds: KdsService,
@@ -261,6 +263,12 @@ export class WebOrdersService {
         throw e;
       }
       this.realtime.toRestaurant(SocketEvents.WEB_ORDERS_CHANGED, { kind: 'nuevo' });
+      this.push.toRoles(['DUENO', 'CAJERO'], {
+        title: 'Nuevo pedido online',
+        body: `${dto.customerName.trim()} · ${dto.delivery === 'ENVIO' ? 'a domicilio' : 'para retirar'} · ${formatCents(total)}`,
+        url: '/pedidos-web',
+        tag: 'pedido-web',
+      });
       return this.publicDto(trackingToken);
     });
   }

@@ -9,6 +9,7 @@ import { KdsModule } from './kds/kds.controller';
 import { MenuModule } from './menu/menu.module';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { PushModule } from './push/push.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { CartaModule } from './carta/carta.controller';
 import { InventoryModule } from './inventory/inventory.controller';
@@ -37,6 +38,7 @@ import { UsersModule } from './users/users.module';
     TenancyModule,
     SriModule,
     DomainEventsModule,
+    PushModule,
     AuthModule,
     RealtimeModule,
     HealthModule,

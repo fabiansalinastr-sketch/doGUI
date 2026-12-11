@@ -39,6 +39,7 @@ import { destinationInput, destinationOf, liveLocationFor } from '../delivery/li
 import { saveOrderProof, type UploadedPhoto } from '../media/media.controller';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
+import { PushService } from '../push/push.module';
 import { moveStock } from '../sales/sales.service';
 import { requireRestaurantId, runWithTenant } from '../tenancy/tenant-context';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
@@ -64,6 +65,7 @@ export class TiendaOnlineService {
     private readonly prisma: PrismaService,
     private readonly tp: TenantPrismaService,
     private readonly realtime: RealtimeService,
+    private readonly push: PushService,
   ) {}
 
   // ─────────────────────────── Cliente (rutas públicas) ───────────────────────────
@@ -280,6 +282,12 @@ export class TiendaOnlineService {
         throw e;
       }
       this.realtime.toRestaurant(SocketEvents.STORE_ORDERS_CHANGED, { kind: 'nuevo' });
+      this.push.toRoles(['DUENO', 'CAJERO'], {
+        title: 'Nuevo pedido en la tienda online',
+        body: `${dto.customerName.trim()} · ${dto.delivery === 'ENVIO' ? 'a domicilio' : 'para retirar'} · ${formatCents(subtotal + shipping)}`,
+        url: '/tienda/pedidos',
+        tag: 'pedido-tienda',
+      });
       return this.publicDto(trackingToken);
     });
   }

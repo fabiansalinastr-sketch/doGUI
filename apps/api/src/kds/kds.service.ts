@@ -22,6 +22,7 @@ import {
 import { type ItemStatus, type Prisma } from '@prisma/client';
 import { DomainEventsService } from '../events/domain-events.service';
 import { RealtimeService } from '../realtime/realtime.service';
+import { PushService } from '../push/push.module';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
 
 const ITEM_WITH_ORDER = {
@@ -40,6 +41,7 @@ export class KdsService {
   constructor(
     private readonly tp: TenantPrismaService,
     private readonly realtime: RealtimeService,
+    private readonly push: PushService,
     private readonly events: DomainEventsService,
   ) {}
 
@@ -360,6 +362,13 @@ export class KdsService {
             })),
           };
           this.realtime.toWaiter(order.waiterId, SocketEvents.WAITER_ITEM_READY, payload);
+          // Mismo `tag` que el aviso local de ReadyNotifier: si llegan los dos, se ve uno solo.
+          this.push.toUsers([order.waiterId], {
+            title: `${payload.tableName}: listo para llevar`,
+            body: payload.items.map((i) => `${i.quantity}× ${i.dishName}`).join(', '),
+            url: `/mesero/mesa/${payload.tableId}`,
+            tag: orderId,
+          });
         }
       }
       if (noLongerReady.length > 0) {

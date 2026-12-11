@@ -21,6 +21,7 @@ import {
   writeCachedMe,
   type DeviceInfo,
 } from './session';
+import { disablePush } from '@/lib/push';
 import { setSupport } from '@/lib/support';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -158,6 +159,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    // Antes de cerrar la sesión (hace falta para avisar al servidor): sin más avisos al celular.
+    await disablePush().catch(() => undefined);
     const token = getRefreshToken();
     if (token) {
       await apiFetch('/auth/logout', {

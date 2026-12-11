@@ -12,6 +12,7 @@ import {
 import { type FormEvent, useState } from 'react';
 import { ProofPhotoLink } from '@/components/ProofPhoto';
 import { Link } from 'react-router-dom';
+import { EnableAlerts } from '@/components/EnableAlerts';
 import { OnlinePauseControl } from '@/components/OnlinePauseControl';
 import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
 import { useAuth } from '@/auth/useAuth';
@@ -69,6 +70,7 @@ export function PedidosWebPage() {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-2xl font-bold">Pedidos web</h2>
+        <EnableAlerts />
         <button type="button" className="btn-secondary text-base" onClick={() => setAll((a) => !a)}>
           {all ? 'Ver solo los abiertos' : 'Ver todos'}
         </button>

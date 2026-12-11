@@ -237,6 +237,7 @@ export const TENANT_TABLES = [
   'categories',
   'stations',
   'dining_tables',
+  'push_subscriptions',
   'refresh_tokens',
   'devices',
   'users',

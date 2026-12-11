@@ -19,6 +19,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { ic } from '@/lib/icon';
+import { EnableAlerts } from '@/components/EnableAlerts';
+import { useAlerts } from '@/hooks/useAlerts';
 
 interface Section {
   to: string;
@@ -102,9 +104,18 @@ function useSections() {
 /** Portada de Administración: una tarjeta por sección, con su ícono y qué hay adentro. */
 export function AdminHome() {
   const { sections } = useSections();
+  const alerts = useAlerts();
   return (
     <>
       <h1 className="sr-only">Administración</h1>
+      {alerts.pending && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl bg-slate-900 p-4 ring-1 ring-slate-800">
+          <p className="min-w-0 flex-1 text-slate-300">
+            Recibe en este celular un aviso por cada pedido online, aunque doGui esté cerrado.
+          </p>
+          <EnableAlerts />
+        </div>
+      )}
       {/* Celular: 2 columnas con la tarjeta en vertical. Desde tablet: ícono al lado del texto. */}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {sections.map(({ to, label, hint, Icon }) => (

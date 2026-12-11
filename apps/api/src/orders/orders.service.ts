@@ -28,6 +28,7 @@ import { descontarIngredientes, devolverIngredientes } from '../cocina/consumo';
 import { isUniqueViolation } from '../common/prisma-errors';
 import { DomainEventsService } from '../events/domain-events.service';
 import { RealtimeService } from '../realtime/realtime.service';
+import { PushService } from '../push/push.module';
 import { requireRestaurantId } from '../tenancy/tenant-context';
 import { type TenantClient, TenantPrismaService } from '../tenancy/tenant-prisma.service';
 
@@ -60,6 +61,7 @@ export class OrdersService {
   constructor(
     private readonly tp: TenantPrismaService,
     private readonly realtime: RealtimeService,
+    private readonly push: PushService,
     private readonly events: DomainEventsService,
   ) {}
 
@@ -623,6 +625,16 @@ export class OrdersService {
         })),
       };
       this.realtime.toStation(group.stationId, SocketEvents.KDS_TICKET_NEW, ticket);
+    }
+    const sent = order.items.filter((i) => i.roundId === roundId);
+    if (sent.length > 0) {
+      const where = order.guestName ? `${order.tableName} (${order.guestName})` : order.tableName;
+      this.push.toRoles(['COCINA'], {
+        title: round.number > 1 ? `${where}: ronda ${round.number}` : `Nuevo pedido: ${where}`,
+        body: sent.map((i) => `${i.quantity}× ${i.dishName}`).join(', '),
+        url: '/cocina',
+        tag: `ronda-${roundId}`,
+      });
     }
   }
 

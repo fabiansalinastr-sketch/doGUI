@@ -17,6 +17,7 @@ export const TENANT_MODELS = new Set([
   'User',
   'Device',
   'RefreshToken',
+  'PushSubscription',
   'Station',
   'Category',
   'Dish',
