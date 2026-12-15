@@ -78,7 +78,23 @@ export default defineConfig({
     host: true,
     port: 5173,
     proxy: {
-      '/api': { target: API_TARGET, changeOrigin: true },
+      // Igual que Caddy en producción: sin guardar en caché y, si la API no responde (por ejemplo
+      // mientras se reinicia en modo watch), 502 en vez del 500 vacío de Vite. Así la app lo
+      // trata como "sin conexión" y no muestra «Ocurrió un error inesperado».
+      '/api': {
+        target: API_TARGET,
+        changeOrigin: true,
+        configure(proxy) {
+          proxy.on('proxyRes', (res) => {
+            res.headers['cache-control'] ??= 'no-store';
+          });
+          proxy.on('error', (_err, _req, res) => {
+            if ('writeHead' in res && !res.headersSent && !res.writableEnded) {
+              res.writeHead(502, { 'Content-Type': 'text/plain' }).end();
+            }
+          });
+        },
+      },
       '/socket.io': { target: API_TARGET, ws: true, changeOrigin: true },
     },
   },
