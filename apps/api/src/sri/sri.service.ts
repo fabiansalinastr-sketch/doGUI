@@ -11,9 +11,11 @@ import {
   type ElectronicInfoDto,
   type SriEnvironment,
   type SriMessageDto,
+  type SriSeriesDto,
   type SriSettingsDto,
 } from '@dogui/shared';
 import { type ElectronicDoc, type Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 import { requireRestaurantId } from '../tenancy/tenant-context';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
 import { certKeyConfigured, CertKeyMissingError, encrypt, encryptText } from './cert-crypto';
@@ -44,6 +46,7 @@ export class SriService {
     private readonly tp: TenantPrismaService,
     private readonly worker: SriWorker,
     private readonly mailer: Mailer,
+    private readonly prisma: PrismaService,
   ) {}
 
   private async missing(): Promise<string[]> {
@@ -69,6 +72,15 @@ export class SriService {
       where: { restaurantId: requireRestaurantId() },
     });
     const problems = await this.tp.db.electronicDoc.count({ where: { status: { in: PROBLEMS } } });
+    const r = await this.tp.db.restaurant.findUniqueOrThrow({
+      where: { id: requireRestaurantId() },
+      select: {
+        invoiceEstablishment: true,
+        invoiceEmissionPoint: true,
+        invoiceSeq: true,
+        creditNoteSeq: true,
+      },
+    });
     return {
       environment: (s?.environment ?? 'APAGADO') as SriEnvironment,
       cert:
@@ -84,7 +96,90 @@ export class SriService {
       keyConfigured: certKeyConfigured(),
       mailConfigured: this.mailer.configured(),
       problems,
+      series: {
+        establishment: r.invoiceEstablishment,
+        emissionPoint: r.invoiceEmissionPoint,
+        nextInvoice: r.invoiceSeq + 1,
+        nextCreditNote: r.creditNoteSeq + 1,
+      },
     };
+  }
+
+  /**
+   * Serie de los comprobantes del local (establecimiento y punto de emisión que asignó el SRI) y
+   * desde qué número sigue, por si el negocio ya facturaba con otro sistema. Dos locales con el
+   * mismo RUC no pueden compartir serie (el SRI rechazaría los números repetidos), y un número no
+   * puede volver a uno ya usado en esa serie.
+   */
+  async setSeries(s: SriSeriesDto): Promise<SriSettingsDto> {
+    const restaurantId = requireRestaurantId();
+    const prefix = `${s.establishment}-${s.emissionPoint}-`;
+    await this.tp.db.$transaction(async (tx) => {
+      const r = await tx.restaurant.findUniqueOrThrow({
+        where: { id: restaurantId },
+        select: { ruc: true },
+      });
+      if (r.ruc) {
+        // Otros negocios de la plataforma con el mismo RUC (sin el filtro por restaurante).
+        const twin = await this.prisma.restaurant.findFirst({
+          where: {
+            id: { not: restaurantId },
+            ruc: r.ruc,
+            invoiceEstablishment: s.establishment,
+            invoiceEmissionPoint: s.emissionPoint,
+          },
+          select: { name: true },
+        });
+        if (twin) {
+          throw new ConflictException(
+            `«${twin.name}» tiene el mismo RUC y ya usa la serie ${s.establishment}-${s.emissionPoint}. ` +
+              'Cada local debe tener su propio establecimiento o punto de emisión.',
+          );
+        }
+      }
+      const where = { number: { startsWith: prefix } };
+      const [inv, sale, fact, cn, nc] = await Promise.all([
+        tx.invoice.aggregate({ where, _max: { sequential: true } }),
+        tx.sale.aggregate({ where, _max: { sequential: true } }),
+        tx.electronicDoc.aggregate({
+          where: { ...where, kind: 'FACTURA' },
+          _max: { sequential: true },
+        }),
+        tx.creditNote.aggregate({ where, _max: { sequential: true } }),
+        tx.electronicDoc.aggregate({
+          where: { ...where, kind: 'NOTA_CREDITO' },
+          _max: { sequential: true },
+        }),
+      ]);
+      const usedInvoice = Math.max(
+        inv._max.sequential ?? 0,
+        sale._max.sequential ?? 0,
+        fact._max.sequential ?? 0,
+      );
+      const usedCredit = Math.max(cn._max.sequential ?? 0, nc._max.sequential ?? 0);
+      if (s.nextInvoice <= usedInvoice) {
+        throw new BadRequestException(
+          `En la serie ${prefix.slice(0, -1)} ya se usó la factura ${usedInvoice}: ` +
+            `el próximo número debe ser ${usedInvoice + 1} o mayor.`,
+        );
+      }
+      if (s.nextCreditNote <= usedCredit) {
+        throw new BadRequestException(
+          `En la serie ${prefix.slice(0, -1)} ya se usó la nota de crédito ${usedCredit}: ` +
+            `el próximo número debe ser ${usedCredit + 1} o mayor.`,
+        );
+      }
+      await tx.restaurant.update({
+        where: { id: restaurantId },
+        data: {
+          invoiceEstablishment: s.establishment,
+          invoiceEmissionPoint: s.emissionPoint,
+          invoiceSeq: s.nextInvoice - 1,
+          creditNoteSeq: s.nextCreditNote - 1,
+        },
+      });
+    });
+    return this.settings();
   }
 
   async uploadCertificate(p12Base64: string, password: string): Promise<SriSettingsDto> {

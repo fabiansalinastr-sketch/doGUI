@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import {
   Download,
   FileKey2,
   FileText,
+  Hash,
   Mail,
   RefreshCw,
   ShieldCheck,
@@ -16,6 +17,7 @@ import {
   type ElectronicDocDto,
   type ElectronicDocStatus,
   type SriEnvironment,
+  type SriSeriesDto,
   type SriSettingsDto,
 } from '@dogui/shared';
 import { ErrorText, Field, TextInput } from '@/components/ui';
@@ -275,6 +277,8 @@ export function AdminSriPage() {
         </button>
       </section>
 
+      <SeriesSection series={d.series} onSaved={s.setData} />
+
       <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold">Comprobantes enviados</h2>
@@ -401,5 +405,146 @@ export function AdminSriPage() {
         </ul>
       </section>
     </>
+  );
+}
+
+/**
+ * Serie de los comprobantes: establecimiento y punto de emisión que asignó el SRI a este local, y
+ * desde qué número sigue (por si el negocio ya facturaba con otro sistema).
+ */
+function SeriesSection({
+  series,
+  onSaved,
+}: {
+  series: SriSeriesDto;
+  onSaved: (d: SriSettingsDto) => void;
+}) {
+  const act = useAction();
+  const [form, setForm] = useState({
+    establishment: series.establishment,
+    emissionPoint: series.emissionPoint,
+    nextInvoice: String(series.nextInvoice),
+    nextCreditNote: String(series.nextCreditNote),
+  });
+  const [saved, setSaved] = useState(false);
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
+    setSaved(false);
+    setForm((f) => ({ ...f, [k]: e.target.value.replace(/\D/g, '') }));
+  };
+  const changed =
+    form.establishment !== series.establishment ||
+    form.emissionPoint !== series.emissionPoint ||
+    Number(form.nextInvoice) !== series.nextInvoice ||
+    Number(form.nextCreditNote) !== series.nextCreditNote;
+  const preview = `${form.establishment.padStart(3, '0')}-${form.emissionPoint.padStart(3, '0')}-${(
+    form.nextInvoice || '1'
+  ).padStart(9, '0')}`;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const r = await act.run(() =>
+      apiFetch<SriSettingsDto>('/sri/series', {
+        method: 'PUT',
+        body: {
+          establishment: form.establishment.padStart(3, '0'),
+          emissionPoint: form.emissionPoint.padStart(3, '0'),
+          nextInvoice: Number(form.nextInvoice),
+          nextCreditNote: Number(form.nextCreditNote),
+        },
+      }),
+    );
+    if (r) {
+      onSaved(r);
+      setForm({
+        establishment: r.series.establishment,
+        emissionPoint: r.series.emissionPoint,
+        nextInvoice: String(r.series.nextInvoice),
+        nextCreditNote: String(r.series.nextCreditNote),
+      });
+      setSaved(true);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void save(e)}
+      className="flex flex-col gap-4 rounded-2xl bg-slate-900 p-5"
+    >
+      <h2 className="flex items-center gap-2 text-xl font-bold">
+        <Hash className="h-6 w-6 text-brand-400" aria-hidden /> Numeración de comprobantes
+      </h2>
+      <p className="text-slate-300">
+        Usa el establecimiento y el punto de emisión que el SRI le asignó a este local. Si tienes
+        varios locales con el mismo RUC, cada uno lleva el suyo (001 la matriz, 002 la primera
+        sucursal…). Si ya facturabas con otro sistema, pon el número que sigue.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Field label="Establecimiento">
+          {(id) => (
+            <TextInput
+              id={id}
+              inputMode="numeric"
+              maxLength={3}
+              placeholder="001"
+              value={form.establishment}
+              onChange={set('establishment')}
+            />
+          )}
+        </Field>
+        <Field label="Punto de emisión">
+          {(id) => (
+            <TextInput
+              id={id}
+              inputMode="numeric"
+              maxLength={3}
+              placeholder="001"
+              value={form.emissionPoint}
+              onChange={set('emissionPoint')}
+            />
+          )}
+        </Field>
+        <Field label="Próxima factura">
+          {(id) => (
+            <TextInput
+              id={id}
+              inputMode="numeric"
+              maxLength={9}
+              value={form.nextInvoice}
+              onChange={set('nextInvoice')}
+            />
+          )}
+        </Field>
+        <Field label="Próxima nota de crédito">
+          {(id) => (
+            <TextInput
+              id={id}
+              inputMode="numeric"
+              maxLength={9}
+              value={form.nextCreditNote}
+              onChange={set('nextCreditNote')}
+            />
+          )}
+        </Field>
+      </div>
+      <p className="text-sm text-slate-400">
+        La próxima factura saldrá con el número <span className="font-semibold">{preview}</span>.
+      </p>
+      {act.error && <ErrorText>{act.error}</ErrorText>}
+      {saved && !changed && <p className="font-semibold text-emerald-400">Numeración guardada.</p>}
+      <button
+        type="submit"
+        className="btn-primary self-start"
+        disabled={
+          !changed ||
+          act.busy ||
+          !form.establishment ||
+          !form.emissionPoint ||
+          !Number(form.nextInvoice) ||
+          !Number(form.nextCreditNote)
+        }
+      >
+        Guardar numeración
+      </button>
+    </form>
   );
 }

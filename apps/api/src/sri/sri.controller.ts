@@ -18,7 +18,18 @@ import {
   type SriEnvironment,
   type SriSettingsDto,
 } from '@dogui/shared';
-import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { Roles } from '../auth/decorators';
 import { SriHttpClient, SriClient } from './sri-client';
 import { BrevoMailer, Mailer } from './mailer';
@@ -42,6 +53,26 @@ class EmailDto {
   @IsEmail({}, { message: 'Escribe un correo válido.' })
   @MaxLength(200)
   email?: string;
+}
+
+const SERIE = /^(?!000)\d{3}$/;
+
+class SeriesDto {
+  @Matches(SERIE, { message: 'El establecimiento son 3 dígitos, por ejemplo 001.' })
+  establishment!: string;
+
+  @Matches(SERIE, { message: 'El punto de emisión son 3 dígitos, por ejemplo 001.' })
+  emissionPoint!: string;
+
+  @IsInt({ message: 'El próximo número de factura debe ser un número entero.' })
+  @Min(1, { message: 'El próximo número de factura debe ser 1 o mayor.' })
+  @Max(999_999_999)
+  nextInvoice!: number;
+
+  @IsInt({ message: 'El próximo número de nota de crédito debe ser un número entero.' })
+  @Min(1, { message: 'El próximo número de nota de crédito debe ser 1 o mayor.' })
+  @Max(999_999_999)
+  nextCreditNote!: number;
 }
 
 class EnvironmentDto {
@@ -72,6 +103,11 @@ export class SriController {
   @Put('environment')
   environment(@Body() dto: EnvironmentDto): Promise<SriSettingsDto> {
     return this.sri.setEnvironment(dto.environment);
+  }
+
+  @Put('series')
+  series(@Body() dto: SeriesDto): Promise<SriSettingsDto> {
+    return this.sri.setSeries(dto);
   }
 
   @Get('documents')

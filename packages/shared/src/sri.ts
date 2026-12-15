@@ -39,6 +39,17 @@ export interface SriSettingsDto {
   mailConfigured: boolean;
   /** Comprobantes con problemas (devueltos, no autorizados o con error). */
   problems: number;
+  /** Serie de los comprobantes de este local (la que asignó el SRI) y los próximos números. */
+  series: SriSeriesDto;
+}
+
+export interface SriSeriesDto {
+  /** Establecimiento, 3 dígitos (001 = matriz, 002 = primera sucursal…). */
+  establishment: string;
+  /** Punto de emisión, 3 dígitos (001 = primera caja). */
+  emissionPoint: string;
+  nextInvoice: number;
+  nextCreditNote: number;
 }
 
 export interface SriCertificateRequest {

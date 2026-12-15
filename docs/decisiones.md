@@ -1383,3 +1383,14 @@ claves VAPID; librería `web-push` en la API).
   activar los avisos.
 - El manejador está en `public/push-sw.js`, cargado por el service worker de Workbox con
   `importScripts`. Caddy no lo guarda en caché, igual que `sw.js`.
+
+## Numeración de comprobantes por local
+
+- **Facturación SRI → Numeración de comprobantes**: el dueño elige el establecimiento y el punto
+  de emisión que el SRI le asignó a ese local, y desde qué número siguen la factura y la nota
+  de crédito (para quien ya facturaba con otro sistema). Antes todos los negocios quedaban fijos
+  en 001-001, y dos locales del mismo RUC habrían emitido números repetidos que el SRI rechaza.
+- **Controles**: tres dígitos distintos de 000; otro negocio de la plataforma con el mismo RUC no
+  puede usar la misma serie (409); el próximo número no puede ser uno ya usado en esa serie
+  (facturas, ventas de tienda, notas de crédito y comprobantes electrónicos con ese prefijo).
+- La misma serie numera ventas de tienda y comprobantes simulados, como antes.
