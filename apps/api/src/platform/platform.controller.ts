@@ -237,6 +237,12 @@ class SuspendDto {
   reason: string;
 }
 
+class DeleteRestaurantDto {
+  @IsString()
+  @Length(1, 200, { message: 'Escribe el nombre del negocio para confirmar.' })
+  confirmName: string;
+}
+
 class RegisterPaymentDto {
   @IsIn(['MENSUAL', 'ANUAL'], { message: 'Elige el plan: mensual o anual.' })
   plan: PaidPlan;
@@ -456,6 +462,39 @@ export class PlatformController {
     @CurrentAdmin() admin: PlatformAdminContext,
   ): Promise<void> {
     return this.platform.reactivate(id, admin);
+  }
+
+  /** Negocio que ya no funciona: sin acceso y fuera de la lista (se puede restaurar). */
+  @UseGuards(PlatformGuard)
+  @Post('restaurantes/:id/archivar')
+  @HttpCode(204)
+  archive(
+    @Param('id', UUID) id: string,
+    @CurrentAdmin() admin: PlatformAdminContext,
+  ): Promise<void> {
+    return this.platform.archive(id, admin);
+  }
+
+  @UseGuards(PlatformGuard)
+  @Post('restaurantes/:id/restaurar')
+  @HttpCode(204)
+  restore(
+    @Param('id', UUID) id: string,
+    @CurrentAdmin() admin: PlatformAdminContext,
+  ): Promise<void> {
+    return this.platform.restore(id, admin);
+  }
+
+  /** Borra para siempre un negocio archivado que nunca pagó la suscripción. */
+  @UseGuards(PlatformGuard)
+  @Post('restaurantes/:id/eliminar')
+  @HttpCode(204)
+  remove(
+    @Param('id', UUID) id: string,
+    @Body() dto: DeleteRestaurantDto,
+    @CurrentAdmin() admin: PlatformAdminContext,
+  ): Promise<void> {
+    return this.platform.remove(id, dto.confirmName, admin);
   }
 }
 

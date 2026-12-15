@@ -21,6 +21,8 @@ export const DomainEventType = {
   RESTAURANTE_CREADO: 'plataforma.restaurante_creado',
   RESTAURANTE_SUSPENDIDO: 'plataforma.restaurante_suspendido',
   RESTAURANTE_REACTIVADO: 'plataforma.restaurante_reactivado',
+  RESTAURANTE_ARCHIVADO: 'plataforma.restaurante_archivado',
+  RESTAURANTE_RESTAURADO: 'plataforma.restaurante_restaurado',
   CLAVE_RESTABLECIDA: 'plataforma.clave_restablecida',
   /** El administrador de la plataforma entró al negocio como su dueño (soporte). */
   ACCESO_COMO_DUENO: 'plataforma.acceso_como_dueno',

@@ -24,6 +24,8 @@ export const TRIAL_DAYS = 15;
 export const REMINDER_DAYS = 5;
 /** Motivo con que se suspende un negocio por falta de pago (al pagar se reactiva solo). */
 export const SUSPENSION_POR_PAGO = 'Plan vencido sin pago';
+/** Motivo con que queda suspendido un negocio archivado (al restaurarlo se quita). */
+export const SUSPENSION_ARCHIVADO = 'Negocio archivado';
 
 export const PAYMENT_METHODS = ['TRANSFERENCIA', 'EFECTIVO', 'TARJETA', 'OTRO'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

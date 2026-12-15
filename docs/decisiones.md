@@ -1436,3 +1436,27 @@ claves VAPID; librería `web-push` en la API).
 - **Restablecer clave** (comando y plataforma): cambia la clave de la cuenta, vale en todos sus
   locales y cierra las sesiones de todos. Borrar un restaurante borra las cuentas que se quedan
   sin locales.
+
+## Archivar y eliminar negocios desde la plataforma
+
+Para los negocios que ya no funcionan, la plataforma tiene dos pasos, en este orden:
+
+- **Archivar** (`POST /plataforma/restaurantes/:id/archivar`): guarda `restaurants.archivedAt` y
+  deja el negocio suspendido con el motivo `SUSPENSION_ARCHIVADO`. Por eso todo lo que ya
+  respeta la suspensión queda cortado sin código nuevo: ingreso, PIN, renovación de sesión,
+  «Entrar como dueño», carta QR, tienda online y el cobro automático. Además se cierran sus
+  sesiones y pantallas. Sale de la lista del panel (se ve con «Archivados»), de los totales y de
+  «Mis locales» del dueño. El motivo de una suspensión anterior queda en el historial.
+- **Restaurar** (`…/restaurar`): quita el archivo y la suspensión. Si su plan está vencido, el
+  cobro automático lo vuelve a suspender. «Reactivar» no sirve en un archivado (409), para no
+  dejarlo con acceso pero oculto.
+- **Eliminar** (`…/eliminar { confirmName }`): borra para siempre el negocio y todos sus datos
+  con `deleteRestaurants`. La cuenta del dueño sigue si tiene otros locales. Solo se permite si
+  1. el negocio ya está archivado (dos pasos, nada se borra con un clic);
+  2. se escribe su nombre exacto;
+  3. no es el emisor de las facturas de doGui;
+  4. **nunca pagó la suscripción**.
+
+  Esos pagos son la contabilidad de doGui (facturas emitidas) y la base de las comisiones de los
+  vendedores. Un cliente que pagó se queda archivado. El borrado queda en el log de la API con el
+  correo del administrador, porque el historial del negocio se borra con él.

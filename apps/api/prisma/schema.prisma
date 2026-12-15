@@ -161,6 +161,9 @@ model Restaurant {
   /// pero sus datos se conservan. null = activo.
   suspendedAt     DateTime? @db.Timestamptz(3)
   suspendedReason String?
+  /// Archivado por la plataforma: ya no funciona. Queda suspendido y oculto en el panel; se puede
+  /// restaurar o, si nunca pagó la suscripción, eliminar del todo. null = en uso.
+  archivedAt      DateTime? @db.Timestamptz(3)
 
   /// Suscripción a doGui: PRUEBA | MENSUAL | ANUAL. null = sin plan (no se cobra ni se suspende
   /// solo; los negocios que ya usaban doGui antes de los planes).

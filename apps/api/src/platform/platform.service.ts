@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -21,13 +22,14 @@ import {
   monthlyRecurringCents,
   type Role,
   subscriptionOf,
+  SUSPENSION_ARCHIVADO,
   SUSPENSION_POR_PAGO,
   TIMEZONE,
   TRIAL_DAYS,
 } from '@dogui/shared';
 import { Prisma } from '@prisma/client';
 import { resetOwnerPassword } from '../admin/restablecer-clave';
-import { createRestaurant, ProvisioningError } from '../admin/restaurants';
+import { createRestaurant, deleteRestaurants, ProvisioningError } from '../admin/restaurants';
 import { hashSecret, needsRehash, verifySecret } from '../auth/crypto';
 import { TokensService } from '../auth/tokens.service';
 import { type Env } from '../config/env';
@@ -59,6 +61,7 @@ const latest = (...dates: (Date | null | undefined)[]): Date | null => {
 @Injectable()
 export class PlatformService {
   private readonly dummyHash = hashSecret('dogui-plataforma-relleno');
+  private readonly logger = new Logger(PlatformService.name);
 
   constructor(
     private readonly prisma: PrismaService,
@@ -99,7 +102,10 @@ export class PlatformService {
     const [restaurants, users, devices, sales, lastOrders, lastBackup] = await Promise.all([
       this.prisma.restaurant.findMany({
         orderBy: { createdAt: 'asc' },
-        include: { seller: { select: { id: true, name: true, code: true } } },
+        include: {
+          seller: { select: { id: true, name: true, code: true } },
+          _count: { select: { subscriptionPayments: true } },
+        },
       }),
       this.prisma.user.findMany({
         select: {
@@ -159,6 +165,8 @@ export class PlatformService {
         createdAt: r.createdAt.toISOString(),
         suspendedAt: r.suspendedAt?.toISOString() ?? null,
         suspendedReason: r.suspendedReason,
+        archivedAt: r.archivedAt?.toISOString() ?? null,
+        subscriptionPayments: r._count.subscriptionPayments,
         subscription: subscriptionOf(r.plan, r.paidUntil, now),
         seller: r.seller ? toRef(r.seller) : null,
         users: counts,
@@ -187,7 +195,10 @@ export class PlatformService {
       };
     });
 
-    const owners = list.flatMap((r) => r.owners).filter((o) => o.active);
+    // Los archivados ya no funcionan: no cuentan en los totales (se listan aparte).
+    const live = list.filter((r) => !r.archivedAt);
+    const owners = live.flatMap((r) => r.owners).filter((o) => o.active);
+    const liveIds = new Set(live.map((r) => r.id));
     return {
       month,
       lastBackup: lastBackup
@@ -198,21 +209,22 @@ export class PlatformService {
           }
         : null,
       totals: {
-        restaurants: list.length,
-        active: list.filter((r) => !r.suspendedAt).length,
-        suspended: list.filter((r) => r.suspendedAt).length,
-        users: users.filter((u) => u.active).length,
+        restaurants: live.length,
+        active: live.filter((r) => !r.suspendedAt).length,
+        suspended: live.filter((r) => r.suspendedAt).length,
+        archived: list.length - live.length,
+        users: users.filter((u) => u.active && liveIds.has(u.restaurantId)).length,
         owners: owners.length,
         ownersWithPin: owners.filter((o) => o.hasPin).length,
-        salesMonthCents: list.reduce((sum, r) => sum + r.activity.salesMonthCents, 0),
+        salesMonthCents: live.reduce((sum, r) => sum + r.activity.salesMonthCents, 0),
         // Solo negocios funcionando con un plan pagado (ni prueba, ni vencidos, ni suspendidos).
         mrrCents: list
           .filter((r) => !r.suspendedAt && ['AL_DIA', 'POR_VENCER'].includes(r.subscription.status))
           .reduce((sum, r) => sum + monthlyRecurringCents(r.subscription.plan), 0),
-        trial: list.filter((r) => !r.suspendedAt && r.subscription.status === 'PRUEBA').length,
-        dueSoon: list.filter((r) => !r.suspendedAt && r.subscription.status === 'POR_VENCER')
+        trial: live.filter((r) => !r.suspendedAt && r.subscription.status === 'PRUEBA').length,
+        dueSoon: live.filter((r) => !r.suspendedAt && r.subscription.status === 'POR_VENCER')
           .length,
-        expired: list.filter((r) => r.subscription.status === 'VENCIDO').length,
+        expired: live.filter((r) => r.subscription.status === 'VENCIDO').length,
       },
       restaurants: list,
     };
@@ -379,6 +391,7 @@ export class PlatformService {
   async reactivate(id: string, admin: PlatformAdminContext): Promise<void> {
     const r = await this.prisma.restaurant.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('No se encontró el restaurante.');
+    if (r.archivedAt) throw new ConflictException('El negocio está archivado: restáuralo.');
     if (!r.suspendedAt) throw new ConflictException('El restaurante no está suspendido.');
     // Suspendido por plan vencido: reactivarlo a mano no serviría (el proceso lo vuelve a
     // suspender en minutos). Se reactiva registrando el pago o cambiando el vencimiento.
@@ -396,6 +409,91 @@ export class PlatformService {
       data: { suspendedAt: null, suspendedReason: null },
     });
     await this.audit(id, DomainEventType.RESTAURANTE_REACTIVADO, admin, {});
+  }
+
+  /**
+   * Archiva un negocio que ya no funciona: queda suspendido (nadie entra, se cierran sus
+   * pantallas, su carta y su tienda online dejan de atender) y sale de la lista del panel.
+   * Los datos se conservan y se puede restaurar.
+   */
+  async archive(id: string, admin: PlatformAdminContext): Promise<void> {
+    const r = await this.prisma.restaurant.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('No se encontró el negocio.');
+    if (r.archivedAt) throw new ConflictException('El negocio ya está archivado.');
+    const issuer = await this.prisma.platformConfig.findFirst({
+      where: { issuerRestaurantId: id },
+    });
+    if (issuer) {
+      throw new BadRequestException(
+        'Este negocio emite las facturas de doGui: elige otro en «Facturación» antes de archivarlo.',
+      );
+    }
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.restaurant.update({
+        where: { id },
+        data: { archivedAt: now, suspendedAt: now, suspendedReason: SUSPENSION_ARCHIVADO },
+      }),
+      this.prisma.refreshToken.updateMany({
+        where: { restaurantId: id, revokedAt: null },
+        data: { revokedAt: now },
+      }),
+    ]);
+    // El motivo de una suspensión anterior queda en el historial (al restaurar no se repone).
+    await this.audit(id, DomainEventType.RESTAURANTE_ARCHIVADO, admin, {
+      previousSuspension: r.suspendedAt ? r.suspendedReason : null,
+    });
+    this.realtime.disconnectRestaurant(
+      id,
+      'Este negocio fue dado de baja. Comunícate con doGui si necesitas volver a usarlo.',
+    );
+  }
+
+  /** Vuelve a la lista y se puede usar otra vez (si su plan está vencido, el cobro lo suspende). */
+  async restore(id: string, admin: PlatformAdminContext): Promise<void> {
+    const r = await this.prisma.restaurant.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('No se encontró el negocio.');
+    if (!r.archivedAt) throw new ConflictException('El negocio no está archivado.');
+    await this.prisma.restaurant.update({
+      where: { id },
+      data: { archivedAt: null, suspendedAt: null, suspendedReason: null },
+    });
+    await this.audit(id, DomainEventType.RESTAURANTE_RESTAURADO, admin, {});
+  }
+
+  /**
+   * Borra para siempre un negocio archivado y todos sus datos (pedidos, ventas, carta, usuarios,
+   * fotos). Solo si nunca pagó la suscripción: esos pagos son la contabilidad de doGui y las
+   * comisiones de los vendedores, así que un cliente que pagó se queda archivado.
+   */
+  async remove(id: string, confirmName: string, admin: PlatformAdminContext): Promise<void> {
+    const r = await this.prisma.restaurant.findUnique({
+      where: { id },
+      include: { _count: { select: { subscriptionPayments: true } } },
+    });
+    if (!r) throw new NotFoundException('No se encontró el negocio.');
+    if (!r.archivedAt) {
+      throw new BadRequestException('Primero archiva el negocio; luego podrás eliminarlo.');
+    }
+    if (r._count.subscriptionPayments > 0) {
+      throw new BadRequestException(
+        'Tiene pagos de suscripción registrados: se queda archivado para conservar tu contabilidad y las comisiones.',
+      );
+    }
+    if (confirmName.trim() !== r.name.trim()) {
+      throw new BadRequestException('Escribe el nombre exacto del negocio para confirmar.');
+    }
+    const issuer = await this.prisma.platformConfig.findFirst({
+      where: { issuerRestaurantId: id },
+    });
+    if (issuer) {
+      throw new BadRequestException(
+        'Este negocio emite las facturas de doGui: no se puede eliminar.',
+      );
+    }
+    this.realtime.disconnectRestaurant(id, 'Este negocio fue eliminado.');
+    await deleteRestaurants(this.prisma, [id]);
+    this.logger.warn(`Negocio eliminado: «${r.name}» (${r.slug}) por ${admin.email}`);
   }
 
   /** Queda en el historial del propio restaurante quién de la plataforma hizo el cambio. */

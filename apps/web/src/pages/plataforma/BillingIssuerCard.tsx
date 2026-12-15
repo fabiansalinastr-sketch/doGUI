@@ -108,12 +108,14 @@ export function BillingIssuerCard({ restaurants }: { restaurants: PlatformRestau
             className="w-auto flex-1"
           >
             <option value="">Ninguna (no facturar)</option>
-            {restaurants.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-                {r.ruc ? ` · RUC ${r.ruc}` : ''}
-              </option>
-            ))}
+            {restaurants
+              .filter((r) => !r.archivedAt)
+              .map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                  {r.ruc ? ` · RUC ${r.ruc}` : ''}
+                </option>
+              ))}
           </Select>
           <button
             type="button"

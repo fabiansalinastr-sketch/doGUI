@@ -176,6 +176,122 @@ describe('Plataforma doGui (e2e)', () => {
     expect(back.user.role).toBe('DUENO');
   });
 
+  it('archivar oculta el negocio y bloquea el acceso; restaurar lo devuelve; eliminar lo borra', async () => {
+    const ownerEmail = `baja-${randomUUID().slice(0, 8)}@dogui.test`;
+    const create = async (name: string) =>
+      (
+        await http()
+          .post('/api/plataforma/restaurantes')
+          .set(asAdmin())
+          .send({ name, ownerName: 'Rosa Baja', ownerEmail })
+          .expect(201)
+      ).body as PlatformCreateRestaurantResponse;
+    const first = await create('Sigue Abierto');
+    const closed = await create('Ya Cerró');
+    created.push(first.restaurantId, closed.restaurantId);
+    const password = first.generatedPassword!;
+    const login = async () =>
+      (await http().post('/api/auth/login').send({ email: ownerEmail, password }).expect(200))
+        .body as LoginResponse;
+    expect((await login()).locales).toHaveLength(2);
+
+    // Eliminar exige archivar antes.
+    await http()
+      .post(`/api/plataforma/restaurantes/${closed.restaurantId}/eliminar`)
+      .set(asAdmin())
+      .send({ confirmName: 'Ya Cerró' })
+      .expect(400);
+
+    await http()
+      .post(`/api/plataforma/restaurantes/${closed.restaurantId}/archivar`)
+      .set(asAdmin())
+      .expect(204);
+    await http()
+      .post(`/api/plataforma/restaurantes/${closed.restaurantId}/archivar`)
+      .set(asAdmin())
+      .expect(409);
+    // «Reactivar» no sirve para un archivado: se restaura.
+    await http()
+      .post(`/api/plataforma/restaurantes/${closed.restaurantId}/reactivar`)
+      .set(asAdmin())
+      .expect(409);
+
+    // Sale de «Mis locales» y no se puede entrar a él; el otro local sigue igual.
+    const after = await login();
+    expect(after.locales?.map((l) => l.id)).toEqual([first.restaurantId]);
+    await http()
+      .post('/api/auth/login')
+      .send({ email: ownerEmail, password, restaurantId: closed.restaurantId })
+      .expect((res) => expect([403]).toContain(res.status));
+    await http()
+      .post(`/api/plataforma/restaurantes/${closed.restaurantId}/entrar`)
+      .set(asAdmin())
+      .expect(400);
+
+    const overview = (await http().get('/api/plataforma/resumen').set(asAdmin()).expect(200))
+      .body as PlatformOverviewDto;
+    const row = overview.restaurants.find((x) => x.id === closed.restaurantId)!;
+    expect(row.archivedAt).not.toBeNull();
+    expect(row.subscriptionPayments).toBe(0);
+    expect(overview.totals.archived).toBeGreaterThanOrEqual(1);
+    expect(overview.totals.restaurants).toBe(
+      overview.restaurants.length - overview.totals.archived,
+    );
+    const ev = await prisma.domainEvent.findFirst({
+      where: { restaurantId: closed.restaurantId, type: 'plataforma.restaurante_archivado' },
+    });
+    expect(ev?.payload).toMatchObject({ adminEmail: email });
+
+    // Restaurar: vuelve a «Mis locales».
+    await http()
+      .post(`/api/plataforma/restaurantes/${closed.restaurantId}/restaurar`)
+      .set(asAdmin())
+      .expect(204);
+    expect((await login()).locales).toHaveLength(2);
+
+    // Un negocio que pagó la suscripción no se elimina: se queda archivado.
+    await http()
+      .post(`/api/plataforma/restaurantes/${closed.restaurantId}/archivar`)
+      .set(asAdmin())
+      .expect(204);
+    const now = new Date();
+    const payment = await prisma.subscriptionPayment.create({
+      data: {
+        restaurantId: closed.restaurantId,
+        plan: 'MENSUAL',
+        baseCents: 2000,
+        ivaCents: 300,
+        totalCents: 2300,
+        periodStart: now,
+        periodEnd: now,
+        method: 'EFECTIVO',
+      },
+    });
+    const paid = await http()
+      .post(`/api/plataforma/restaurantes/${closed.restaurantId}/eliminar`)
+      .set(asAdmin())
+      .send({ confirmName: 'Ya Cerró' })
+      .expect(400);
+    expect((paid.body as { message: string }).message).toMatch(/pagos de suscripción/);
+    await prisma.subscriptionPayment.delete({ where: { id: payment.id } });
+
+    // Con otro nombre no se borra; con el nombre exacto, sí (y solo ese local).
+    await http()
+      .post(`/api/plataforma/restaurantes/${closed.restaurantId}/eliminar`)
+      .set(asAdmin())
+      .send({ confirmName: 'Sigue Abierto' })
+      .expect(400);
+    await http()
+      .post(`/api/plataforma/restaurantes/${closed.restaurantId}/eliminar`)
+      .set(asAdmin())
+      .send({ confirmName: 'Ya Cerró' })
+      .expect(204);
+    expect(await prisma.restaurant.count({ where: { id: closed.restaurantId } })).toBe(0);
+    expect(await prisma.user.count({ where: { restaurantId: closed.restaurantId } })).toBe(0);
+    // La cuenta del dueño sigue sirviendo para su otro local.
+    expect((await login()).locales?.map((l) => l.id)).toEqual([first.restaurantId]);
+  });
+
   it('restablece la contraseña de un dueño: la vieja deja de servir y se cierran sus sesiones', async () => {
     const session = await loginOwner(app, r);
     const res = (

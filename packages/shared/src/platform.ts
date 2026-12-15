@@ -45,6 +45,10 @@ export interface PlatformRestaurantDto {
   createdAt: string;
   suspendedAt: string | null;
   suspendedReason: string | null;
+  /** Negocio que ya no funciona: oculto en el panel y sin acceso. null = en uso. */
+  archivedAt: string | null;
+  /** Pagos de suscripción a doGui registrados (con pagos no se puede eliminar, solo archivar). */
+  subscriptionPayments: number;
   subscription: SubscriptionDto;
   /** Vendedor que hizo la venta (null = sin vendedor). */
   seller: SellerRef | null;
@@ -72,6 +76,8 @@ export interface PlatformOverviewDto {
     restaurants: number;
     active: number;
     suspended: number;
+    /** Archivados: no cuentan en los demás totales. */
+    archived: number;
     users: number;
     owners: number;
     ownersWithPin: number;

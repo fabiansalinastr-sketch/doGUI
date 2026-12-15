@@ -16,6 +16,8 @@ import {
   TIMEZONE,
 } from '@dogui/shared';
 import {
+  Archive,
+  ArchiveRestore,
   Ban,
   BadgeDollarSign,
   Boxes,
@@ -31,6 +33,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Trash2,
 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -149,6 +152,9 @@ export function PlatformPage() {
   const [loads, setLoads] = useState(0);
   const [creating, setCreating] = useState(false);
   const [suspending, setSuspending] = useState<PlatformRestaurantDto | null>(null);
+  const [deleting, setDeleting] = useState<PlatformRestaurantDto | null>(null);
+  // Negocios que ya no funcionan: se ven aparte, con «Archivados».
+  const [archived, setArchived] = useState(false);
   const [resetDone, setResetDone] = useState<PlatformResetPasswordResponse | null>(null);
   const [billing, setBilling] = useState<PlatformRestaurantDto | null>(null);
 
@@ -176,7 +182,9 @@ export function PlatformPage() {
   const shown = useMemo(() => {
     const q = normalize(query.trim());
     if (!data) return [];
-    const ofKind = data.restaurants.filter((r) => r.businessType === kind);
+    const ofKind = data.restaurants.filter(
+      (r) => r.businessType === kind && (r.archivedAt !== null) === archived,
+    );
     if (!q) return ofKind;
     return ofKind.filter((r) =>
       normalize(
@@ -185,7 +193,10 @@ export function PlatformPage() {
         ),
       ).includes(q),
     );
-  }, [data, query, kind]);
+  }, [data, query, kind, archived]);
+
+  const archivedCount =
+    data?.restaurants.filter((r) => r.businessType === kind && r.archivedAt).length ?? 0;
 
   if (!session) return <Navigate to="/plataforma/login" replace />;
 
@@ -227,6 +238,7 @@ export function PlatformPage() {
                 <p className="text-sm text-slate-400">
                   {data.totals.active} activos
                   {data.totals.suspended > 0 && ` · ${data.totals.suspended} suspendidos`}
+                  {data.totals.archived > 0 && ` · ${data.totals.archived} archivados`}
                 </p>
               </StatTile>
               <StatTile label="Usuarios activos" value={data.totals.users}>
@@ -258,7 +270,8 @@ export function PlatformPage() {
                 const count =
                   value === 'VENDEDORES'
                     ? sellers.filter((x) => x.active).length
-                    : data.restaurants.filter((r) => r.businessType === value).length;
+                    : data.restaurants.filter((r) => r.businessType === value && !r.archivedAt)
+                        .length;
                 return (
                   <button
                     key={value}
@@ -307,8 +320,29 @@ export function PlatformPage() {
               <>
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="mr-auto text-xl font-bold">
+                    {archived ? 'Archivados: ' : ''}
                     {kind === 'TIENDA' ? 'Tiendas' : 'Restaurantes'}
                   </h2>
+                  {(archivedCount > 0 || archived) && (
+                    <button
+                      type="button"
+                      className="btn-secondary px-4 text-base"
+                      aria-pressed={archived}
+                      onClick={() => setArchived((v) => !v)}
+                    >
+                      {archived ? (
+                        <>
+                          <ArchiveRestore className="h-5 w-5" aria-hidden />
+                          Ver en uso
+                        </>
+                      ) : (
+                        <>
+                          <Archive className="h-5 w-5" aria-hidden />
+                          Archivados ({archivedCount})
+                        </>
+                      )}
+                    </button>
+                  )}
                   <label className="relative min-w-[16rem] flex-1 sm:flex-none">
                     <span className="sr-only">Buscar restaurante, dueño o correo</span>
                     <Search
@@ -332,9 +366,11 @@ export function PlatformPage() {
                   <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">
                     {query
                       ? 'Ningún negocio coincide con la búsqueda.'
-                      : kind === 'TIENDA'
-                        ? 'Aún no hay tiendas. Créala con «Nuevo negocio» → Tienda.'
-                        : 'Aún no hay restaurantes.'}
+                      : archived
+                        ? 'No hay negocios archivados.'
+                        : kind === 'TIENDA'
+                          ? 'Aún no hay tiendas. Créala con «Nuevo negocio» → Tienda.'
+                          : 'Aún no hay restaurantes.'}
                   </p>
                 ) : (
                   <ul className="flex flex-col gap-3">
@@ -344,6 +380,7 @@ export function PlatformPage() {
                         r={r}
                         adminName={session.admin.name}
                         onSuspend={() => setSuspending(r)}
+                        onDelete={() => setDeleting(r)}
                         onBilling={() => setBilling(r)}
                         onReactivated={load}
                         onPasswordReset={setResetDone}
@@ -372,6 +409,14 @@ export function PlatformPage() {
         onClose={() => setBilling(null)}
         onChanged={load}
       />
+      <DeleteModal
+        restaurant={deleting}
+        onClose={() => setDeleting(null)}
+        onDone={async () => {
+          setDeleting(null);
+          await load();
+        }}
+      />
       <SuspendModal
         restaurant={suspending}
         onClose={() => setSuspending(null)}
@@ -388,6 +433,7 @@ function RestaurantCard({
   r,
   adminName,
   onSuspend,
+  onDelete,
   onBilling,
   onReactivated,
   onPasswordReset,
@@ -395,12 +441,14 @@ function RestaurantCard({
   r: PlatformRestaurantDto;
   adminName: string;
   onSuspend(): void;
+  onDelete(): void;
   onBilling(): void;
   onReactivated(): Promise<void>;
   onPasswordReset(r: PlatformResetPasswordResponse): void;
 }) {
   const action = useAction();
-  const suspended = r.suspendedAt !== null;
+  const archived = r.archivedAt !== null;
+  const suspended = r.suspendedAt !== null && !archived;
   // Suspendido por plan vencido: se reactiva registrando el pago, no con «Reactivar».
   const unpaid = suspended && r.suspendedReason === SUSPENSION_POR_PAGO;
   const totalUsers = ROLES.reduce((s, role) => s + r.users[role], 0);
@@ -443,9 +491,33 @@ function RestaurantCard({
     if (ok) await onReactivated();
   }
 
+  /** Ya no funciona: sin acceso y fuera de la lista (se puede restaurar). */
+  async function archive() {
+    if (
+      !window.confirm(
+        `¿Archivar «${r.name}»?\n\nNadie podrá entrar, sus pantallas se cerrarán y su carta y tienda online dejarán de atender. Sus datos se conservan y puedes restaurarlo cuando quieras.`,
+      )
+    ) {
+      return;
+    }
+    const ok = await action.run(() =>
+      platformFetch(`/restaurantes/${r.id}/archivar`, { method: 'POST' }).then(() => true),
+    );
+    if (ok) await onReactivated();
+  }
+
+  async function restore() {
+    if (!window.confirm(`¿Restaurar «${r.name}»? Vuelve a la lista y su personal podrá entrar.`))
+      return;
+    const ok = await action.run(() =>
+      platformFetch(`/restaurantes/${r.id}/restaurar`, { method: 'POST' }).then(() => true),
+    );
+    if (ok) await onReactivated();
+  }
+
   return (
     <li
-      className={`flex flex-col gap-4 rounded-2xl bg-slate-900 p-4 ${suspended ? 'ring-1 ring-red-500/40' : ''}`}
+      className={`flex flex-col gap-4 rounded-2xl bg-slate-900 p-4 ${suspended ? 'ring-1 ring-red-500/40' : ''} ${archived ? 'opacity-90 ring-1 ring-slate-700' : ''}`}
     >
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
@@ -462,7 +534,12 @@ function RestaurantCard({
             {r.ruc && ` · RUC ${r.ruc}`} · desde {day(r.createdAt)}
           </p>
         </div>
-        {suspended ? (
+        {archived ? (
+          <span className="rounded-full bg-slate-700/60 px-2.5 py-0.5 text-sm font-semibold text-slate-200">
+            <Archive className="mr-1 inline h-4 w-4 align-[-0.15em]" aria-hidden />
+            Archivado
+          </span>
+        ) : suspended ? (
           <span className="rounded-full bg-red-500/15 px-2.5 py-0.5 text-sm font-semibold text-[var(--viz-critical)]">
             <Ban className="mr-1 inline h-4 w-4 align-[-0.15em]" aria-hidden />
             Suspendido
@@ -487,6 +564,15 @@ function RestaurantCard({
           'Sin vendedor'
         )}
       </p>
+
+      {archived && (
+        <p className="text-sm text-slate-300">
+          Archivado el {when(r.archivedAt)} ·{' '}
+          {r.subscriptionPayments > 0
+            ? 'Pagó la suscripción: se conserva archivado para tu contabilidad y las comisiones.'
+            : 'Nunca pagó la suscripción: puedes eliminarlo del todo.'}
+        </p>
+      )}
 
       {suspended && (
         <p className="text-sm text-red-200">
@@ -562,48 +648,157 @@ function RestaurantCard({
       </div>
 
       <ErrorText>{action.error}</ErrorText>
-      <div className="flex flex-wrap justify-end gap-2">
-        {!suspended && r.owners.length > 0 && (
+      {archived ? (
+        <div className="flex flex-wrap justify-end gap-2">
           <button
             type="button"
-            className="btn-primary mr-auto px-4 text-base"
+            className="btn-secondary mr-auto px-4 text-base"
             disabled={action.busy}
-            onClick={() => void enter()}
+            onClick={() => void restore()}
           >
-            <LogIn className="h-5 w-5" aria-hidden />
-            Entrar como dueño
+            <ArchiveRestore className="h-5 w-5" aria-hidden />
+            Restaurar
           </button>
-        )}
-        <button
-          type="button"
-          className={`${unpaid ? 'btn-primary' : 'btn-secondary'} px-4 text-base`}
-          onClick={onBilling}
-        >
-          <CalendarClock className="h-5 w-5" aria-hidden />
-          {unpaid ? 'Registrar pago' : 'Suscripción'}
-        </button>
-        {unpaid ? null : suspended ? (
+          <button type="button" className="btn-secondary px-4 text-base" onClick={onBilling}>
+            <CalendarClock className="h-5 w-5" aria-hidden />
+            Suscripción
+          </button>
+          {r.subscriptionPayments === 0 && (
+            <button
+              type="button"
+              className="btn px-4 text-base text-red-300 hover:bg-red-950"
+              onClick={onDelete}
+            >
+              <Trash2 className="h-5 w-5" aria-hidden />
+              Eliminar
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-wrap justify-end gap-2">
+          {!suspended && r.owners.length > 0 && (
+            <button
+              type="button"
+              className="btn-primary mr-auto px-4 text-base"
+              disabled={action.busy}
+              onClick={() => void enter()}
+            >
+              <LogIn className="h-5 w-5" aria-hidden />
+              Entrar como dueño
+            </button>
+          )}
+          <button
+            type="button"
+            className={`${unpaid ? 'btn-primary' : 'btn-secondary'} px-4 text-base`}
+            onClick={onBilling}
+          >
+            <CalendarClock className="h-5 w-5" aria-hidden />
+            {unpaid ? 'Registrar pago' : 'Suscripción'}
+          </button>
+          {unpaid ? null : suspended ? (
+            <button
+              type="button"
+              className="btn-secondary px-4 text-base"
+              disabled={action.busy}
+              onClick={() => void reactivate()}
+            >
+              <RotateCcw className="h-5 w-5" aria-hidden />
+              Reactivar
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn px-4 text-base text-red-300 hover:bg-red-950"
+              onClick={onSuspend}
+            >
+              <Ban className="h-5 w-5" aria-hidden />
+              Suspender
+            </button>
+          )}
           <button
             type="button"
             className="btn-secondary px-4 text-base"
             disabled={action.busy}
-            onClick={() => void reactivate()}
+            onClick={() => void archive()}
           >
-            <RotateCcw className="h-5 w-5" aria-hidden />
-            Reactivar
+            <Archive className="h-5 w-5" aria-hidden />
+            Archivar
           </button>
-        ) : (
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Borra para siempre un negocio archivado: hay que escribir su nombre para confirmar. */
+function DeleteModal({
+  restaurant,
+  onClose,
+  onDone,
+}: {
+  restaurant: PlatformRestaurantDto | null;
+  onClose(): void;
+  onDone(): Promise<void>;
+}) {
+  const [name, setName] = useState('');
+  const action = useAction();
+  useEffect(() => {
+    setName('');
+    action.setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurant?.id]);
+  const matches = restaurant !== null && name.trim() === restaurant.name.trim();
+
+  async function confirm() {
+    if (!restaurant) return;
+    const ok = await action.run(() =>
+      platformFetch(`/restaurantes/${restaurant.id}/eliminar`, {
+        method: 'POST',
+        body: { confirmName: name },
+      }).then(() => true),
+    );
+    if (ok) await onDone();
+  }
+
+  return (
+    <Modal
+      open={restaurant !== null}
+      title={`Eliminar «${restaurant?.name ?? ''}»`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn-secondary flex-1" onClick={onClose}>
+            Cancelar
+          </button>
           <button
             type="button"
-            className="btn px-4 text-base text-red-300 hover:bg-red-950"
-            onClick={onSuspend}
+            className="btn flex-1 bg-red-700 text-white hover:bg-red-800"
+            disabled={action.busy || !matches}
+            onClick={() => void confirm()}
           >
-            <Ban className="h-5 w-5" aria-hidden />
-            Suspender
+            <Trash2 className="h-5 w-5" aria-hidden />
+            Eliminar para siempre
           </button>
+        </>
+      }
+    >
+      <p className="text-slate-300">
+        Se borran para siempre sus pedidos, ventas, carta, productos, fotos, usuarios y
+        dispositivos. <span className="font-semibold text-red-200">No se puede deshacer.</span> Si
+        el dueño tiene otros locales, su cuenta sigue funcionando para ellos.
+      </p>
+      <Field label="Escribe el nombre del negocio para confirmar" hint={restaurant?.name}>
+        {(id) => (
+          <TextInput
+            id={id}
+            value={name}
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
+          />
         )}
-      </div>
-    </li>
+      </Field>
+      <ErrorText>{action.error}</ErrorText>
+    </Modal>
   );
 }
 

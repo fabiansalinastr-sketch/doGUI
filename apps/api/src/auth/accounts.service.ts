@@ -19,7 +19,14 @@ export class AccountsService {
   /** Locales en los que la cuenta tiene un dueño activo, en orden de alta. */
   async locales(accountId: string): Promise<LocalSummary[]> {
     const users = await this.prisma.user.findMany({
-      where: { accountId, role: 'DUENO', active: true, deletedAt: null },
+      // Los locales archivados por la plataforma ya no aparecen.
+      where: {
+        accountId,
+        role: 'DUENO',
+        active: true,
+        deletedAt: null,
+        restaurant: { archivedAt: null },
+      },
       orderBy: { createdAt: 'asc' },
       select: {
         restaurant: { select: { id: true, name: true, businessType: true, suspendedAt: true } },
