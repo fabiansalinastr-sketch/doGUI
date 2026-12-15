@@ -1,4 +1,9 @@
-import { type LinkDeviceResponse, type LoginResponse, type MeResponse } from '@dogui/shared';
+import {
+  homeFor,
+  type LinkDeviceResponse,
+  type LoginResponse,
+  type MeResponse,
+} from '@dogui/shared';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { SocketEvents } from '@dogui/shared';
 import { apiFetch } from '@/lib/api';
@@ -129,10 +134,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Un ingreso normal deja de ser «modo soporte».
       setSupport(null);
       setSession(r);
-      return (await loadMe()).user.role;
+      return loadMe();
     },
     [loadMe],
   );
+
+  /**
+   * Cambia de local: el servidor cierra el refresh actual y emite uno para el otro local. Luego
+   * se recarga la app en su inicio, así el tiempo real, la cola sin conexión y lo guardado en
+   * memoria arrancan limpios con el local nuevo.
+   */
+  const switchLocal = useCallback(async (restaurantId: string) => {
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) throw new Error('Tu sesión terminó. Vuelve a iniciar sesión.');
+    // Los avisos al celular eran del local anterior.
+    await disablePush().catch(() => undefined);
+    const r = await apiFetch<LoginResponse>('/auth/switch', {
+      method: 'POST',
+      body: { restaurantId, refreshToken },
+    });
+    setSession(r);
+    writeCachedMe(null);
+    disconnectSocket();
+    const local = r.locales?.find((l) => l.id === restaurantId);
+    window.location.assign(homeFor(r.user.role, local?.businessType));
+  }, []);
 
   const pinLogin = useCallback(
     async (pin: string) => {
@@ -196,8 +222,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<AuthState>(
-    () => ({ status, me, device, login, pinLogin, linkDevice, logout }),
-    [status, me, device, login, pinLogin, linkDevice, logout],
+    () => ({ status, me, device, login, pinLogin, linkDevice, logout, switchLocal }),
+    [status, me, device, login, pinLogin, linkDevice, logout, switchLocal],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

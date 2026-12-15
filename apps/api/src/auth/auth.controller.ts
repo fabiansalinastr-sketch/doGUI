@@ -8,7 +8,7 @@ import {
 } from '@dogui/shared';
 import { AuthService } from './auth.service';
 import { CurrentUser, Public, Roles } from './decorators';
-import { LinkDeviceDto, LoginDto, PinLoginDto, RefreshDto } from './dto';
+import { LinkDeviceDto, LoginDto, PinLoginDto, RefreshDto, SwitchLocalDto } from './dto';
 import { TokensService } from './tokens.service';
 
 const AUTH_LIMIT = { default: { limit: 20, ttl: 60_000 } };
@@ -26,7 +26,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   login(@Body() dto: LoginDto): Promise<LoginResponse> {
-    return this.auth.login(dto.email, dto.password);
+    return this.auth.login(dto.email, dto.password, dto.restaurantId);
   }
 
   /** Empleados en un dispositivo vinculado: PIN de 4 dígitos. */
@@ -52,6 +52,15 @@ export class AuthController {
   @HttpCode(204)
   async logout(@Body() dto: RefreshDto): Promise<void> {
     await this.tokens.revoke(dto.refreshToken);
+  }
+
+  /** Dueño con varios locales: cambia de local sin volver a iniciar sesión. */
+  @Roles('DUENO')
+  @Throttle(AUTH_LIMIT)
+  @Post('switch')
+  @HttpCode(200)
+  switchLocal(@CurrentUser() user: AuthUser, @Body() dto: SwitchLocalDto): Promise<LoginResponse> {
+    return this.auth.switchLocal(user, dto.restaurantId, dto.refreshToken);
   }
 
   @Get('me')

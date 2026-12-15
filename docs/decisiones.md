@@ -1394,3 +1394,45 @@ claves VAPID; librería `web-push` en la API).
   puede usar la misma serie (409); el próximo número no puede ser uno ya usado en esa serie
   (facturas, ventas de tienda, notas de crédito y comprobantes electrónicos con ese prefijo).
 - La misma serie numera ventas de tienda y comprobantes simulados, como antes.
+
+## Un dueño con varios locales
+
+- **Cuenta de dueño (`accounts`)**: el correo y la contraseña pasan de `users` a una cuenta. En
+  cada local el dueño sigue teniendo su propio `User` (rol DUENO, con su PIN), unido a la cuenta
+  por `accountId` (`@@unique([accountId, restaurantId])`). Así las ~30 tablas que apuntan a
+  `User` no cambian. La migración crea una cuenta por cada usuario que tenía correo (no une
+  cuentas): un dueño que hoy tiene dos negocios con correos distintos sigue con dos cuentas
+  hasta que la plataforma cree el segundo local con su correo.
+- **Cada token es de UN local**: el JWT sigue llevando un solo `rid`, así que el filtro por
+  restaurante (`tenancy/`) no cambia. Se agrega `aid` (cuenta) solo a las sesiones abiertas con
+  correo y contraseña; las de PIN y las de «entrar como dueño» desde la plataforma no lo llevan
+  y no pueden cambiar de local ni ver el consolidado. `refresh_tokens.accountId` lo conserva al
+  renovar.
+- **Ingreso**: `POST /auth/login` abre el local pedido (`restaurantId`) o el último usado
+  (`accounts.lastRestaurantId`), saltando los suspendidos, y devuelve la lista `locales`. Con
+  más de un local la web lleva a «Mis locales» para elegir.
+- **Cambio de local**: `POST /auth/switch { restaurantId, refreshToken }` comprueba en la base
+  que la cuenta tenga un dueño activo en ese local y que no esté suspendido, cierra el refresh
+  de esta sesión (debe ser el suyo) y emite tokens del `User` de ese local. La web recarga la
+  app en el inicio del local nuevo (tiempo real, cola sin conexión y cachés arrancan limpios) y
+  apaga los avisos push del local anterior. Otras pestañas del mismo navegador quedan con la
+  sesión del local nuevo y vuelven a pedir ingreso, como ya pasaba al cambiar de usuario.
+- **Reporte consolidado** (`GET /reports/consolidated`, pestaña «Mis locales» del panel y página
+  `/locales`): ventas, pedidos, ticket promedio, formas de pago y ventas por día de cada local y
+  en total. Restaurantes: cuentas pagadas por fecha de cobro; tiendas: ventas no anuladas (los
+  abonos de apartados no cuentan hasta la venta). Es la única lectura que cruza locales: no usa
+  `TenantPrismaService`; los ids salen de la cuenta del token (nunca del cliente) y cada tabla
+  filtra con `restaurantId = ANY(...)`. Solo totales: nada de clientes, platos ni personal.
+- **La cuenta no es dato de un local**: `tp.db.account` está prohibido (como `PlatformAdmin`);
+  todo pasa por `AccountsService`. Desde «Usuarios» de un local, cambiar el correo o la clave de
+  un dueño solo se permite si es la propia cuenta o si esa cuenta no tiene otros locales (si no,
+  un socio de un local podría quedarse con los otros locales del dueño). Agregar como dueño un
+  correo que ya tiene cuenta une el local a esa cuenta sin tocar su clave; quitarle el rol,
+  eliminarlo u ocultarlo solo le quita el acceso a ese local.
+- **Alta desde la plataforma**: si el correo del dueño ya tiene cuenta, el local nuevo se agrega
+  a ella (`joinedExistingAccount`) y la clave no cambia. Cada local conserva su suscripción,
+  plan, prueba gratis y factura (la plataforma cobra por local). Empleados, dispositivos, menú,
+  mesas y SRI siguen siendo por local.
+- **Restablecer clave** (comando y plataforma): cambia la clave de la cuenta, vale en todos sus
+  locales y cierra las sesiones de todos. Borrar un restaurante borra las cuentas que se quedan
+  sin locales.

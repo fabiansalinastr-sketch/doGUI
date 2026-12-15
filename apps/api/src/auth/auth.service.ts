@@ -1,4 +1,10 @@
-import { HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { assertNotSuspended } from './suspension';
 import {
@@ -11,6 +17,7 @@ import {
 import { type User } from '@prisma/client';
 import { type Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { AccountsService } from './accounts.service';
 import { hashSecret, needsRehash, pinLookup, verifySecret } from './crypto';
 import { randomToken, sha256, TokensService } from './tokens.service';
 
@@ -18,12 +25,17 @@ import { randomToken, sha256, TokensService } from './tokens.service';
 export const PIN_MAX_ATTEMPTS = 5;
 export const PIN_LOCK_MINUTES = 2;
 
-const toAuthUser = (u: User, deviceId: string | null): AuthUser => ({
+const toAuthUser = (
+  u: User,
+  deviceId: string | null,
+  accountId: string | null = null,
+): AuthUser => ({
   id: u.id,
   name: u.name,
   role: u.role,
   restaurantId: u.restaurantId,
   deviceId,
+  accountId,
 });
 
 /**
@@ -39,28 +51,106 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly tokens: TokensService,
     private readonly config: ConfigService<Env, true>,
+    private readonly accounts: AccountsService,
   ) {}
 
-  async login(email: string, password: string): Promise<LoginResponse> {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
+  /**
+   * Dueño: correo y contraseña de su cuenta. El token es para UN local: el indicado, o el último
+   * en el que entró (o el primero que no esté suspendido). Devuelve la lista de sus locales.
+   */
+  async login(email: string, password: string, restaurantId?: string): Promise<LoginResponse> {
+    const account = await this.prisma.account.findUnique({ where: { email } });
+    const ok = await verifySecret(password, account?.passwordHash ?? (await this.dummyHash));
+    const invalid = () => new UnauthorizedException('Correo o contraseña incorrectos.');
+    if (!account || !account.passwordHash || !ok) throw invalid();
+
+    const owners = await this.prisma.user.findMany({
+      where: { accountId: account.id, role: 'DUENO', active: true, deletedAt: null },
       include: { restaurant: { select: { suspendedAt: true } } },
+      orderBy: { createdAt: 'asc' },
     });
-    const ok = await verifySecret(password, user?.passwordHash ?? (await this.dummyHash));
-    if (!user || !user.passwordHash || !ok || !user.active) {
-      throw new UnauthorizedException('Correo o contraseña incorrectos.');
+    if (owners.length === 0) throw invalid();
+    let user: (typeof owners)[number] | undefined;
+    if (restaurantId) {
+      user = owners.find((u) => u.restaurantId === restaurantId);
+      if (!user) throw new ForbiddenException('No tienes acceso a ese local.');
+    } else {
+      const open = owners.filter((u) => !u.restaurant.suspendedAt);
+      user = open.find((u) => u.restaurantId === account.lastRestaurantId) ?? open[0] ?? owners[0]!;
     }
     assertNotSuspended(user.restaurant);
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        lastLoginAt: new Date(),
-        // Hash antiguo (bcrypt): se actualiza al formato actual ahora que se conoce la clave.
-        ...(needsRehash(user.passwordHash) ? { passwordHash: await hashSecret(password) } : {}),
-      },
+
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.account.update({
+        where: { id: account.id },
+        data: {
+          lastLoginAt: now,
+          lastRestaurantId: user.restaurantId,
+          // Hash antiguo (bcrypt): se actualiza al formato actual ahora que se conoce la clave.
+          ...(needsRehash(account.passwordHash)
+            ? { passwordHash: await hashSecret(password) }
+            : {}),
+        },
+      }),
+      this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: now } }),
+    ]);
+    const authUser = toAuthUser(user, null, account.id);
+    return {
+      ...(await this.tokens.issue(authUser, 'password')),
+      user: authUser,
+      locales: await this.accounts.locales(account.id),
+    };
+  }
+
+  /**
+   * Cambia de local sin volver a iniciar sesión: el dueño entró con su cuenta y pide un token
+   * para otro local de esa misma cuenta. El refresh actual se cierra y se emite uno nuevo, del
+   * usuario de ese local; así cada token sigue siendo de un solo restaurante.
+   */
+  async switchLocal(
+    auth: AuthUser,
+    restaurantId: string,
+    refreshToken: string,
+  ): Promise<LoginResponse> {
+    const accountId = auth.accountId;
+    if (!accountId || auth.deviceId) {
+      throw new ForbiddenException('Para cambiar de local entra con tu correo y contraseña.');
+    }
+    const target = await this.prisma.user.findFirst({
+      where: { accountId, restaurantId, role: 'DUENO', active: true, deletedAt: null },
+      include: { restaurant: { select: { suspendedAt: true } } },
     });
-    const authUser = toAuthUser(user, null);
-    return { ...(await this.tokens.issue(authUser, 'password')), user: authUser };
+    if (!target) throw new ForbiddenException('No tienes acceso a ese local.');
+    assertNotSuspended(target.restaurant);
+
+    // El refresh debe ser el de esta misma sesión (usuario y cuenta): se marca como usado.
+    const { count } = await this.prisma.refreshToken.updateMany({
+      where: {
+        tokenHash: sha256(refreshToken),
+        userId: auth.id,
+        accountId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      data: { revokedAt: new Date() },
+    });
+    if (count === 0) {
+      throw new UnauthorizedException('Tu sesión terminó. Vuelve a iniciar sesión.');
+    }
+    await this.prisma.$transaction([
+      this.prisma.account.update({
+        where: { id: accountId },
+        data: { lastRestaurantId: restaurantId },
+      }),
+      this.prisma.user.update({ where: { id: target.id }, data: { lastLoginAt: new Date() } }),
+    ]);
+    const authUser = toAuthUser(target, null, accountId);
+    return {
+      ...(await this.tokens.issue(authUser, 'password')),
+      user: authUser,
+      locales: await this.accounts.locales(accountId),
+    };
   }
 
   async linkDevice(owner: AuthUser, name: string): Promise<LinkDeviceResponse> {
@@ -158,9 +248,10 @@ export class AuthService {
     });
     if (!user) throw new UnauthorizedException('Tu usuario ya no está activo.');
     assertNotSuspended(user.restaurant);
+    const accountId = auth.accountId && auth.accountId === user.accountId ? auth.accountId : null;
     const r = user.restaurant;
     return {
-      user: toAuthUser(user, auth.deviceId),
+      user: toAuthUser(user, auth.deviceId, accountId),
       restaurant: {
         id: r.id,
         name: r.name,
@@ -178,6 +269,7 @@ export class AuthService {
       },
       // Solo el dueño ve el estado de la suscripción (para el aviso de vencimiento).
       subscription: user.role === 'DUENO' ? subscriptionOf(r.plan, r.paidUntil) : null,
+      locales: accountId ? await this.accounts.locales(accountId) : [],
     };
   }
 }

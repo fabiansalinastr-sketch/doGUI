@@ -9,6 +9,7 @@ import { useOutbox } from '@/offline/outbox';
 import { getSupport, setSupport } from '@/lib/support';
 import { WebOrdersButton } from '@/components/WebOrdersButton';
 import { SubscriptionNotice } from '@/components/SubscriptionNotice';
+import { LocalSwitcher } from '@/components/LocalSwitcher';
 
 /** Encabezado común: restaurante, usuario y "Cambiar usuario" (vuelve al PIN). */
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
@@ -121,6 +122,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             ))}
           </nav>
         )}
+        <LocalSwitcher />
         {me.restaurant.businessType !== 'TIENDA' &&
           ['DUENO', 'CAJERO', 'MESERO', 'SUPERVISOR'].includes(me.user.role) && <WebOrdersButton />}
         {/* El dueño salta entre mesero, cocina, caja y administración: un toque lo lleva a su panel. */}

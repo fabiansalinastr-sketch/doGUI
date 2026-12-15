@@ -127,9 +127,15 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
     const reactivate = !!r.suspendedAt && r.suspendedReason === SUSPENSION_POR_PAGO;
     // Comprador de la factura de doGui: el negocio, con el correo de su dueño.
     const owner = await this.prisma.user.findFirst({
-      where: { restaurantId, role: 'DUENO', active: true, deletedAt: null, email: { not: null } },
+      where: {
+        restaurantId,
+        role: 'DUENO',
+        active: true,
+        deletedAt: null,
+        accountId: { not: null },
+      },
       orderBy: { createdAt: 'asc' },
-      select: { email: true },
+      select: { account: { select: { email: true } } },
     });
 
     const [payment, updated] = await this.prisma.$transaction([
@@ -147,7 +153,7 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
           sellerId: r.sellerId,
           commissionKind: commission.kind,
           commissionCents: commission.cents,
-          ...buyerOf(r, owner?.email ?? null),
+          ...buyerOf(r, owner?.account?.email ?? null),
         },
       }),
       this.prisma.restaurant.update({
@@ -290,8 +296,8 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
       },
       include: {
         users: {
-          where: { role: 'DUENO', active: true, deletedAt: null, email: { not: null } },
-          select: { name: true, email: true },
+          where: { role: 'DUENO', active: true, deletedAt: null, accountId: { not: null } },
+          select: { name: true, account: { select: { email: true } } },
         },
       },
     });
@@ -302,7 +308,7 @@ export class SubscriptionsService implements OnApplicationBootstrap, OnApplicati
         try {
           for (const u of r.users) {
             await this.mailer.send({
-              to: u.email!,
+              to: u.account!.email,
               toName: u.name,
               fromName: 'doGui',
               subject: `Tu plan de doGui vence el ${fecha(r.paidUntil!)}`,

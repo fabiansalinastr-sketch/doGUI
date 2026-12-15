@@ -119,6 +119,8 @@ export interface PlatformCreateRestaurantResponse {
   ownerEmail: string;
   /** Se muestra una sola vez: entrégala al dueño. */
   generatedPassword: string | null;
+  /** El correo ya tenía cuenta en doGui: el local se agregó a ella y la clave no cambia. */
+  joinedExistingAccount: boolean;
 }
 
 export interface PlatformSuspendRequest {

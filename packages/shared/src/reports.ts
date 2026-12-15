@@ -318,3 +318,35 @@ export interface DeliveryReportDto extends DateRange {
   byZone: { zone: string; orders: number; revenueCents: number; shippingCents: number }[];
   byDriver: { name: string; deliveries: number; avgRoadMinutes: number | null }[];
 }
+
+// ─────────────────────────── Consolidado (varios locales) ───────────────────────────
+
+/** Ventas de un local de la cuenta del dueño en el periodo. */
+export interface ConsolidatedLocalDto {
+  id: string;
+  name: string;
+  businessType: 'RESTAURANTE' | 'TIENDA';
+  suspended: boolean;
+  /** Restaurante: cuentas pagadas. Tienda: ventas no anuladas. */
+  salesCents: number;
+  /** Restaurante: pedidos cobrados. Tienda: ventas. */
+  orders: number;
+  avgTicketCents: number;
+  byMethod: Record<PayMethod, number>;
+}
+
+export interface ConsolidatedDailyRow {
+  date: string;
+  salesCents: number;
+  /** Ventas del día por local (id → centavos). */
+  byLocal: Record<string, number>;
+}
+
+/** Reporte consolidado de todos los locales de la cuenta del dueño. */
+export interface ConsolidatedReportDto extends DateRange {
+  days: number;
+  totals: { salesCents: number; orders: number; avgTicketCents: number };
+  byMethod: Record<PayMethod, number>;
+  locales: ConsolidatedLocalDto[];
+  daily: ConsolidatedDailyRow[];
+}

@@ -45,8 +45,11 @@ async function main(): Promise<void> {
   try {
     // Solo se borra el restaurante de ejemplo anterior; los restaurantes reales se conservan.
     const demoEmails = DEMO_USERS.flatMap((u) => (u.email ? [u.email] : []));
-    const conflict = await prisma.user.findFirst({
-      where: { email: { in: demoEmails }, restaurant: { slug: { not: DEMO_RESTAURANT.slug } } },
+    const conflict = await prisma.account.findFirst({
+      where: {
+        email: { in: demoEmails },
+        users: { some: { restaurant: { slug: { not: DEMO_RESTAURANT.slug } } } },
+      },
       select: { email: true },
     });
     if (conflict) {
@@ -79,8 +82,17 @@ async function main(): Promise<void> {
           restaurantId,
           name: u.name,
           role: u.role,
-          email: u.email ?? null,
-          passwordHash: u.password ? await hashSecret(u.password) : null,
+          accountId: u.email
+            ? (
+                await prisma.account.create({
+                  data: {
+                    email: u.email,
+                    name: u.name,
+                    passwordHash: u.password ? await hashSecret(u.password) : null,
+                  },
+                })
+              ).id
+            : null,
           pinHash: await hashSecret(u.pin),
           pinLookup: pinLookup(pepper, restaurantId, u.pin),
         },

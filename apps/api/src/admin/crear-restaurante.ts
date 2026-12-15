@@ -133,6 +133,11 @@ async function main(): Promise<void> {
     console.log('\n✔ Restaurante creado.\n');
     console.log(`  Identificador: ${r.slug}`);
     console.log(`  Dueño entra con: ${r.ownerEmail}`);
+    if (r.joinedExistingAccount) {
+      console.log(
+        '  (Ese correo ya tenía cuenta: el local se agregó a ella y la clave no cambia.)',
+      );
+    }
     if (r.generatedPassword) {
       console.log(`  Contraseña temporal: ${r.generatedPassword}`);
       console.log(

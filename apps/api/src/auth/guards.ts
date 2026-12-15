@@ -37,7 +37,14 @@ export class JwtAuthGuard implements CanActivate {
     }
     try {
       const p = await this.jwt.verifyAsync<JwtPayload>(token);
-      req.user = { id: p.sub, restaurantId: p.rid, role: p.role, name: p.name, deviceId: p.did };
+      req.user = {
+        id: p.sub,
+        restaurantId: p.rid,
+        role: p.role,
+        name: p.name,
+        deviceId: p.did,
+        accountId: p.aid ?? null,
+      };
       return true;
     } catch {
       throw new UnauthorizedException('Tu sesión expiró. Vuelve a iniciar sesión.');

@@ -760,7 +760,9 @@ function CreateRestaurantModal({
         }
       >
         <p className="text-slate-300">
-          Entrega estos datos al dueño. La contraseña no se vuelve a mostrar.
+          {result.joinedExistingAccount
+            ? 'Ese correo ya tenía cuenta en doGui: el local se agregó a ella. El dueño entra con su contraseña de siempre y elige el local.'
+            : 'Entrega estos datos al dueño. La contraseña no se vuelve a mostrar.'}
         </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl bg-slate-950 p-4">
           <dt className="text-slate-400">Correo</dt>

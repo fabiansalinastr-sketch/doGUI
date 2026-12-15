@@ -1,12 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type AuthUser, type DeleteResult, type UserDto } from '@dogui/shared';
 import { Prisma, type User } from '@prisma/client';
+import { AccountsService } from '../auth/accounts.service';
 import { hashSecret, pinLookup } from '../auth/crypto';
 import { TokensService } from '../auth/tokens.service';
 import { type Env } from '../config/env';
@@ -14,15 +16,19 @@ import { requireRestaurantId } from '../tenancy/tenant-context';
 import { TenantPrismaService } from '../tenancy/tenant-prisma.service';
 import { type CreateUserDto, type UpdateUserDto } from './users.dto';
 
-export function toUserDto(u: User): UserDto {
+/** El correo y la clave son de la cuenta del dueño (Account), no del usuario del local. */
+const WITH_ACCOUNT = { account: { select: { email: true, passwordHash: true } } } as const;
+type UserWithAccount = User & { account: { email: string; passwordHash: string | null } | null };
+
+export function toUserDto(u: UserWithAccount): UserDto {
   return {
     id: u.id,
     name: u.name,
     role: u.role,
-    email: u.email,
+    email: u.account?.email ?? null,
     active: u.active,
     hasPin: u.pinHash !== null,
-    hasPassword: u.passwordHash !== null,
+    hasPassword: !!u.account?.passwordHash,
     lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
     createdAt: u.createdAt.toISOString(),
     deletedAt: u.deletedAt?.toISOString() ?? null,
@@ -39,10 +45,12 @@ export class UsersService {
     private readonly tp: TenantPrismaService,
     private readonly tokens: TokensService,
     private readonly config: ConfigService<Env, true>,
+    private readonly accounts: AccountsService,
   ) {}
 
   async list(): Promise<UserDto[]> {
     const users = await this.tp.db.user.findMany({
+      include: WITH_ACCOUNT,
       orderBy: [{ active: 'desc' }, { role: 'asc' }, { name: 'asc' }],
     });
     return users.map(toUserDto);
@@ -54,7 +62,7 @@ export class UsersService {
 
   async create(dto: CreateUserDto): Promise<UserDto> {
     if (dto.role === 'DUENO') {
-      if (!dto.email || !dto.password) {
+      if (!dto.email) {
         throw new BadRequestException('El dueño necesita correo y contraseña para iniciar sesión.');
       }
     } else {
@@ -64,21 +72,29 @@ export class UsersService {
       }
     }
     const restaurantId = requireRestaurantId();
-    const passwordHash = dto.password ? await this.hash(dto.password) : null;
+    // Si el correo ya tiene cuenta en doGui, este local se agrega a esa cuenta (su clave no cambia).
+    const account = dto.email
+      ? await this.accounts.forNewOwner(dto.email, dto.name, dto.password)
+      : null;
     const pin = dto.pin ? await this.pinFields(restaurantId, dto.pin) : {};
-    const user = await this.save(() =>
-      this.tp.db.user.create({
-        data: {
-          restaurantId,
-          name: dto.name,
-          role: dto.role,
-          email: dto.email ?? null,
-          passwordHash,
-          ...pin,
-        },
-      }),
-    );
-    return toUserDto(user);
+    try {
+      const user = await this.save(() =>
+        this.tp.db.user.create({
+          data: {
+            restaurantId,
+            name: dto.name,
+            role: dto.role,
+            accountId: account?.accountId ?? null,
+            ...pin,
+          },
+          include: WITH_ACCOUNT,
+        }),
+      );
+      return toUserDto(user);
+    } catch (e) {
+      if (account && !account.existing) await this.accounts.pruneIfOrphan(account.accountId);
+      throw e;
+    }
   }
 
   async update(id: string, dto: UpdateUserDto, actor: AuthUser): Promise<UserDto> {
@@ -96,12 +112,6 @@ export class UsersService {
       const owners = await this.tp.db.user.count({ where: { role: 'DUENO', active: true } });
       if (owners <= 1) throw new ConflictException('Debe quedar al menos un dueño activo.');
     }
-    if (nextRole === 'DUENO' && !(dto.email ?? current.email)) {
-      throw new BadRequestException('El dueño necesita correo y contraseña para iniciar sesión.');
-    }
-    if (nextRole === 'DUENO' && !dto.password && !current.passwordHash) {
-      throw new BadRequestException('Asigna una contraseña al dueño.');
-    }
     if (nextRole !== 'DUENO' && (dto.email || dto.password)) {
       throw new BadRequestException('Solo el dueño inicia sesión con correo y contraseña.');
     }
@@ -110,17 +120,62 @@ export class UsersService {
       name: dto.name,
       role: dto.role,
       active: dto.active,
-      email: dto.email,
     };
-    if (dto.password) data.passwordHash = await this.hash(dto.password);
     if (dto.pin) Object.assign(data, await this.pinFields(restaurantId, dto.pin));
-    // Al dejar de ser dueño, la contraseña ya no sirve.
-    if (nextRole !== 'DUENO' && current.role === 'DUENO') {
-      data.email = null;
-      data.passwordHash = null;
-    }
 
-    const user = await this.save(() => this.tp.db.user.update({ where: { id }, data }));
+    // Correo y clave son de la cuenta, que puede tener otros locales.
+    let accountId = current.accountId;
+    const newEmail = dto.email && dto.email !== current.account?.email ? dto.email : undefined;
+    let newAccount = false;
+    if (nextRole === 'DUENO' && accountId) {
+      if (
+        (newEmail || dto.password) &&
+        !(await this.accounts.canManage(accountId, restaurantId, actor.accountId))
+      ) {
+        throw new ForbiddenException(
+          'Ese dueño también maneja otros locales: solo él puede cambiar su correo o su contraseña.',
+        );
+      }
+    } else if (nextRole === 'DUENO') {
+      if (!dto.email) {
+        throw new BadRequestException('El dueño necesita correo y contraseña para iniciar sesión.');
+      }
+      const acc = await this.accounts.forNewOwner(
+        dto.email,
+        dto.name ?? current.name,
+        dto.password,
+      );
+      accountId = acc.accountId;
+      newAccount = !acc.existing;
+      data.accountId = accountId;
+    }
+    // Al dejar de ser dueño, la cuenta ya no le da acceso a este local.
+    const leavesAccount = nextRole !== 'DUENO' && current.accountId !== null;
+    if (leavesAccount) data.accountId = null;
+
+    let user: UserWithAccount;
+    try {
+      user = await this.save(() =>
+        this.tp.db.user.update({ where: { id }, data, include: WITH_ACCOUNT }),
+      );
+    } catch (e) {
+      if (newAccount) await this.accounts.pruneIfOrphan(accountId);
+      throw e;
+    }
+    if (nextRole === 'DUENO' && accountId && accountId === current.accountId) {
+      if (newEmail) await this.accounts.setEmail(accountId, newEmail);
+      if (dto.password) {
+        await this.accounts.setPassword(accountId, dto.password);
+        // La clave nueva vale en todos sus locales: se cierran todas sus sesiones.
+        for (const uid of await this.accounts.userIds(accountId)) {
+          if (uid !== id) await this.tokens.revokeAllForUser(uid);
+        }
+      }
+      if (newEmail || dto.password) {
+        user = (await this.tp.db.user.findUnique({ where: { id }, include: WITH_ACCOUNT }))!;
+      }
+    }
+    if (leavesAccount) await this.accounts.pruneIfOrphan(current.accountId);
 
     // Cambios que invalidan las sesiones abiertas de ese usuario.
     if (
@@ -153,26 +208,40 @@ export class UsersService {
         this.tp.db.refreshToken.deleteMany({ where: { userId: id } }),
         this.tp.db.user.delete({ where: { id } }),
       ]);
+      await this.accounts.pruneIfOrphan(user.accountId);
       return { result: 'BORRADO' };
     } catch (e) {
       if (!isInUse(e)) throw e;
     }
     await this.tp.db.user.update({
       where: { id },
-      // Sin PIN: ese PIN queda libre para otra persona.
-      data: { active: false, deletedAt: new Date(), pinHash: null, pinLookup: null },
+      // Sin PIN: ese PIN queda libre para otra persona. Sin cuenta: su correo ya no entra aquí.
+      data: {
+        active: false,
+        deletedAt: new Date(),
+        pinHash: null,
+        pinLookup: null,
+        accountId: null,
+      },
     });
+    await this.accounts.pruneIfOrphan(user.accountId);
     return { result: 'OCULTO' };
   }
 
   /** Recuperar un usuario eliminado: vuelve inactivo y sin PIN (hay que asignarle uno). */
   async restore(id: string): Promise<UserDto> {
     await this.find(id);
-    return toUserDto(await this.tp.db.user.update({ where: { id }, data: { deletedAt: null } }));
+    return toUserDto(
+      await this.tp.db.user.update({
+        where: { id },
+        data: { deletedAt: null },
+        include: WITH_ACCOUNT,
+      }),
+    );
   }
 
-  private async find(id: string): Promise<User> {
-    const user = await this.tp.db.user.findUnique({ where: { id } });
+  private async find(id: string): Promise<UserWithAccount> {
+    const user = await this.tp.db.user.findUnique({ where: { id }, include: WITH_ACCOUNT });
     if (!user) throw new NotFoundException('No se encontró el usuario.');
     return user;
   }
@@ -187,7 +256,7 @@ export class UsersService {
   }
 
   /** Traduce las violaciones de unicidad a mensajes claros. */
-  private async save(op: () => Promise<User>): Promise<User> {
+  private async save<T>(op: () => Promise<T>): Promise<T> {
     try {
       return await op();
     } catch (e) {
@@ -198,7 +267,9 @@ export class UsersService {
             'Ese PIN ya lo usa otra persona del restaurante. Elige otro.',
           );
         }
-        if (target.includes('email')) throw new ConflictException('Ese correo ya está registrado.');
+        if (target.includes('accountId')) {
+          throw new ConflictException('Ese correo ya es dueño de este local.');
+        }
       }
       throw e;
     }

@@ -37,6 +37,8 @@ export interface NewRestaurantResult {
   ownerEmail: string;
   /** Solo si se generó: hay que entregarla al dueño (no se guarda en claro). */
   generatedPassword: string | null;
+  /** El correo ya tenía cuenta: el local se unió a ella y el dueño entra con su clave de siempre. */
+  joinedExistingAccount: boolean;
 }
 
 export class ProvisioningError extends Error {
@@ -120,9 +122,9 @@ export async function createRestaurant(
   const input = normalizeInput(raw);
   const email = input.owner.email;
 
-  if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) {
-    throw new ProvisioningError(`Ya existe un usuario con el correo ${email}.`);
-  }
+  // Si el correo ya tiene cuenta, el local nuevo se une a ella (un dueño con varios locales):
+  // conserva su contraseña y entra con la misma cuenta.
+  const existing = await prisma.account.findUnique({ where: { email }, select: { id: true } });
 
   // Slug único: el-dorado, el-dorado-2, el-dorado-3…
   const base = input.slug ?? slugify(input.name);
@@ -140,8 +142,10 @@ export async function createRestaurant(
   let slug = base;
   for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
 
-  const generatedPassword = input.owner.password ? null : temporaryPassword();
-  const passwordHash = await hashSecret(input.owner.password ?? generatedPassword!);
+  const generatedPassword = existing || input.owner.password ? null : temporaryPassword();
+  const passwordHash = existing
+    ? null
+    : await hashSecret(input.owner.password ?? generatedPassword!);
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -157,13 +161,15 @@ export async function createRestaurant(
           ...DEFAULT_SETTINGS,
         },
       });
+      const accountId =
+        existing?.id ??
+        (await tx.account.create({ data: { email, passwordHash, name: input.owner.name } })).id;
       const owner = await tx.user.create({
         data: {
           restaurantId: restaurant.id,
           name: input.owner.name,
           role: 'DUENO',
-          email,
-          passwordHash,
+          accountId,
           pinHash: input.owner.pin ? await hashSecret(input.owner.pin) : null,
           pinLookup: input.owner.pin ? pinLookup(pepper, restaurant.id, input.owner.pin) : null,
         },
@@ -182,6 +188,7 @@ export async function createRestaurant(
         ownerId: owner.id,
         ownerEmail: email,
         generatedPassword,
+        joinedExistingAccount: !!existing,
       };
     });
   } catch (e) {
@@ -255,6 +262,8 @@ export async function deleteRestaurants(prisma: PrismaClient, ids: string[]): Pr
         );
       }
       await tx.restaurant.deleteMany({ where: { id: { in: ids } } });
+      // Cuentas que se quedaron sin ningún local: ya no sirven para entrar.
+      await tx.account.deleteMany({ where: { users: { none: {} } } });
     },
     { timeout: 120_000 },
   );

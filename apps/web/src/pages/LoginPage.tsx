@@ -2,6 +2,7 @@ import { homeFor } from '@dogui/shared';
 import { ArrowLeft, ConciergeBell, type LucideIcon, Package } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { localesOf } from '@/auth/locales';
 import { useAuth } from '@/auth/useAuth';
 import { Splash } from '@/components/Splash';
 import { ApiError } from '@/lib/api';
@@ -46,7 +47,11 @@ export function LoginPage() {
   const last = readLastMode();
 
   if (status === 'cargando') return <Splash />;
-  if (me) return <Navigate to={homeFor(me.user.role, me.restaurant.businessType)} replace />;
+  if (me) {
+    const to =
+      localesOf(me).length > 1 ? '/locales' : homeFor(me.user.role, me.restaurant.businessType);
+    return <Navigate to={to} replace />;
+  }
 
   function choose(m: Mode) {
     setMode(m);
@@ -63,9 +68,10 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await login(email, password);
-      // «/» lleva a la pantalla de inicio que corresponde al negocio y al rol.
-      navigate('/', { replace: true });
+      const session = await login(email, password);
+      // Con varios locales, primero elige en cuál trabajar. Si no, «/» lleva a la pantalla de
+      // inicio que corresponde al negocio y al rol.
+      navigate(localesOf(session).length > 1 ? '/locales' : '/', { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo iniciar sesión.');
     } finally {

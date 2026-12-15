@@ -168,10 +168,10 @@ export class SubscriptionInvoicesService {
         restaurant: {
           include: {
             users: {
-              where: { role: 'DUENO', active: true, deletedAt: null, email: { not: null } },
+              where: { role: 'DUENO', active: true, deletedAt: null, accountId: { not: null } },
               orderBy: { createdAt: 'asc' },
               take: 1,
-              select: { email: true },
+              select: { account: { select: { email: true } } },
             },
           },
         },
@@ -181,7 +181,7 @@ export class SubscriptionInvoicesService {
     if (p.electronic) throw new BadRequestException('Este pago ya tiene su factura.');
     await this.prisma.subscriptionPayment.update({
       where: { id: p.id },
-      data: buyerOf(p.restaurant, p.restaurant.users[0]?.email ?? null),
+      data: buyerOf(p.restaurant, p.restaurant.users[0]?.account?.email ?? null),
     });
     return this.issue(p.id);
   }

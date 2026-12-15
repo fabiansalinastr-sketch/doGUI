@@ -39,7 +39,8 @@ export interface ResetResult {
 }
 
 /**
- * Cambia la contraseña de un dueño (por correo o por id) y cierra sus sesiones abiertas.
+ * Cambia la contraseña de la cuenta de un dueño (por correo o por id de uno de sus usuarios) y
+ * cierra sus sesiones abiertas en todos sus locales.
  * Lo usan el comando `usuario:clave` y el panel de la plataforma.
  */
 export async function resetOwnerPassword(
@@ -51,52 +52,71 @@ export async function resetOwnerPassword(
   if (password !== undefined && password.length < 8) {
     throw new ProvisioningError('La contraseña debe tener al menos 8 caracteres.');
   }
-  const where = 'email' in who ? { email: who.email.trim().toLowerCase() } : { id: who.userId };
-  if ('email' in who && !where.email) {
+  const email = 'email' in who ? who.email.trim().toLowerCase() : null;
+  if ('email' in who && !email) {
     throw new ProvisioningError('Indica el correo del dueño con --correo.');
   }
-  const user = await prisma.user.findUnique({
-    where,
-    include: { restaurant: { select: { name: true } } },
-  });
-  if (!user) {
-    throw new ProvisioningError(
-      'email' in who
-        ? `No existe ningún usuario con el correo ${where.email}.`
-        : 'No se encontró el usuario.',
-    );
-  }
-  if (!user.email) throw new ProvisioningError('Ese usuario no tiene correo para iniciar sesión.');
-  if (user.role !== 'DUENO') {
+  // La clave es de la cuenta: vale para todos los locales del dueño.
+  const target =
+    'userId' in who
+      ? await prisma.user.findUnique({
+          where: { id: who.userId },
+          include: { restaurant: { select: { name: true } }, account: true },
+        })
+      : null;
+  if ('userId' in who && !target) throw new ProvisioningError('No se encontró el usuario.');
+  if (target && target.role !== 'DUENO') {
     throw new ProvisioningError('Ese usuario no es dueño (los empleados entran con PIN).');
   }
+  const account = target
+    ? target.account
+    : await prisma.account.findUnique({ where: { email: email! } });
+  if (!account) {
+    throw new ProvisioningError(
+      target
+        ? 'Ese usuario no tiene correo para iniciar sesión.'
+        : `No existe ningún usuario con el correo ${email}.`,
+    );
+  }
+  const users = await prisma.user.findMany({
+    where: { accountId: account.id, role: 'DUENO' },
+    include: { restaurant: { select: { name: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
+  if (users.length === 0) {
+    throw new ProvisioningError('Ese usuario no es dueño (los empleados entran con PIN).');
+  }
+  // Si estaba desactivado, se reactiva: quien restablece la clave quiere que pueda entrar. Con
+  // varios locales solo se reactiva el indicado (otro socio pudo desactivarlo en su local).
+  const user = target ?? users[0]!;
+  const reactivate = target ? [target.id] : users.length === 1 ? [user.id] : [];
 
   const generatedPassword = password ? null : temporaryPassword();
   const passwordHash = await hashSecret(password ?? generatedPassword!);
-  const [, revoked] = await prisma.$transaction([
-    // Si estaba desactivado, se reactiva: quien restablece la clave quiere que pueda entrar.
-    prisma.user.update({ where: { id: user.id }, data: { passwordHash, active: true } }),
+  const [, , revoked] = await prisma.$transaction([
+    prisma.account.update({ where: { id: account.id }, data: { passwordHash } }),
+    prisma.user.updateMany({ where: { id: { in: reactivate } }, data: { active: true } }),
     prisma.refreshToken.updateMany({
-      where: { userId: user.id, revokedAt: null },
+      where: { userId: { in: users.map((u) => u.id) }, revokedAt: null },
       data: { revokedAt: new Date() },
     }),
   ]);
-  await prisma.domainEvent.create({
-    data: {
-      restaurantId: user.restaurantId,
+  await prisma.domainEvent.createMany({
+    data: users.map((u) => ({
+      restaurantId: u.restaurantId,
       type: DomainEventType.CLAVE_RESTABLECIDA,
       payload: {
-        userId: user.id,
+        userId: u.id,
         via: options.via ?? 'comando',
         ...(options.adminEmail ? { adminEmail: options.adminEmail } : {}),
       },
       actorId: null,
-    },
+    })),
   });
   return {
     userName: user.name,
-    restaurantName: user.restaurant.name,
-    email: user.email,
+    restaurantName: users.map((u) => u.restaurant.name).join(', '),
+    email: account.email,
     generatedPassword,
     sessionsClosed: revoked.count,
   };

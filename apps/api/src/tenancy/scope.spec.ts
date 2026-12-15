@@ -164,4 +164,9 @@ describe('modelos de la plataforma', () => {
   it('un restaurante no puede leer las cuentas de administrador de doGui', () => {
     expect(() => scopeArgs('PlatformAdmin', 'findMany', {}, A)).toThrow(TenantViolationError);
   });
+  it('las cuentas de dueño (varios locales) no se tocan con el cliente filtrado', () => {
+    for (const op of ['findMany', 'findUnique', 'update', 'create', 'deleteMany']) {
+      expect(() => scopeArgs('Account', op, {}, A)).toThrow(TenantViolationError);
+    }
+  });
 });

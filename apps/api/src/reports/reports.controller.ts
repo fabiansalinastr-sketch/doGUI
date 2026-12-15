@@ -1,12 +1,16 @@
 import { Controller, Get, Module, Query } from '@nestjs/common';
 import {
+  type AuthUser,
+  type ConsolidatedReportDto,
   type DeliveryReportDto,
   type KitchenReportDto,
   type LiveReportDto,
   type PeriodReportDto,
 } from '@dogui/shared';
 import { IsString, Matches } from 'class-validator';
-import { Roles } from '../auth/decorators';
+import { AuthModule } from '../auth/auth.module';
+import { CurrentUser, Roles } from '../auth/decorators';
+import { ConsolidatedService } from './consolidated.service';
 import { ReportsService } from './reports.service';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -25,7 +29,19 @@ class PeriodQuery {
 @Roles('DUENO')
 @Controller('reports')
 export class ReportsController {
-  constructor(private readonly reports: ReportsService) {}
+  constructor(
+    private readonly reports: ReportsService,
+    private readonly consolidated: ConsolidatedService,
+  ) {}
+
+  /** Todos los locales de la cuenta del dueño (solo si entró con su correo y contraseña). */
+  @Get('consolidated')
+  consolidatedReport(
+    @CurrentUser() user: AuthUser,
+    @Query() q: PeriodQuery,
+  ): Promise<ConsolidatedReportDto> {
+    return this.consolidated.report(user, { from: q.from, to: q.to });
+  }
 
   @Get('live')
   live(): Promise<LiveReportDto> {
@@ -48,5 +64,9 @@ export class ReportsController {
   }
 }
 
-@Module({ controllers: [ReportsController], providers: [ReportsService] })
+@Module({
+  imports: [AuthModule],
+  controllers: [ReportsController],
+  providers: [ReportsService, ConsolidatedService],
+})
 export class ReportsModule {}

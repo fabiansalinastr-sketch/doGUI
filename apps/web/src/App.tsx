@@ -11,6 +11,7 @@ import { enablePush } from './lib/push';
 import { LoginPage } from './pages/LoginPage';
 import { NoEncontradoPage } from './pages/NoEncontradoPage';
 import { PinPage } from './pages/PinPage';
+import { LocalesPage } from './pages/LocalesPage';
 import { DevicesSection } from './components/DevicesSection';
 
 // Cada pantalla se descarga cuando se abre (el cliente de la carta no baja la caja ni el panel).
@@ -215,6 +216,14 @@ export function App() {
               element={
                 <RequireAuth roles={['DUENO']}>
                   <VincularPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/locales"
+              element={
+                <RequireAuth roles={['DUENO']}>
+                  <LocalesPage />
                 </RequireAuth>
               }
             />

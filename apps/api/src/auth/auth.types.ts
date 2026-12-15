@@ -8,6 +8,8 @@ export interface JwtPayload {
   role: Role;
   name: string;
   did: string | null;
+  /** Cuenta del dueño si entró con correo y contraseña (ver AuthUser.accountId). */
+  aid?: string | null;
 }
 
 export interface AuthenticatedRequest extends Request {

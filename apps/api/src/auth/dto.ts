@@ -1,5 +1,14 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, Length, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -12,6 +21,21 @@ export class LoginDto {
   @MinLength(1, { message: 'Ingresa tu contraseña.' })
   @MaxLength(200)
   password: string;
+
+  /** Local en el que entrar (si la cuenta tiene varios). Sin él: el último usado. */
+  @IsOptional()
+  @IsUUID('all', { message: 'El local no es válido.' })
+  restaurantId?: string;
+}
+
+export class SwitchLocalDto {
+  @IsUUID('all', { message: 'El local no es válido.' })
+  restaurantId: string;
+
+  @IsString({ message: 'Falta el token de sesión.' })
+  @MinLength(20)
+  @MaxLength(200)
+  refreshToken: string;
 }
 
 export class PinLoginDto {

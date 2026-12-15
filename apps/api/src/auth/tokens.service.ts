@@ -43,6 +43,7 @@ export class TokensService {
       role: user.role,
       name: user.name,
       did: user.deviceId,
+      aid: user.accountId ?? null,
     };
     const expiresIn = this.config.get('ACCESS_TOKEN_TTL_SECONDS', { infer: true });
     const accessToken = await this.jwt.signAsync(payload, { expiresIn });
@@ -57,6 +58,7 @@ export class TokensService {
         restaurantId: user.restaurantId,
         userId: user.id,
         deviceId: user.deviceId,
+        accountId: user.accountId ?? null,
         tokenHash: sha256(refreshToken),
         expiresAt: new Date(Date.now() + ttlMs),
       },
@@ -100,6 +102,9 @@ export class TokensService {
       role: stored.user.role,
       restaurantId: stored.user.restaurantId,
       deviceId: stored.deviceId,
+      // Si el dueño dejó de tener esa cuenta en este local, la sesión ya no es de la cuenta.
+      accountId:
+        stored.accountId && stored.accountId === stored.user.accountId ? stored.accountId : null,
     };
     const kind: SessionKind = stored.deviceId ? 'pin' : 'password';
     return { tokens: await this.issue(user, kind), user };

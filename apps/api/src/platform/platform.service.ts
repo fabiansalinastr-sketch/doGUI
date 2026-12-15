@@ -107,7 +107,7 @@ export class PlatformService {
           restaurantId: true,
           name: true,
           role: true,
-          email: true,
+          account: { select: { email: true } },
           active: true,
           lastLoginAt: true,
           // Solo se pide si existe, nunca el valor.
@@ -168,7 +168,7 @@ export class PlatformService {
           .map((u) => ({
             id: u.id,
             name: u.name,
-            email: u.email,
+            email: u.account?.email ?? null,
             hasPin: u.pinHash !== null,
             active: u.active,
             lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
@@ -261,6 +261,7 @@ export class PlatformService {
         slug: r.slug,
         ownerEmail: r.ownerEmail,
         generatedPassword: r.generatedPassword,
+        joinedExistingAccount: r.joinedExistingAccount,
       };
     } catch (e) {
       if (e instanceof ProvisioningError) {

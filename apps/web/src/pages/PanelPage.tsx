@@ -1,9 +1,11 @@
 import { Bike, ChefHat, NotebookPen, Settings2, Wallet } from 'lucide-react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { CashHistory } from './panel/CashHistory';
+import { ConsolidatedSection } from './panel/ConsolidatedSection';
 import { KitchenSection } from './panel/KitchenSection';
 import { LiveSection } from './panel/LiveSection';
 import { PeriodSection } from './panel/PeriodSection';
+import { localesOf } from '@/auth/locales';
 import { useAuth } from '@/auth/useAuth';
 import { AppShell } from '@/components/AppShell';
 import { DevicesSection } from '@/components/DevicesSection';
@@ -22,6 +24,7 @@ const TABS = [
   { id: 'cocina', label: 'Cocina' },
   { id: 'caja', label: 'Cierres de caja' },
   { id: 'dispositivos', label: 'Dispositivos' },
+  { id: 'locales', label: 'Mis locales' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -30,7 +33,9 @@ export function PanelPage() {
   const [params, setParams] = useSearchParams();
   // El panel de restaurante no aplica a una tienda: su inicio es /tienda.
   if (me?.restaurant.businessType === 'TIENDA') return <Navigate to="/tienda" replace />;
-  const tab: TabId = TABS.find((t) => t.id === params.get('vista'))?.id ?? 'ventas';
+  // «Mis locales» (consolidado) solo aparece si la cuenta tiene más de un local.
+  const tabs = TABS.filter((t) => t.id !== 'locales' || localesOf(me).length > 1);
+  const tab: TabId = tabs.find((t) => t.id === params.get('vista'))?.id ?? 'ventas';
   return (
     <AppShell title="Panel del dueño">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5">
@@ -50,9 +55,9 @@ export function PanelPage() {
         <div
           role="tablist"
           aria-label="Secciones del panel"
-          className="flex gap-1 border-b border-slate-800"
+          className="flex gap-1 overflow-x-auto border-b border-slate-800"
         >
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -78,6 +83,7 @@ export function PanelPage() {
         {tab === 'cocina' && <KitchenSection />}
         {tab === 'caja' && <CashHistory />}
         {tab === 'dispositivos' && <DevicesSection />}
+        {tab === 'locales' && <ConsolidatedSection />}
       </div>
     </AppShell>
   );

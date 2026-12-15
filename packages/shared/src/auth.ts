@@ -28,6 +28,25 @@ export interface AuthUser {
   restaurantId: string;
   /** Dispositivo compartido desde el que inició sesión con PIN (null si fue con contraseña). */
   deviceId: string | null;
+  /**
+   * Cuenta con la que entró (correo y contraseña). Solo esas sesiones pueden cambiar de local y
+   * ver el consolidado; null con PIN o al «entrar como dueño» desde la plataforma.
+   */
+  accountId?: string | null;
+}
+
+/** Un local (restaurante o tienda) de la cuenta del dueño. */
+export interface LocalSummary {
+  id: string;
+  name: string;
+  businessType: 'RESTAURANTE' | 'TIENDA';
+  /** Suspendido por la plataforma: aparece en la lista pero no se puede entrar. */
+  suspended: boolean;
+}
+
+export interface SwitchLocalRequest {
+  restaurantId: string;
+  refreshToken: string;
 }
 
 export interface AuthTokens {
@@ -39,6 +58,8 @@ export interface AuthTokens {
 
 export interface LoginResponse extends AuthTokens {
   user: AuthUser;
+  /** Locales de la cuenta (solo al entrar con correo y contraseña o al cambiar de local). */
+  locales?: LocalSummary[];
 }
 
 export interface LinkDeviceResponse {
@@ -70,6 +91,8 @@ export interface MeResponse {
   restaurant: RestaurantSummary;
   /** Suscripción a doGui: solo para el dueño (null para el resto del personal). */
   subscription: SubscriptionDto | null;
+  /** Locales de su cuenta, para el selector de local (vacío si no entró con su cuenta). */
+  locales: LocalSummary[];
 }
 
 export interface UserDto {

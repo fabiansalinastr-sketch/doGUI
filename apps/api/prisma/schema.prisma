@@ -298,14 +298,33 @@ model Restaurant {
   @@map("restaurants")
 }
 
+/// Cuenta de dueño: inicia sesión con correo y contraseña. Una cuenta puede tener varios
+/// locales: en cada uno tiene su propio User (rol DUENO) unido por accountId. Los tokens se
+/// emiten siempre para UN local (el User de ese local), así el aislamiento por restaurante no
+/// cambia; solo el login, el cambio de local y el reporte consolidado leen la cuenta.
+model Account {
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique
+  passwordHash     String?
+  name             String
+  /// Último local en el que entró (el login lo abre por defecto).
+  lastRestaurantId String?   @db.Uuid
+  lastLoginAt      DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+
+  users User[]
+
+  @@map("accounts")
+}
+
 model User {
   id           String  @id @default(uuid()) @db.Uuid
   restaurantId String  @db.Uuid
   name         String
   role         Role
-  /// Solo el dueño inicia sesión con correo y contraseña.
-  email        String? @unique
-  passwordHash String?
+  /// Solo el dueño inicia sesión con correo y contraseña: los de su cuenta (Account).
+  accountId    String? @db.Uuid
   /// bcrypt del PIN (verificación).
   pinHash      String?
   /// HMAC-SHA256(pepper, restaurantId:PIN): permite buscar al usuario por PIN y garantizar
@@ -320,6 +339,7 @@ model User {
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  account    Account?   @relation(fields: [accountId], references: [id], onDelete: SetNull)
 
   devicesLinked          Device[]             @relation("DeviceLinkedBy")
   refreshTokens          RefreshToken[]
@@ -356,6 +376,8 @@ model User {
   ingredientPurchases    IngredientPurchase[] @relation("IngredientPurchaseBy")
 
   @@unique([restaurantId, pinLookup])
+  /// Una cuenta tiene a lo sumo un usuario por local.
+  @@unique([accountId, restaurantId])
   @@index([restaurantId, role])
   @@map("users")
 }
@@ -413,6 +435,9 @@ model RefreshToken {
   restaurantId String    @db.Uuid
   userId       String    @db.Uuid
   deviceId     String?   @db.Uuid
+  /// Sesión abierta con la cuenta (correo y contraseña): solo estas pueden cambiar de local y
+  /// ver el reporte consolidado. null en sesiones con PIN o de «entrar como dueño» (plataforma).
+  accountId    String?   @db.Uuid
   tokenHash    String    @unique
   expiresAt    DateTime  @db.Timestamptz(3)
   revokedAt    DateTime? @db.Timestamptz(3)

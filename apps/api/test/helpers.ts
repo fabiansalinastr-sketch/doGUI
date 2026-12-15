@@ -52,8 +52,13 @@ export async function createTestRestaurant(
         restaurantId: restaurant.id,
         name,
         role,
-        email: email ?? null,
-        passwordHash: email ? await hashSecret(PASSWORD) : null,
+        accountId: email
+          ? (
+              await prisma.account.create({
+                data: { email, name, passwordHash: await hashSecret(PASSWORD) },
+              })
+            ).id
+          : null,
         pinHash: await hashSecret(pin),
         pinLookup: pinLookup(pepper, restaurant.id, pin),
       },

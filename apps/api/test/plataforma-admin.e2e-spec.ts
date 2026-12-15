@@ -104,11 +104,22 @@ describe('Plataforma doGui (e2e)', () => {
       .send({ email: ownerEmail, password: res.generatedPassword })
       .expect(200);
 
-    await http()
-      .post('/api/plataforma/restaurantes')
-      .set(asAdmin())
-      .send({ name: 'Otro', ownerName: 'Xavier Mora', ownerEmail })
-      .expect(409);
+    // Mismo correo: el segundo local se agrega a la cuenta del dueño (la plataforma cobra por local).
+    const second = (
+      await http()
+        .post('/api/plataforma/restaurantes')
+        .set(asAdmin())
+        .send({ name: 'Otro', ownerName: 'Luis Vera', ownerEmail })
+        .expect(201)
+    ).body as PlatformCreateRestaurantResponse;
+    created.push(second.restaurantId);
+    expect(second).toMatchObject({ joinedExistingAccount: true, generatedPassword: null });
+    expect(
+      await prisma.restaurant.findUniqueOrThrow({
+        where: { id: second.restaurantId },
+        select: { plan: true },
+      }),
+    ).toEqual({ plan: 'PRUEBA' });
     await http()
       .post('/api/plataforma/restaurantes')
       .set(asAdmin())

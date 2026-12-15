@@ -5,6 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { type Env } from '../config/env';
 import { TenantInterceptor } from '../tenancy/tenant.interceptor';
+import { AccountsService } from './accounts.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { DevicesController } from './devices.controller';
@@ -34,12 +35,13 @@ import { TokensService } from './tokens.service';
   providers: [
     AuthService,
     TokensService,
+    AccountsService,
     // Orden: límite de peticiones → autenticación → rol. Luego el contexto de restaurante.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
   ],
-  exports: [TokensService, JwtModule],
+  exports: [TokensService, AccountsService, JwtModule],
 })
 export class AuthModule {}

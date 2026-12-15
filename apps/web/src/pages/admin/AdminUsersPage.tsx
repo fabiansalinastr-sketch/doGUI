@@ -297,14 +297,17 @@ export function AdminUsersPage() {
               </Field>
               <Field
                 label={isNew ? 'Contraseña' : 'Nueva contraseña (opcional)'}
-                hint="Mínimo 8 caracteres."
+                hint={
+                  isNew
+                    ? 'Mínimo 8 caracteres. Si el correo ya tiene cuenta en doGui, este local se agrega a esa cuenta y su contraseña no cambia.'
+                    : 'Mínimo 8 caracteres. Es la de su cuenta: vale en todos sus locales.'
+                }
               >
                 {(id) => (
                   <TextInput
                     id={id}
                     type="password"
                     autoComplete="new-password"
-                    required={isNew}
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
                   />

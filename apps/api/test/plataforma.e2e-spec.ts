@@ -94,12 +94,29 @@ describe('Alta de restaurantes (e2e)', () => {
     expect(owner.pinLookup).not.toBeNull();
   });
 
-  it('no repite correos y genera identificadores únicos', async () => {
-    const first = await create({ name: `Doble ${tag}` });
+  it('genera identificadores únicos y un correo repetido agrega el local a su cuenta', async () => {
+    const first = await create({ name: `Doble ${tag}`, password: 'ClaveSegura2026' });
     const second = await create({ name: `Doble ${tag}` });
     expect(second.slug).toBe(`${first.slug}-2`);
-    await expect(create({ email: first.ownerEmail })).rejects.toThrow(/Ya existe un usuario/);
-    await expect(create({ email: other.owner.email })).rejects.toThrow(/Ya existe un usuario/);
+    expect(first.joinedExistingAccount).toBe(false);
+
+    // Mismo correo: no se crea otra cuenta ni cambia la clave (aunque se indique otra).
+    const third = await create({ email: first.ownerEmail, password: 'OtraClave2026' });
+    expect(third).toMatchObject({ joinedExistingAccount: true, generatedPassword: null });
+    const login = (
+      await http()
+        .post('/api/auth/login')
+        .send({ email: first.ownerEmail, password: 'ClaveSegura2026' })
+        .expect(200)
+    ).body as LoginResponse;
+    expect(login.locales?.map((l) => l.id).sort()).toEqual(
+      [first.restaurantId, third.restaurantId].sort(),
+    );
+    await http()
+      .post('/api/auth/login')
+      .send({ email: first.ownerEmail, password: 'OtraClave2026' })
+      .expect(401);
+    expect(await prisma.account.count({ where: { email: first.ownerEmail } })).toBe(1);
   });
 
   it('el dueño nuevo no ve nada de otros restaurantes', async () => {
