@@ -1460,3 +1460,23 @@ Para los negocios que ya no funcionan, la plataforma tiene dos pasos, en este or
   Esos pagos son la contabilidad de doGui (facturas emitidas) y la base de las comisiones de los
   vendedores. Un cliente que pagó se queda archivado. El borrado queda en el log de la API con el
   correo del administrador, porque el historial del negocio se borra con él.
+
+## Vender sin lector de códigos
+
+Para vender sin un lector USB o Bluetooth, sea un vendedor o la caja, «Vender» tiene tres ayudas:
+
+- **Cámara continua**: `CameraScanner` acepta `continuous`. En «Vender», la cámara queda abierta
+  y cada código se agrega con un pitido (agudo si entró, grave si no) y un mensaje sobre la
+  imagen. El botón «Listo (n)» cuenta las prendas agregadas.
+  - Para no sumar dos veces la misma prenda, un código igual se ignora mientras siga a la vista
+    y hasta 1,5 s después de dejar de verse. Para sumar otra igual se aparta el celular.
+  - Tras cada lectura hay una pausa de 0,7 s.
+  - «Entrada de mercadería» sigue cerrando la cámara al leer, porque ahí se cuenta cantidad.
+- **Catálogo con fotos** (botón con cuadrícula): las prendas por categoría, con foto, precio y
+  stock, las que tienen stock primero. Al tocar una se elige talla y color, igual que en la
+  búsqueda. Se abre o cierra por equipo (`localStorage`). Desde el catálogo el cursor no vuelve
+  al buscador, para que en el celular no salga el teclado encima.
+- **Números del código**: con 4 dígitos o más, la búsqueda también encuentra las variantes
+  cuyo código los contiene. Sirve si la etiqueta no se lee y se escriben a mano, por ejemplo,
+  los últimos números. La lista muestra la talla, el color y el código. Si coincide una sola
+  variante, Enter la agrega directo.

@@ -1,11 +1,13 @@
 import {
   ArrowLeftRight,
   Camera,
+  LayoutGrid,
   Lock,
   Minus,
   Percent,
   Plus,
   ScanLine,
+  Shirt,
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
@@ -21,7 +23,7 @@ import {
   variantLabel,
 } from '@dogui/shared';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
-import { CameraScanner } from '@/components/CameraScanner';
+import { CameraScanner, type ScanResult } from '@/components/CameraScanner';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { ErrorText, Field, Modal, Select, TextInput } from '@/components/ui';
@@ -52,6 +54,13 @@ interface Discount {
  * Vender en caja: se escanea cada prenda (un lector USB escribe el código y presiona Enter) o se
  * busca por nombre; se cobra con el mismo cobro de siempre y el stock se descuenta solo.
  */
+const CATALOG_KEY = 'dogui.venderCatalogo';
+
+/** El código de la variante contiene esos números (escritos a mano, p. ej. los últimos). */
+function codeHas(v: ProductVariantDto, digits: string): boolean {
+  return v.barcode.includes(digits);
+}
+
 export function VenderPage({ seller = false }: { seller?: boolean }) {
   const { me } = useAuth();
   // Vendedor: arma la venta y la manda a caja como ticket (no cobra ni necesita caja abierta).
@@ -74,6 +83,9 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
   const [choosing, setChoosing] = useState<ProductDto | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [camera, setCamera] = useState(false);
+  // Catálogo con fotos para tocar las prendas (sin lector ni nombres). Se recuerda en el equipo.
+  const [catalog, setCatalog] = useState(() => localStorage.getItem(CATALOG_KEY) === '1');
+  const [category, setCategory] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   // Un id por venta: si se corta la conexión y se reintenta, no se cobra dos veces.
@@ -102,14 +114,31 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
   }, [cambioId, orig.data, returns]);
 
   const term = normalize(q.trim());
+  // Números del código escritos a mano (etiqueta que la cámara no lee): basta con los últimos.
+  const digits = /^\d{4,}$/.test(term) ? term : null;
   const matches = useMemo(
     () =>
       term
-        ? (products.data ?? []).filter((p) =>
-            normalize(`${p.name} ${p.brand ?? ''} ${p.categoryName ?? ''}`).includes(term),
+        ? (products.data ?? []).filter(
+            (p) =>
+              normalize(`${p.name} ${p.brand ?? ''} ${p.categoryName ?? ''}`).includes(term) ||
+              (digits !== null && p.variants.some((v) => v.active && codeHas(v, digits))),
           )
         : [],
-    [products.data, term],
+    [products.data, term, digits],
+  );
+  /** Prendas del catálogo: con stock primero, de la categoría elegida. */
+  const categories = useMemo(() => {
+    const names = new Set<string>();
+    for (const p of products.data ?? []) if (p.categoryName) names.add(p.categoryName);
+    return [...names].sort((a, b) => a.localeCompare(b, 'es'));
+  }, [products.data]);
+  const catalogItems = useMemo(
+    () =>
+      (products.data ?? [])
+        .filter((p) => category === null || p.categoryName === category)
+        .sort((a, b) => Number(b.totalStock > 0) - Number(a.totalStock > 0)),
+    [products.data, category],
   );
 
   const totals = useMemo(() => {
@@ -140,12 +169,14 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
   const newGross = cart.reduce((sum, l) => sum + l.variant.priceCents * l.quantity, 0);
   const shortBy = cambioId ? Math.max(0, credit - newGross) : 0;
 
-  function add(p: ProductDto, v: ProductVariantDto) {
+  /** Suma una unidad. Devuelve el problema (sin stock) o null si se agregó. */
+  function add(p: ProductDto, v: ProductVariantDto): string | null {
     setProblem(null);
     const inCart = cart.find((l) => l.variant.id === v.id)?.quantity ?? 0;
     if (inCart + 1 > v.stock) {
-      setProblem(`No hay más de ${p.name} ${variantLabel(v)}: quedan ${Math.max(v.stock, 0)}.`);
-      return;
+      const msg = `No hay más de ${p.name} ${variantLabel(v)}: quedan ${Math.max(v.stock, 0)}.`;
+      setProblem(msg);
+      return msg;
     }
     setCart((c) =>
       inCart
@@ -155,7 +186,9 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
     setQ('');
     setChoosing(null);
     // El cursor vuelve al buscador: la siguiente prenda se escanea sin tocar la pantalla.
-    document.getElementById('vender-scan')?.focus();
+    // Desde el catálogo no: en el celular abriría el teclado encima de las prendas.
+    if (!catalog) document.getElementById('vender-scan')?.focus();
+    return null;
   }
 
   /** Enter: código exacto → suma 1; un solo producto → elegir talla y color. */
@@ -169,7 +202,10 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
     }
     for (const p of products.data ?? []) {
       const v = p.variants.find((x) => x.active && x.barcode === code);
-      if (v) return add(p, v);
+      if (v) {
+        add(p, v);
+        return;
+      }
     }
     if (matches.length === 1) return pick(matches[0]!);
     setProblem(
@@ -179,20 +215,34 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
     );
   }
 
-  /** Código leído con la cámara: solo vale el código exacto de una prenda. */
-  function onCameraCode(code: string) {
-    setCamera(false);
+  /**
+   * Código leído con la cámara (queda abierta para la siguiente prenda): solo vale el código
+   * exacto de una prenda. Devuelve qué pasó, para mostrarlo sobre la cámara.
+   */
+  function onCameraCode(code: string): ScanResult {
     for (const p of products.data ?? []) {
       const v = p.variants.find((x) => x.active && x.barcode === code);
-      if (v) return add(p, v);
+      if (v) {
+        const err = add(p, v);
+        return err ? { ok: false, text: err } : { ok: true, text: `${p.name} ${variantLabel(v)}` };
+      }
     }
-    setQ(code);
-    setProblem(`El código ${code} no es de ninguna prenda activa.`);
+    const msg = `El código ${code} no es de ninguna prenda activa.`;
+    setProblem(msg);
+    return { ok: false, text: msg };
   }
 
   function pick(p: ProductDto) {
-    const sellable = p.variants.filter((v) => v.active && v.stock > 0);
-    if (sellable.length === 1) return add(p, sellable[0]!);
+    let sellable = p.variants.filter((v) => v.active && v.stock > 0);
+    // Buscada por los números de su código: si coincide una sola talla y color, va directo.
+    if (digits) {
+      const byCode = sellable.filter((v) => codeHas(v, digits));
+      if (byCode.length > 0) sellable = byCode;
+    }
+    if (sellable.length === 1) {
+      add(p, sellable[0]!);
+      return;
+    }
     setChoosing(p);
   }
 
@@ -483,8 +533,8 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
                 setQ(e.target.value);
                 setProblem(null);
               }}
-              placeholder="Escanea la prenda o escribe su nombre"
-              aria-label="Código o nombre de la prenda"
+              placeholder="Código o nombre"
+              aria-label="Código, nombre o números del código de la prenda"
               autoFocus
             />
             <button
@@ -499,11 +549,28 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
               <Camera className="h-5 w-5" aria-hidden />
               <span className="hidden sm:inline">Cámara</span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !catalog;
+                setCatalog(next);
+                localStorage.setItem(CATALOG_KEY, next ? '1' : '0');
+              }}
+              className={`${catalog ? 'btn-primary' : 'btn-secondary'} shrink-0`}
+              aria-pressed={catalog}
+              aria-label="Catálogo con fotos"
+            >
+              <LayoutGrid className="h-5 w-5" aria-hidden />
+              <span className="hidden sm:inline">Catálogo</span>
+            </button>
             <button type="submit" className="btn-secondary shrink-0">
-              <ScanLine className="h-5 w-5" aria-hidden /> Agregar
+              <ScanLine className="h-5 w-5" aria-hidden />
+              <span className="hidden sm:inline">Agregar</span>
             </button>
           </form>
-          {camera && <CameraScanner onCode={onCameraCode} onClose={() => setCamera(false)} />}
+          {camera && (
+            <CameraScanner continuous onCode={onCameraCode} onClose={() => setCamera(false)} />
+          )}
           <ErrorText>{problem ?? products.error}</ErrorText>
 
           {choosing && (
@@ -551,8 +618,18 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
                     disabled={p.totalStock === 0}
                     className="flex w-full items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-3 text-left ring-1 ring-slate-800 hover:ring-brand-500 disabled:opacity-50"
                   >
-                    <span className="font-semibold">{p.name}</span>
-                    <span className="text-slate-400">
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{p.name}</span>
+                      {digits && (
+                        <span className="block text-sm text-slate-400">
+                          {p.variants
+                            .filter((v) => v.active && codeHas(v, digits))
+                            .map((v) => `${variantLabel(v)} · ${v.barcode}`)
+                            .join(' · ')}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-slate-400">
                       {formatCents(p.priceCents)} ·{' '}
                       {p.totalStock > 0 ? `${p.totalStock} disp.` : 'Agotado'}
                     </span>
@@ -560,6 +637,70 @@ export function VenderPage({ seller = false }: { seller?: boolean }) {
                 </li>
               ))}
             </ul>
+          )}
+
+          {catalog && !choosing && !term && (
+            <section aria-label="Catálogo" className="flex flex-col gap-3">
+              {categories.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+                  {[null, ...categories].map((c) => (
+                    <button
+                      key={c ?? 'todas'}
+                      type="button"
+                      aria-pressed={category === c}
+                      onClick={() => setCategory(c)}
+                      className={`min-h-touch shrink-0 rounded-full px-4 text-base font-semibold ${
+                        category === c
+                          ? 'bg-brand-500 text-white'
+                          : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                      }`}
+                    >
+                      {c ?? 'Todas'}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {catalogItems.length === 0 ? (
+                <p className="text-slate-400">No hay prendas en esta categoría.</p>
+              ) : (
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                  {catalogItems.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => pick(p)}
+                        disabled={p.totalStock === 0}
+                        className="flex w-full flex-col overflow-hidden rounded-2xl bg-slate-900 text-left ring-1 ring-slate-800 transition-shadow hover:ring-brand-500 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        <span className="relative block aspect-square w-full bg-slate-800">
+                          {p.photoUrl ? (
+                            <img
+                              src={p.photoUrl}
+                              alt=""
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Shirt
+                              className="absolute inset-0 m-auto h-10 w-10 text-slate-600"
+                              aria-hidden
+                            />
+                          )}
+                        </span>
+                        <span className="flex flex-col gap-0.5 p-2.5">
+                          <span className="line-clamp-2 font-semibold leading-snug">{p.name}</span>
+                          <span className="text-sm text-slate-400">
+                            {formatCents(p.priceCents)} ·{' '}
+                            {p.totalStock > 0 ? `${p.totalStock} disp.` : 'Agotado'}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
         </div>
 
