@@ -63,6 +63,7 @@ services:
     environment:
       LAN_IP: ${LAN_IP:-127.0.0.1}
       PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-}
+      TELEMETRIA_KEY: ${TELEMETRIA_KEY:-}
     ports:
       - '${HTTP_PORT:-80}:80'
       - '${HTTPS_PORT:-443}:443'
