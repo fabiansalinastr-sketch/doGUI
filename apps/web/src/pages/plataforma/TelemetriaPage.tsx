@@ -56,7 +56,9 @@ const PERIODOS: [number, string][] = [
 const NOMBRE_EVENTO: Record<string, string> = {
   OK: 'Latido',
   ARMADO: 'Sistema armado',
-  MOVIMIENTO: 'Movimiento o golpes',
+  GOLPE: 'Golpe',
+  MOVIMIENTO: 'Movimiento',
+  GOLPE_MOVIMIENTO: 'Golpe y movimiento',
   TAPA_ABIERTA: 'Caja abierta',
   SIN_CORRIENTE: 'Sin corriente',
   CORTE_ENERGIA: 'Corte de energía',
