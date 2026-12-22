@@ -10,6 +10,7 @@ export interface TelemetriaLecturaEntrada {
   rssi?: number | null;
   snr?: number | null;
   conBateria?: boolean;
+  tapaAbierta?: boolean | null;
   paquetes?: number | null;
 }
 
@@ -43,6 +44,8 @@ export interface TelemetriaResumen {
     rssi: number | null;
     snr: number | null;
     conBateria: boolean;
+    /** true = abierta, false = cerrada, null = el nodo no lo informa. */
+    tapaAbierta: boolean | null;
     paquetes: number | null;
   } | null;
   puntos: TelemetriaPunto[];
@@ -73,6 +76,7 @@ export class TelemetriaService {
         rssi: e.rssi ?? null,
         snr: e.snr ?? null,
         onBattery: e.conBateria ?? false,
+        lidOpen: e.tapaAbierta ?? null,
         packets: e.paquetes ?? null,
       },
     });
@@ -143,6 +147,7 @@ export class TelemetriaService {
             rssi: ultimaFila.rssi,
             snr: ultimaFila.snr,
             conBateria: ultimaFila.onBattery,
+            tapaAbierta: ultimaFila.lidOpen,
             paquetes: ultimaFila.packets,
           }
         : null,

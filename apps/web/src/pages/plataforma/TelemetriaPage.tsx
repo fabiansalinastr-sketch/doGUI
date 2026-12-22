@@ -1,4 +1,12 @@
-import { ArrowLeft, BatteryWarning, Radio, Thermometer, Zap } from 'lucide-react';
+import {
+  ArrowLeft,
+  BatteryWarning,
+  DoorClosed,
+  DoorOpen,
+  Radio,
+  Thermometer,
+  Zap,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { ErrorText, Select } from '@/components/ui';
@@ -20,6 +28,8 @@ interface Ultima {
   rssi: number | null;
   snr: number | null;
   conBateria: boolean;
+  /** true = tapa abierta, false = cerrada, null = el nodo no lo informa. */
+  tapaAbierta: boolean | null;
   paquetes: number | null;
 }
 interface Punto {
@@ -356,7 +366,7 @@ export function TelemetriaPage() {
 
       {u && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
             <Dato
               icono={Radio}
               etiqueta="Último dato"
@@ -381,6 +391,17 @@ export function TelemetriaPage() {
               valor={u.conBateria ? 'Con batería' : 'Con red'}
               nota={`Señal ${num(u.rssi, 0)} dBm · ${u.paquetes ?? '—'} paquetes`}
               alerta={u.conBateria}
+            />
+            <Dato
+              icono={u.tapaAbierta ? DoorOpen : DoorClosed}
+              etiqueta="Tapa de la caja"
+              valor={u.tapaAbierta === null ? 'Sin dato' : u.tapaAbierta ? 'ABIERTA' : 'Cerrada'}
+              nota={
+                u.tapaAbierta === null
+                  ? 'El nodo aún no informa su estado'
+                  : `Según el último dato, ${hace(u.t, ahora)}`
+              }
+              alerta={u.tapaAbierta === true}
             />
           </div>
 
