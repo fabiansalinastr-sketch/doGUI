@@ -61,6 +61,9 @@ const PlatformLoginPage = lazy(() =>
 const PlatformPage = lazy(() =>
   import('./pages/plataforma/PlatformPages').then((m) => ({ default: m.PlatformPage })),
 );
+const TelemetriaPage = lazy(() =>
+  import('./pages/plataforma/TelemetriaPage').then((m) => ({ default: m.TelemetriaPage })),
+);
 const OrderComposerPage = lazy(() =>
   import('./pages/mesero/OrderComposerPage').then((m) => ({ default: m.OrderComposerPage })),
 );
@@ -211,6 +214,7 @@ export function App() {
             {/* Administración de doGui: sesión aparte, no depende de un restaurante. */}
             <Route path="/plataforma/login" element={<PlatformLoginPage />} />
             <Route path="/plataforma" element={<PlatformPage />} />
+            <Route path="/plataforma/trafo" element={<TelemetriaPage />} />
             <Route
               path="/vincular"
               element={

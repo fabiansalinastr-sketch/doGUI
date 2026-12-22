@@ -1756,3 +1756,22 @@ model SaleTicket {
   @@index([restaurantId, status])
   @@map("sale_tickets")
 }
+
+/// Lecturas del monitor de transformador (receptor LoRa). Módulo aislado: ver docs/telemetria.md
+/// para quitarlo. No tiene relación con los negocios (restaurantes/tiendas).
+model TelemetryReading {
+  id        String   @id @default(uuid()) @db.Uuid
+  deviceId  String   @map("device_id")
+  event     String
+  tempC     Float?   @map("temp_c")
+  currentL1 Float?   @map("current_l1")
+  currentL2 Float?   @map("current_l2")
+  rssi      Float?
+  snr       Float?
+  onBattery Boolean  @default(false) @map("on_battery")
+  packets   Int?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([deviceId, createdAt])
+  @@map("telemetry_readings")
+}
