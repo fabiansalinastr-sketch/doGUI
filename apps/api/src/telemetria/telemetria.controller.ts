@@ -47,6 +47,7 @@ class LecturaDto {
   @IsOptional() @IsNumber() @Min(-200) @Max(20) rssi?: number;
   @IsOptional() @IsNumber() @Min(-50) @Max(50) snr?: number;
   @IsOptional() @IsBoolean() conBateria?: boolean;
+  @IsOptional() @IsBoolean() tapaAbierta?: boolean;
   @IsOptional() @IsInt() @Min(0) paquetes?: number;
 }
 

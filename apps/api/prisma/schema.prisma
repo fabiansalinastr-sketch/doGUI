@@ -1769,6 +1769,8 @@ model TelemetryReading {
   rssi      Float?
   snr       Float?
   onBattery Boolean  @default(false) @map("on_battery")
+  /// true = tapa de la caja abierta; null = el nodo no lo informó.
+  lidOpen   Boolean?  @map("lid_open")
   packets   Int?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
