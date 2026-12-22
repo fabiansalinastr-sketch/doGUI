@@ -296,7 +296,8 @@ export function TelemetriaPage() {
     };
   }, [data]);
 
-  if (!session || sinSesion) return <Navigate to="/plataforma/login" replace />;
+  if (!session || sinSesion)
+    return <Navigate to="/plataforma/login" replace state={{ volver: '/plataforma/trafo' }} />;
 
   const hasta = ahora;
   const desde = ahora - horas * 3600 * 1000;

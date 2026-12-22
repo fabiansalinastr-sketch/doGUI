@@ -26,6 +26,7 @@ import {
   Check,
   Copy,
   DatabaseBackup,
+  Activity,
   KeyRound,
   LogIn,
   LogOut,
@@ -36,7 +37,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { LogoMark, Wordmark } from '@/components/Brand';
 import { StatTile } from '@/components/charts';
 import { ErrorText, Field, Modal, Select, TextArea, TextInput } from '@/components/ui';
@@ -77,16 +78,19 @@ function day(iso: string): string {
 
 export function PlatformLoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const action = useAction();
+  // Si venías de otra página de la plataforma (p. ej. /plataforma/trafo), vuelves a ella.
+  const volver = (location.state as { volver?: string } | null)?.volver ?? '/plataforma';
 
-  if (readPlatformSession()) return <Navigate to="/plataforma" replace />;
+  if (readPlatformSession()) return <Navigate to={volver} replace />;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const ok = await action.run(() => platformLogin(email.trim().toLowerCase(), password));
-    if (ok) navigate('/plataforma', { replace: true });
+    if (ok) navigate(volver, { replace: true });
   }
 
   return (
@@ -213,6 +217,10 @@ export function PlatformPage() {
           <h1 className="truncate text-lg font-bold leading-tight">Plataforma doGui</h1>
           <p className="truncate text-sm leading-tight text-slate-400">{session.admin.name}</p>
         </div>
+        <Link to="/plataforma/trafo" className="btn-secondary px-4 text-base">
+          <Activity className="h-5 w-5" aria-hidden />
+          Trafo
+        </Link>
         <button type="button" onClick={logout} className="btn-secondary px-4 text-base">
           <LogOut className="h-5 w-5" aria-hidden />
           Salir
