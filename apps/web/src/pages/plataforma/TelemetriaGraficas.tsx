@@ -620,3 +620,123 @@ export function HistorialTapa({
     </Marco>
   );
 }
+
+export interface Movimiento {
+  t: string;
+  tipo: 'GOLPE' | 'MOVIMIENTO' | 'GOLPE_MOVIMIENTO';
+}
+
+// Cada tipo tiene su carril y su forma: no depende solo del color.
+const CARRILES = [
+  { tipo: 'GOLPE', nombre: 'Golpe', color: '#fb923c' },
+  { tipo: 'MOVIMIENTO', nombre: 'Movimiento', color: '#38bdf8' },
+  { tipo: 'GOLPE_MOVIMIENTO', nombre: 'Ambos', color: '#ef4444' },
+] as const;
+
+function Marca({ tipo, x, y }: { tipo: Movimiento['tipo']; x: number; y: number }) {
+  const i = CARRILES.findIndex((c) => c.tipo === tipo);
+  const fill = CARRILES[i]!.color;
+  if (i === 0) return <circle cx={x} cy={y} r="7" fill={fill} stroke="#0f172a" strokeWidth="2" />;
+  const puntos =
+    i === 1
+      ? `${x},${y - 8} ${x + 8},${y} ${x},${y + 8} ${x - 8},${y}`
+      : `${x},${y - 9} ${x + 9},${y + 7} ${x - 9},${y + 7}`;
+  return <polygon points={puntos} fill={fill} stroke="#0f172a" strokeWidth="2" />;
+}
+
+/** Cuándo hubo golpes o movimientos, según lo que detectó el acelerómetro del nodo. */
+export function HistorialMovimiento({
+  movimientos,
+  desde,
+  hasta,
+}: {
+  movimientos: Movimiento[];
+  desde: number;
+  hasta: number;
+}) {
+  const H = 130;
+  const m = { l: 82, r: 12 };
+  const zoom = useZoom(desde, hasta);
+  const [ref, W] = useAncho();
+  const gesto = useGesto(zoom, W, m.l, m.r);
+  const { a, b } = zoom;
+  const x = (t: number) => m.l + ((t - a) / Math.max(1, b - a)) * (W - m.l - m.r);
+  const yDe = (tipo: Movimiento['tipo']) => 18 + CARRILES.findIndex((c) => c.tipo === tipo) * 32;
+
+  const lista = movimientos.map((v) => ({ ...v, ms: new Date(v.t).getTime() }));
+  const nombre = (tipo: Movimiento['tipo']) => CARRILES.find((c) => c.tipo === tipo)!.nombre;
+  // Solo se lee una marca si el cursor está a menos de 12 px de ella.
+  const cerca =
+    gesto.cursor === null
+      ? undefined
+      : lista
+          .filter((v) => Math.abs(x(v.ms) - gesto.cursor!) <= 12)
+          .sort((p, q) => Math.abs(x(p.ms) - gesto.cursor!) - Math.abs(x(q.ms) - gesto.cursor!))[0];
+
+  const lectura =
+    gesto.tCursor === null ? (
+      <span className="text-slate-500">{AYUDA}</span>
+    ) : (
+      <>
+        <strong>{fechaHora.format(new Date(cerca?.ms ?? gesto.tCursor))}</strong>
+        <span className="ml-3">{cerca ? nombre(cerca.tipo) : 'Sin movimiento'}</span>
+      </>
+    );
+
+  return (
+    <Marco titulo="Golpes y movimiento" zoom={zoom} lectura={lectura}>
+      <div ref={ref}>
+        <svg
+          width={W}
+          height={H}
+          className="block cursor-crosshair touch-pan-y select-none"
+          role="img"
+          aria-label={`Golpes y movimientos: ${lista.length} en el período`}
+          {...gesto.eventos}
+        >
+          {CARRILES.map((c) => (
+            <g key={c.tipo}>
+              <line x1={m.l} x2={W - m.r} y1={yDe(c.tipo)} y2={yDe(c.tipo)} stroke="#334155" />
+              <text x={m.l - 12} y={yDe(c.tipo) + 4} textAnchor="end" fontSize="11" fill="#cbd5e1">
+                {c.nombre}
+              </text>
+            </g>
+          ))}
+          <EjeTiempo a={a} b={b} x={x} y={H - 8} ancho={W} />
+          {gesto.cursor !== null && (
+            <line
+              x1={gesto.cursor}
+              x2={gesto.cursor}
+              y1={6}
+              y2={94}
+              stroke="#94a3b8"
+              strokeDasharray="3 3"
+            />
+          )}
+          {lista
+            .filter((v) => v.ms >= a && v.ms <= b)
+            .map((v) => (
+              <Marca key={`${v.t}-${v.tipo}`} tipo={v.tipo} x={x(v.ms)} y={yDe(v.tipo)} />
+            ))}
+          {gesto.seleccion && (
+            <rect
+              x={gesto.seleccion.x}
+              y={6}
+              width={gesto.seleccion.w}
+              height={88}
+              fill="#38bdf8"
+              opacity="0.2"
+            />
+          )}
+        </svg>
+      </div>
+      <p className="mt-2 text-sm text-slate-400">
+        {lista.length === 0
+          ? 'No se detectaron golpes ni movimientos en este período.'
+          : CARRILES.map(
+              (c) => `${c.nombre}: ${lista.filter((v) => v.tipo === c.tipo).length}`,
+            ).join(' · ')}
+      </p>
+    </Marco>
+  );
+}
