@@ -12,6 +12,7 @@ nodo (trafo) --LoRa--> receptor (casa) --HTTPS--> POST /api/telemetria/lecturas 
 ```
 
 - **Recepción:** `POST /api/telemetria/lecturas` con la cabecera `X-Telemetria-Key`. Responde `204`.
+- **Sin internet:** el receptor guarda las lecturas en su memoria (unos 10 días) y al volver las sube con `haceSegundos`, para que queden en su hora real.
   Sin `TELEMETRIA_KEY` en el servidor la ruta no existe (404): el módulo queda **apagado**.
 - **Gráficos:** `GET /api/plataforma/telemetria?dispositivo=TRAFO1&horas=24` (token de administrador).
   Página en `/plataforma/trafo`: último dato, temperatura, corrientes L1/L2, energía (red/batería),

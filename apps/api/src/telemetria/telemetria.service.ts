@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { momentoDeLectura } from './momento';
 import { movimientos, type Movimiento } from './movimientos';
 import { tramosTapa, type TramoTapa } from './tramos-tapa';
 
@@ -14,6 +15,7 @@ export interface TelemetriaLecturaEntrada {
   conBateria?: boolean;
   tapaAbierta?: boolean | null;
   paquetes?: number | null;
+  haceSegundos?: number;
 }
 
 export interface TelemetriaPunto {
@@ -72,6 +74,7 @@ export class TelemetriaService {
   async guardar(e: TelemetriaLecturaEntrada): Promise<void> {
     await this.prisma.telemetryReading.create({
       data: {
+        createdAt: momentoDeLectura(e.haceSegundos, new Date()),
         deviceId: e.dispositivo,
         event: e.evento,
         tempC: typeof e.tempC === 'number' && e.tempC > TEMP_SIN_SENSOR ? e.tempC : null,
