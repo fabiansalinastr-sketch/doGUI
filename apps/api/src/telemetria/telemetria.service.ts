@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { tramosTapa, type TramoTapa } from './tramos-tapa';
 
 export interface TelemetriaLecturaEntrada {
   dispositivo: string;
@@ -50,10 +51,11 @@ export interface TelemetriaResumen {
   } | null;
   puntos: TelemetriaPunto[];
   eventos: TelemetriaEvento[];
+  tapa: TramoTapa[];
 }
 
 /** Máximo de puntos por gráfico: más que esto no se distingue en pantalla. */
-const MAX_PUNTOS = 600;
+const MAX_PUNTOS = 2000;
 /** Los datos más viejos se borran solos para que la tabla no crezca sin límite. */
 const DIAS_CONSERVAR = 180;
 /** El sensor de temperatura sin conectar da -127: no es una lectura real. */
@@ -94,15 +96,26 @@ export class TelemetriaService {
     const elegido =
       dispositivo && dispositivos.includes(dispositivo) ? dispositivo : (dispositivos[0] ?? null);
     if (!elegido) {
-      return { dispositivos, dispositivo: null, horas, ultima: null, puntos: [], eventos: [] };
+      return {
+        dispositivos,
+        dispositivo: null,
+        horas,
+        ultima: null,
+        puntos: [],
+        eventos: [],
+        tapa: [],
+      };
     }
 
     const desde = new Date(Date.now() - horas * 3600 * 1000);
-    const filas = await this.prisma.telemetryReading.findMany({
-      where: { deviceId: elegido, createdAt: { gte: desde } },
-      orderBy: { createdAt: 'asc' },
-      take: 20000,
-    });
+    // Se piden las más nuevas primero: si se llega al tope, se pierden las viejas y no las de hoy.
+    const filas = (
+      await this.prisma.telemetryReading.findMany({
+        where: { deviceId: elegido, createdAt: { gte: desde } },
+        orderBy: { createdAt: 'desc' },
+        take: 50000,
+      })
+    ).reverse();
     const ultimaFila = await this.prisma.telemetryReading.findFirst({
       where: { deviceId: elegido },
       orderBy: { createdAt: 'desc' },
@@ -153,6 +166,7 @@ export class TelemetriaService {
         : null,
       puntos,
       eventos,
+      tapa: tramosTapa(filas, new Date()),
     };
   }
 }

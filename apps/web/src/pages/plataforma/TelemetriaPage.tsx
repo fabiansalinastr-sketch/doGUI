@@ -13,6 +13,7 @@ import { ErrorText, Select } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { errorMessage } from '@/hooks/useApi';
 import { platformFetch, readPlatformSession } from './platformApi';
+import { HistorialTapa, LineaTiempo, type TramoTapa } from './TelemetriaGraficas';
 
 /**
  * Monitor de transformador. Página aislada (módulo «telemetria»): ver docs/telemetria.md para
@@ -54,6 +55,8 @@ interface Resumen {
   ultima: Ultima | null;
   puntos: Punto[];
   eventos: Evento[];
+  /** Ausente si el servidor es anterior a la gráfica de la tapa. */
+  tapa?: TramoTapa[];
 }
 
 const PERIODOS: [number, string][] = [
@@ -82,18 +85,6 @@ const fechaHora = new Intl.DateTimeFormat('es-EC', {
   timeStyle: 'medium',
   timeZone: 'America/Guayaquil',
 });
-const horaCorta = new Intl.DateTimeFormat('es-EC', {
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'America/Guayaquil',
-});
-const diaHora = new Intl.DateTimeFormat('es-EC', {
-  day: '2-digit',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'America/Guayaquil',
-});
 
 function hace(iso: string, ahora: number): string {
   const s = Math.max(0, Math.round((ahora - new Date(iso).getTime()) / 1000));
@@ -104,138 +95,6 @@ function hace(iso: string, ahora: number): string {
 }
 
 const num = (v: number | null, d = 1) => (v === null ? '—' : v.toFixed(d));
-
-/** Escala «bonita» para el eje vertical: 4 marcas redondas que cubren los datos. */
-function escala(min: number, max: number): { lo: number; hi: number; marcas: number[] } {
-  if (!Number.isFinite(min) || !Number.isFinite(max)) return { lo: 0, hi: 1, marcas: [0, 1] };
-  if (max - min < 1e-9) {
-    min -= 1;
-    max += 1;
-  }
-  const bruto = (max - min) / 4;
-  const pot = 10 ** Math.floor(Math.log10(bruto));
-  const f = bruto / pot;
-  const paso = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pot;
-  const lo = Math.floor(min / paso) * paso;
-  const hi = Math.ceil(max / paso) * paso;
-  const marcas: number[] = [];
-  for (let v = lo; v <= hi + paso / 2; v += paso) marcas.push(Math.round(v * 1e6) / 1e6);
-  return { lo, hi, marcas };
-}
-
-interface Serie {
-  nombre: string;
-  color: string;
-  valores: (number | null)[];
-}
-
-/**
- * Gráfico de líneas en SVG. El eje horizontal es el tiempo real: si el nodo dejó de transmitir,
- * la línea se corta (hueco) en vez de unir los dos puntos como si no hubiera pasado nada.
- */
-function LineaTiempo({
-  titulo,
-  unidad,
-  puntos,
-  series,
-  desde,
-  hasta,
-  decimales = 1,
-}: {
-  titulo: string;
-  unidad: string;
-  puntos: Punto[];
-  series: Serie[];
-  desde: number;
-  hasta: number;
-  decimales?: number;
-}) {
-  const W = 720;
-  const H = 220;
-  const m = { l: 46, r: 12, t: 12, b: 26 };
-  const tiempos = puntos.map((p) => new Date(p.t).getTime());
-
-  const todos = series.flatMap((s) => s.valores).filter((v): v is number => v !== null);
-  const { lo, hi, marcas } = escala(
-    todos.length ? Math.min(...todos) : 0,
-    todos.length ? Math.max(...todos) : 1,
-  );
-  const x = (t: number) => m.l + ((t - desde) / Math.max(1, hasta - desde)) * (W - m.l - m.r);
-  const y = (v: number) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
-
-  // Hueco: más de 5 latidos seguidos sin llegar (o 5 minutos, lo que sea mayor).
-  const intervalos = tiempos.slice(1).map((t, i) => t - tiempos[i]!);
-  const tipico = intervalos.length
-    ? [...intervalos].sort((a, b) => a - b)[Math.floor(intervalos.length / 2)]!
-    : 60000;
-  const hueco = Math.max(5 * 60000, tipico * 5);
-
-  const trazos = series.map((s) => {
-    let d = '';
-    let ultimoT = -Infinity;
-    s.valores.forEach((v, i) => {
-      if (v === null) {
-        ultimoT = -Infinity;
-        return;
-      }
-      const t = tiempos[i]!;
-      d += `${t - ultimoT > hueco ? 'M' : 'L'}${x(t).toFixed(1)},${y(v).toFixed(1)} `;
-      ultimoT = t;
-    });
-    return d;
-  });
-
-  const rango = hasta - desde;
-  const fmtX = rango > 36 * 3600 * 1000 ? diaHora : horaCorta;
-  const ticksX = [0, 0.25, 0.5, 0.75, 1].map((f) => desde + f * rango);
-
-  return (
-    <figure className="min-w-0 rounded-2xl bg-slate-900 p-4">
-      <figcaption className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="mr-auto font-bold">
-          {titulo} <span className="font-normal text-slate-400">({unidad})</span>
-        </span>
-        {series.length > 1 &&
-          series.map((s) => (
-            <span key={s.nombre} className="flex items-center gap-1.5 text-sm text-slate-300">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
-              {s.nombre}
-            </span>
-          ))}
-      </figcaption>
-      {todos.length === 0 ? (
-        <p className="py-10 text-center text-slate-500">Sin datos en este período.</p>
-      ) : (
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={titulo}>
-          {marcas.map((v) => (
-            <g key={v}>
-              <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke="#334155" strokeWidth="1" />
-              <text x={m.l - 6} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#94a3b8">
-                {v.toFixed(decimales === 0 ? 0 : Math.abs(v) < 10 ? 1 : 0)}
-              </text>
-            </g>
-          ))}
-          {ticksX.map((t) => (
-            <text key={t} x={x(t)} y={H - 6} textAnchor="middle" fontSize="11" fill="#94a3b8">
-              {fmtX.format(new Date(t))}
-            </text>
-          ))}
-          {trazos.map((d, i) => (
-            <path
-              key={series[i]!.nombre}
-              d={d}
-              fill="none"
-              stroke={series[i]!.color}
-              strokeWidth="2"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          ))}
-        </svg>
-      )}
-    </figure>
-  );
-}
 
 function Dato({
   icono: Icono,
@@ -313,7 +172,9 @@ export function TelemetriaPage() {
 
   const hasta = ahora;
   const desde = ahora - horas * 3600 * 1000;
-  const puntos = data?.puntos ?? [];
+  const tiempos = (data?.puntos ?? []).map((p) => new Date(p.t).getTime());
+  // Cambiar de período o de equipo reinicia el zoom.
+  const vista = `${data?.dispositivo}-${horas}`;
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
@@ -405,26 +266,35 @@ export function TelemetriaPage() {
             />
           </div>
 
+          <HistorialTapa
+            key={`tapa-${vista}`}
+            tramos={data?.tapa ?? []}
+            desde={desde}
+            hasta={hasta}
+          />
           <LineaTiempo
+            key={`temp-${vista}`}
             titulo="Temperatura"
             unidad="°C"
-            puntos={puntos}
+            tiempos={tiempos}
             series={series.temp}
             desde={desde}
             hasta={hasta}
           />
           <LineaTiempo
+            key={`corriente-${vista}`}
             titulo="Corriente"
             unidad="A"
-            puntos={puntos}
+            tiempos={tiempos}
             series={series.corriente}
             desde={desde}
             hasta={hasta}
           />
           <LineaTiempo
+            key={`rssi-${vista}`}
             titulo="Señal LoRa"
             unidad="dBm"
-            puntos={puntos}
+            tiempos={tiempos}
             series={series.rssi}
             desde={desde}
             hasta={hasta}
