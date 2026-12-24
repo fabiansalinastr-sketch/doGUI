@@ -45,7 +45,7 @@ Cuerpo JSON de una lectura (todo menos `dispositivo` y `evento` es opcional):
 
 1. Borra la carpeta `apps/api/src/telemetria/`.
 2. En `apps/api/src/app.module.ts` quita el `import` y `TelemetriaModule` de `imports`.
-3. Borra `apps/web/src/pages/plataforma/TelemetriaPage.tsx` y, en `apps/web/src/App.tsx`, su
+3. Borra `apps/web/src/pages/plataforma/TelemetriaPage.tsx` y `TelemetriaGraficas.tsx` y, en `apps/web/src/App.tsx`, su
    `lazy(...)` y la ruta `/plataforma/trafo`.
 4. En `apps/api/prisma/schema.prisma` borra el modelo `TelemetryReading`.
 5. Crea una migración que elimine la tabla (Prisma no borra tablas por sí solo):
