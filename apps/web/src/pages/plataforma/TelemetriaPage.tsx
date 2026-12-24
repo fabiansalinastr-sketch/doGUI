@@ -13,7 +13,13 @@ import { ErrorText, Select } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { errorMessage } from '@/hooks/useApi';
 import { platformFetch, readPlatformSession } from './platformApi';
-import { HistorialTapa, LineaTiempo, type TramoTapa } from './TelemetriaGraficas';
+import {
+  HistorialMovimiento,
+  HistorialTapa,
+  LineaTiempo,
+  type Movimiento,
+  type TramoTapa,
+} from './TelemetriaGraficas';
 
 /**
  * Monitor de transformador. Página aislada (módulo «telemetria»): ver docs/telemetria.md para
@@ -57,6 +63,7 @@ interface Resumen {
   eventos: Evento[];
   /** Ausente si el servidor es anterior a la gráfica de la tapa. */
   tapa?: TramoTapa[];
+  movimientos?: Movimiento[];
 }
 
 const PERIODOS: [number, string][] = [
@@ -266,6 +273,12 @@ export function TelemetriaPage() {
             />
           </div>
 
+          <HistorialMovimiento
+            key={`mov-${vista}`}
+            movimientos={data?.movimientos ?? []}
+            desde={desde}
+            hasta={hasta}
+          />
           <HistorialTapa
             key={`tapa-${vista}`}
             tramos={data?.tapa ?? []}

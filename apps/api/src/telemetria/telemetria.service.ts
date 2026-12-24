@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { movimientos, type Movimiento } from './movimientos';
 import { tramosTapa, type TramoTapa } from './tramos-tapa';
 
 export interface TelemetriaLecturaEntrada {
@@ -52,6 +53,7 @@ export interface TelemetriaResumen {
   puntos: TelemetriaPunto[];
   eventos: TelemetriaEvento[];
   tapa: TramoTapa[];
+  movimientos: Movimiento[];
 }
 
 /** Máximo de puntos por gráfico: más que esto no se distingue en pantalla. */
@@ -104,6 +106,7 @@ export class TelemetriaService {
         puntos: [],
         eventos: [],
         tapa: [],
+        movimientos: [],
       };
     }
 
@@ -167,6 +170,7 @@ export class TelemetriaService {
       puntos,
       eventos,
       tapa: tramosTapa(filas, new Date()),
+      movimientos: movimientos(filas),
     };
   }
 }
