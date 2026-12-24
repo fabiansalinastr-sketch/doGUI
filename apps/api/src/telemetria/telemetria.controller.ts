@@ -49,6 +49,8 @@ class LecturaDto {
   @IsOptional() @IsBoolean() conBateria?: boolean;
   @IsOptional() @IsBoolean() tapaAbierta?: boolean;
   @IsOptional() @IsInt() @Min(0) paquetes?: number;
+  // Lecturas guardadas sin internet: cuántos segundos hace que ocurrieron (máximo 30 días).
+  @IsOptional() @IsInt() @Min(0) @Max(2592000) haceSegundos?: number;
 }
 
 class ResumenQuery {
