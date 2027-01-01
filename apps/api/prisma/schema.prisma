@@ -1772,6 +1772,10 @@ model TelemetryReading {
   /// true = tapa de la caja abierta; null = el nodo no lo informó.
   lidOpen   Boolean?  @map("lid_open")
   packets   Int?
+  /// Voltaje RMS (V), potencia activa total (W) y contador de energía del nodo (kWh).
+  voltage   Float?
+  powerW    Float?   @map("power_w")
+  energyKwh Float?   @map("energy_kwh")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([deviceId, createdAt])

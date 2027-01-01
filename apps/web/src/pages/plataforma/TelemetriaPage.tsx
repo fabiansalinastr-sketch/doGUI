@@ -3,7 +3,9 @@ import {
   BatteryWarning,
   DoorClosed,
   DoorOpen,
+  Gauge,
   Radio,
+  Sigma,
   Thermometer,
   Zap,
 } from 'lucide-react';
@@ -38,6 +40,10 @@ interface Ultima {
   /** true = tapa abierta, false = cerrada, null = el nodo no lo informa. */
   tapaAbierta: boolean | null;
   paquetes: number | null;
+  /** Ausentes o null si el nodo aún no mide voltaje. */
+  voltaje?: number | null;
+  potenciaW?: number | null;
+  energiaKwh?: number | null;
 }
 interface Punto {
   t: string;
@@ -45,6 +51,8 @@ interface Punto {
   corrienteL1: number | null;
   corrienteL2: number | null;
   rssi: number | null;
+  voltaje?: number | null;
+  potenciaW?: number | null;
 }
 interface Evento {
   t: string;
@@ -64,6 +72,7 @@ interface Resumen {
   /** Ausente si el servidor es anterior a la gráfica de la tapa. */
   tapa?: TramoTapa[];
   movimientos?: Movimiento[];
+  consumo?: { totalKwh: number | null; porDia: { dia: string; kwh: number }[] };
 }
 
 const PERIODOS: [number, string][] = [
@@ -171,11 +180,27 @@ export function TelemetriaPage() {
         { nombre: 'L2', color: '#a78bfa', valores: p.map((x) => x.corrienteL2) },
       ],
       rssi: [{ nombre: 'RSSI', color: '#4ade80', valores: p.map((x) => x.rssi) }],
+      voltaje: [{ nombre: 'Voltaje', color: '#facc15', valores: p.map((x) => x.voltaje ?? null) }],
+      potencia: [
+        {
+          nombre: 'Potencia',
+          color: '#f472b6',
+          valores: p.map((x) => ((x.potenciaW ?? null) === null ? null : x.potenciaW! / 1000)),
+        },
+      ],
     };
   }, [data]);
 
   if (!session || sinSesion)
     return <Navigate to="/plataforma/login" replace state={{ volver: '/plataforma/trafo' }} />;
+
+  const voltaje = u?.voltaje ?? null;
+  const potenciaW = u?.potenciaW ?? null;
+  const consumo = data?.consumo;
+  const mideEnergia = voltaje !== null || (consumo?.totalKwh ?? null) !== null;
+  // Potencia aparente (V × I) y factor de potencia, calculados con el último dato.
+  const va = voltaje === null ? null : voltaje * ((u?.corrienteL1 ?? 0) + (u?.corrienteL2 ?? 0));
+  const factor = va && potenciaW !== null ? Math.min(1, potenciaW / va) : null;
 
   const hasta = ahora;
   const desde = ahora - horas * 3600 * 1000;
@@ -255,7 +280,7 @@ export function TelemetriaPage() {
             />
             <Dato
               icono={BatteryWarning}
-              etiqueta="Energía"
+              etiqueta="Alimentación"
               valor={u.conBateria ? 'Con batería' : 'Con red'}
               nota={`Señal ${num(u.rssi, 0)} dBm · ${u.paquetes ?? '—'} paquetes`}
               alerta={u.conBateria}
@@ -272,6 +297,39 @@ export function TelemetriaPage() {
               alerta={u.tapaAbierta === true}
             />
           </div>
+
+          {mideEnergia && (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Dato
+                icono={Gauge}
+                etiqueta="Voltaje"
+                valor={voltaje === null ? '—' : `${num(voltaje)} V`}
+              />
+              <Dato
+                icono={Zap}
+                etiqueta="Potencia"
+                valor={potenciaW === null ? '—' : `${num(potenciaW / 1000, 2)} kW`}
+                nota={
+                  va === null
+                    ? undefined
+                    : `${num(va / 1000, 2)} kVA · FP ${factor === null ? '—' : num(factor, 2)}`
+                }
+              />
+              <Dato
+                icono={Sigma}
+                etiqueta="Consumo del período"
+                valor={
+                  (consumo?.totalKwh ?? null) === null ? '—' : `${num(consumo!.totalKwh, 2)} kWh`
+                }
+              />
+              <Dato
+                icono={Sigma}
+                etiqueta="Contador del nodo"
+                valor={(u.energiaKwh ?? null) === null ? '—' : `${num(u.energiaKwh!, 2)} kWh`}
+                nota="Acumulado, referencial"
+              />
+            </div>
+          )}
 
           <HistorialMovimiento
             key={`mov-${vista}`}
@@ -303,6 +361,46 @@ export function TelemetriaPage() {
             desde={desde}
             hasta={hasta}
           />
+          {mideEnergia && (
+            <>
+              <LineaTiempo
+                key={`voltaje-${vista}`}
+                titulo="Voltaje"
+                unidad="V"
+                tiempos={tiempos}
+                series={series.voltaje}
+                desde={desde}
+                hasta={hasta}
+              />
+              <LineaTiempo
+                key={`potencia-${vista}`}
+                titulo="Potencia activa"
+                unidad="kW"
+                tiempos={tiempos}
+                series={series.potencia}
+                desde={desde}
+                hasta={hasta}
+                decimales={2}
+              />
+              {consumo && consumo.porDia.length > 0 && (
+                <section className="rounded-2xl bg-slate-900 p-4" aria-labelledby="consumo-dia">
+                  <h2 id="consumo-dia" className="mb-2 font-bold">
+                    Consumo por día (kWh)
+                  </h2>
+                  <table className="w-full text-left text-sm">
+                    <tbody>
+                      {[...consumo.porDia].reverse().map((d) => (
+                        <tr key={d.dia} className="border-t border-slate-800">
+                          <td className="py-1.5 pr-3">{d.dia}</td>
+                          <td className="py-1.5 text-right font-semibold">{num(d.kwh, 2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              )}
+            </>
+          )}
           <LineaTiempo
             key={`rssi-${vista}`}
             titulo="Señal LoRa"

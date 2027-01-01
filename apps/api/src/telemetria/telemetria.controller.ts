@@ -49,6 +49,9 @@ class LecturaDto {
   @IsOptional() @IsBoolean() conBateria?: boolean;
   @IsOptional() @IsBoolean() tapaAbierta?: boolean;
   @IsOptional() @IsInt() @Min(0) paquetes?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(1000) voltaje?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(2000000) potenciaW?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(1000000000) energiaKwh?: number;
   // Lecturas guardadas sin internet: cuántos segundos hace que ocurrieron (máximo 30 días).
   @IsOptional() @IsInt() @Min(0) @Max(2592000) haceSegundos?: number;
 }

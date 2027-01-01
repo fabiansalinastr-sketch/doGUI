@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { consumoPorDia, type Consumo } from './energia';
 import { momentoDeLectura } from './momento';
 import { movimientos, type Movimiento } from './movimientos';
 import { tramosTapa, type TramoTapa } from './tramos-tapa';
@@ -15,6 +16,9 @@ export interface TelemetriaLecturaEntrada {
   conBateria?: boolean;
   tapaAbierta?: boolean | null;
   paquetes?: number | null;
+  voltaje?: number | null;
+  potenciaW?: number | null;
+  energiaKwh?: number | null;
   haceSegundos?: number;
 }
 
@@ -24,6 +28,8 @@ export interface TelemetriaPunto {
   corrienteL1: number | null;
   corrienteL2: number | null;
   rssi: number | null;
+  voltaje: number | null;
+  potenciaW: number | null;
 }
 
 export interface TelemetriaEvento {
@@ -51,11 +57,15 @@ export interface TelemetriaResumen {
     /** true = abierta, false = cerrada, null = el nodo no lo informa. */
     tapaAbierta: boolean | null;
     paquetes: number | null;
+    voltaje: number | null;
+    potenciaW: number | null;
+    energiaKwh: number | null;
   } | null;
   puntos: TelemetriaPunto[];
   eventos: TelemetriaEvento[];
   tapa: TramoTapa[];
   movimientos: Movimiento[];
+  consumo: Consumo;
 }
 
 /** Máximo de puntos por gráfico: más que esto no se distingue en pantalla. */
@@ -85,6 +95,9 @@ export class TelemetriaService {
         onBattery: e.conBateria ?? false,
         lidOpen: e.tapaAbierta ?? null,
         packets: e.paquetes ?? null,
+        voltage: e.voltaje ?? null,
+        powerW: e.potenciaW ?? null,
+        energyKwh: e.energiaKwh ?? null,
       },
     });
     // Limpieza barata: una de cada 500 lecturas borra lo muy viejo.
@@ -110,6 +123,7 @@ export class TelemetriaService {
         eventos: [],
         tapa: [],
         movimientos: [],
+        consumo: { totalKwh: null, porDia: [] },
       };
     }
 
@@ -137,6 +151,8 @@ export class TelemetriaService {
         corrienteL1: f.currentL1,
         corrienteL2: f.currentL2,
         rssi: f.rssi,
+        voltaje: f.voltage,
+        potenciaW: f.powerW,
       }));
 
     const eventos: TelemetriaEvento[] = filas
@@ -168,12 +184,16 @@ export class TelemetriaService {
             conBateria: ultimaFila.onBattery,
             tapaAbierta: ultimaFila.lidOpen,
             paquetes: ultimaFila.packets,
+            voltaje: ultimaFila.voltage,
+            potenciaW: ultimaFila.powerW,
+            energiaKwh: ultimaFila.energyKwh,
           }
         : null,
       puntos,
       eventos,
       tapa: tramosTapa(filas, new Date()),
       movimientos: movimientos(filas),
+      consumo: consumoPorDia(filas),
     };
   }
 }
