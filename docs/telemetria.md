@@ -38,9 +38,16 @@ Cuerpo JSON de una lectura (todo menos `dispositivo` y `evento` es opcional):
   "rssi": -42,
   "snr": 9.5,
   "conBateria": false,
-  "paquetes": 120
+  "paquetes": 120,
+  "voltaje": 121.4,
+  "potenciaW": 850,
+  "energiaKwh": 12.345
 }
 ```
+
+El nodo calcula la potencia activa (voltaje × corriente muestra a muestra) y acumula los kWh; la
+página muestra el consumo del período y por día a partir de ese contador. Son valores
+referenciales, no de facturación.
 
 ## Quitarlo por completo
 
