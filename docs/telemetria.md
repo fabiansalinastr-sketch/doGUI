@@ -47,7 +47,8 @@ Cuerpo JSON de una lectura (todo menos `dispositivo` y `evento` es opcional):
 
 El nodo calcula la potencia activa (voltaje × corriente muestra a muestra) y acumula los kWh; la
 página muestra el consumo del período y por día a partir de ese contador. Son valores
-referenciales, no de facturación.
+referenciales, no de facturación. Con el voltaje medido entre las dos fases (más de 180 V), cada
+línea se calcula con la mitad.
 
 ## Quitarlo por completo
 

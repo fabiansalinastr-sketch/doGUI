@@ -199,7 +199,9 @@ export function TelemetriaPage() {
   const consumo = data?.consumo;
   const mideEnergia = voltaje !== null || (consumo?.totalKwh ?? null) !== null;
   // Potencia aparente (V × I) y factor de potencia, calculados con el último dato.
-  const va = voltaje === null ? null : voltaje * ((u?.corrienteL1 ?? 0) + (u?.corrienteL2 ?? 0));
+  // Más de 180 V es la medida entre las dos fases: cada línea trabaja contra el neutro con la mitad.
+  const porLinea = voltaje !== null && voltaje > 180 ? voltaje / 2 : voltaje;
+  const va = porLinea === null ? null : porLinea * ((u?.corrienteL1 ?? 0) + (u?.corrienteL2 ?? 0));
   const factor = va && potenciaW !== null ? Math.min(1, potenciaW / va) : null;
 
   const hasta = ahora;
